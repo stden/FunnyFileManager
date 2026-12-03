@@ -70,6 +70,20 @@ fn the_paths_are_the_ones_each_client_documents() {
 }
 
 #[test]
+fn the_mechanism_depends_on_scope() {
+    assert_eq!(
+        ClientId::ClaudeCode.client().mechanism(Scope::AllProjects),
+        Mechanism::ClaudeCli
+    );
+    assert_eq!(
+        ClientId::ClaudeCode
+            .client()
+            .mechanism(Scope::CurrentFolder),
+        Mechanism::EditFile
+    );
+}
+
+#[test]
 fn claude_code_uses_different_mechanisms_for_each_scope() {
     let client = ClientId::ClaudeCode.client();
     assert_eq!(client.mechanism(Scope::AllProjects), Mechanism::ClaudeCli);
