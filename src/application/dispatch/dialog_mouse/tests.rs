@@ -36,6 +36,7 @@ mod temp_cleanup;
 mod things;
 mod tool_buttons;
 mod wheel;
+mod win_opt;
 mod wsl;
 
 fn app_at(dir: &TempDir) -> App {

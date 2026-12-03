@@ -20,7 +20,13 @@ fn a_file_that_does_not_parse_is_reported_and_left_untouched() {
 #[test]
 fn a_file_that_cannot_be_read_is_reported() {
     let fixture = fixture();
-    fs::create_dir_all(fixture.machine.config(ClientId::Junie, Scope::AllProjects)).unwrap();
+    fs::create_dir_all(
+        fixture
+            .machine
+            .config(ClientId::Junie, Scope::AllProjects)
+            .unwrap(),
+    )
+    .unwrap();
     let registration = fixture.register(ClientId::Junie, Target::AllProjects);
     assert!(matches!(
         registration.outcome,
@@ -65,7 +71,10 @@ fn a_symlinked_config_keeps_its_link_and_its_target_changes() {
     let fixture = fixture();
     let real = fixture.machine.home().join("dotfiles-mcp.json");
     fs::write(&real, r#"{"theme": "dark"}"#).unwrap();
-    let link = fixture.machine.config(ClientId::Kiro, Scope::AllProjects);
+    let link = fixture
+        .machine
+        .config(ClientId::Kiro, Scope::AllProjects)
+        .unwrap();
     fs::create_dir_all(link.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();
     let registration = fixture.register(ClientId::Kiro, Target::AllProjects);
@@ -114,7 +123,10 @@ fn a_read_only_config_fails_the_write_and_is_left_as_it_was() {
 #[test]
 fn a_dangling_link_fails_the_write() {
     let fixture = fixture();
-    let link = fixture.machine.config(ClientId::Kiro, Scope::AllProjects);
+    let link = fixture
+        .machine
+        .config(ClientId::Kiro, Scope::AllProjects)
+        .unwrap();
     fs::create_dir_all(link.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(fixture.machine.home().join("gone.json"), &link).unwrap();
     let registration = fixture.register(ClientId::Kiro, Target::AllProjects);

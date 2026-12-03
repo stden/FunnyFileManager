@@ -64,19 +64,16 @@ fn the_paths_are_the_ones_each_client_documents() {
         Some(".junie/mcp/mcp.json")
     );
     assert_eq!(
-        ClientId::ClaudeCode.client().mechanism(Scope::AllProjects),
-        Mechanism::ClaudeCli
-    );
-    assert_eq!(
-        ClientId::ClaudeCode
-            .client()
-            .mechanism(Scope::CurrentFolder),
-        Mechanism::EditFile
-    );
-    assert_eq!(
         ClientId::Kiro.client().config(Scope::CurrentFolder),
         Some(".kiro/settings/mcp.json")
     );
+}
+
+#[test]
+fn claude_code_uses_different_mechanisms_for_each_scope() {
+    let client = ClientId::ClaudeCode.client();
+    assert_eq!(client.mechanism(Scope::AllProjects), Mechanism::ClaudeCli);
+    assert_eq!(client.mechanism(Scope::CurrentFolder), Mechanism::EditFile);
 }
 
 #[test]

@@ -60,7 +60,7 @@ fn current_folder_at_the_home_folder_leaves_the_user_configs_alone() {
         ClientId::Junie,
         ClientId::Kiro,
     ] {
-        let config = machine.config(client, Scope::AllProjects);
+        let config = machine.config(client, Scope::AllProjects).unwrap();
         assert!(!config.exists(), "{client:?}: {report}");
     }
     assert!(machine.home().join(".mcp.json").is_file(), "Claude's own");

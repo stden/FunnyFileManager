@@ -98,6 +98,10 @@ fn the_new_states_have_their_own_words() {
         Blocker::UserScopeOnly.explain("ignored"),
         "supports All projects only (no per-folder config)"
     );
+}
+
+#[test]
+fn inactive_registration_states_are_not_actionable() {
     for state in [
         ConfigState::Disabled,
         ConfigState::Unverified { command: None },

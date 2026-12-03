@@ -71,3 +71,21 @@ fn confirm_screen_lists_checked_items_and_admin_note() {
         assert!(text.contains(expected), "missing {expected}: {text}");
     }
 }
+
+#[test]
+fn elevated_revert_explains_that_values_are_reset_to_presets() {
+    let mut app = App::new().expect("app");
+    open_with(&mut app, |_| OptimizationStatus::Default, true);
+    let terminal = draw(&mut app);
+    assert!(buffer_text(&terminal).contains("Administrator — all tweaks available"));
+    if let Overlay::WinOpt(dialog) = &mut app.overlay {
+        dialog.mode = WinOptMode::Confirm {
+            action: WinOptAction::Revert,
+            answer: Confirm::Yes,
+        };
+    }
+    let terminal = draw(&mut app);
+    let text = buffer_text(&terminal);
+    assert!(text.contains("Revert Windows Optimizations"));
+    assert!(text.contains("Preset values replace any custom settings."));
+}

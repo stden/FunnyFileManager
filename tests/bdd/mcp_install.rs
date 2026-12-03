@@ -47,15 +47,21 @@ type Stamp = std::time::SystemTime;
 
 impl McpScenario {
     fn junie_stamp(&self) -> Option<Stamp> {
-        file_identity(&self.config(ClientId::Junie)).ok()
+        file_identity(&self.config(ClientId::Junie).ok()?).ok()
     }
 
-    fn config(&self, client: ClientId) -> PathBuf {
-        self.machine.config(client, Scope::AllProjects)
+    fn config(&self, client: ClientId) -> StepResult<PathBuf> {
+        self.machine
+            .config(client, Scope::AllProjects)
+            .context("the client has a user config")
     }
 
     fn read(&self, client: ClientId, scope: Scope) -> StepResult<String> {
-        fs::read_to_string(self.machine.config(client, scope)).context("the config was written")
+        let path = self
+            .machine
+            .config(client, scope)
+            .context("the client has a config")?;
+        fs::read_to_string(path).context("the config was written")
     }
 
     fn server(&self) -> StepResult<ServerBinary> {

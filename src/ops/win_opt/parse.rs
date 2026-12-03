@@ -153,9 +153,7 @@ fn parse_reg_value<'a>(output: &'a str, value_name: &str, expected_type: &str) -
         if parts.next() != Some(value_name) || parts.next() != Some(expected_type) {
             continue;
         }
-        if let Some((_, rest)) = line.split_once(expected_type) {
-            return Some(rest.trim());
-        }
+        return line.split_once(expected_type).map(|(_, rest)| rest.trim());
     }
     None
 }

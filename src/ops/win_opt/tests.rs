@@ -1,7 +1,12 @@
 //! Purpose: Unit tests for Windows optimization parsers and operations.
 
-use super::parse::{evaluate_reg_status, parse_active_power_scheme, parse_reg_dword, parse_reg_sz};
+use super::parse::{
+    evaluate_reg_status, parse_active_power_scheme, parse_reg_dword, parse_reg_sz, BALANCED_GUID,
+};
 use super::*;
+
+mod actions;
+mod registry;
 
 fn test_app() -> App {
     App::new().expect("app")
@@ -12,7 +17,7 @@ fn parses_power_scheme_guids_case_insensitively() {
     let high = "Power Scheme GUID: 8C5E7FDA-E8BF-4A96-9A85-A6E23A8C635C  (High performance)";
     let ultimate =
         "Power Scheme GUID: e9a42b02-d5df-448d-aa00-03f14749eb61  (Ultimate Performance)";
-    let balanced = "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)";
+    let balanced = format!("Power Scheme GUID: {BALANCED_GUID}  (Balanced)");
     assert_eq!(
         parse_active_power_scheme(high),
         OptimizationStatus::Optimized
@@ -22,7 +27,7 @@ fn parses_power_scheme_guids_case_insensitively() {
         OptimizationStatus::Optimized
     );
     assert_eq!(
-        parse_active_power_scheme(balanced),
+        parse_active_power_scheme(&balanced),
         OptimizationStatus::Default
     );
     assert_eq!(

@@ -144,7 +144,7 @@ fn no_user_configs(world: &mut FfmWorld) -> StepResult {
     let mcp = scenario(world)?;
     for client in USER_FILE_CLIENTS {
         assert!(
-            !mcp.config(client).exists(),
+            !mcp.config(client)?.exists(),
             "{client:?}: {}",
             mcp.read(client, Scope::AllProjects)?
         );

@@ -22,7 +22,7 @@ fn every_state_a_file_client_can_be_in_is_read() {
             ConfigState::Blocked(Blocker::UnexpectedLayout("mcpServers")),
         ),
     ];
-    let path = machine.config(ClientId::Kiro, Scope::AllProjects);
+    let path = machine.config(ClientId::Kiro, Scope::AllProjects).unwrap();
     for (text, expected) in cases {
         let _ignored = fs::remove_file(&path);
         if let Some(text) = text {
@@ -47,7 +47,7 @@ fn a_config_that_does_not_parse_or_cannot_be_read_is_blocked() {
         state_of(&machine, &host, ClientId::Codex, Scope::AllProjects),
         ConfigState::Blocked(Blocker::Unparsable(_))
     ));
-    fs::create_dir_all(machine.config(ClientId::Junie, Scope::AllProjects)).unwrap();
+    fs::create_dir_all(machine.config(ClientId::Junie, Scope::AllProjects).unwrap()).unwrap();
     assert!(matches!(
         state_of(&machine, &host, ClientId::Junie, Scope::AllProjects),
         ConfigState::Blocked(Blocker::Unreadable(_))

@@ -6,10 +6,10 @@ use super::*;
 /// Codex's config broken and a folder where Kiro's should be, on the fake
 /// machine; the paths.
 fn broken_configs(machine: &FakeMachine) -> (std::path::PathBuf, std::path::PathBuf) {
-    let codex = machine.config(ClientId::Codex, Scope::AllProjects);
+    let codex = machine.config(ClientId::Codex, Scope::AllProjects).unwrap();
     fs::create_dir_all(codex.parent().unwrap()).unwrap();
     fs::write(&codex, "[mcp_servers\n").unwrap();
-    let kiro = machine.config(ClientId::Kiro, Scope::AllProjects);
+    let kiro = machine.config(ClientId::Kiro, Scope::AllProjects).unwrap();
     fs::create_dir_all(&kiro).unwrap();
     (codex, kiro)
 }

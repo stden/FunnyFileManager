@@ -85,6 +85,32 @@ fn toggle_focused_flips_only_when_row_has_focus() {
 }
 
 #[test]
+fn partial_status_refresh_keeps_the_rest_and_backwards_focus_returns_to_prior_item() {
+    let mut dialog = WinOptDialog::from_statuses(&[OptimizationStatus::Default; 7], false);
+    dialog.set_statuses(&[OptimizationStatus::Optimized]);
+    assert_eq!(dialog.rows[0].status, OptimizationStatus::Optimized);
+    assert_eq!(dialog.rows[1].status, OptimizationStatus::Default);
+
+    dialog.field = WinOptField::Item(1);
+    dialog.advance_field(false);
+    assert_eq!(dialog.field, WinOptField::Item(0));
+}
+
+#[test]
+fn focus_and_toggle_are_safe_with_no_rows() {
+    let mut dialog = WinOptDialog::from_statuses(&[], false);
+    dialog.rows.clear();
+    dialog.toggle_focused();
+    assert_eq!(dialog.checked_ids(), []);
+
+    dialog.field = WinOptField::Cancel;
+    dialog.advance_field(true);
+    assert_eq!(dialog.field, WinOptField::SafePreset);
+    dialog.advance_field(false);
+    assert_eq!(dialog.field, WinOptField::Cancel);
+}
+
+#[test]
 fn catalog_titles_and_status_labels_are_non_empty() {
     for id in OptimizationId::ALL {
         assert_ne!(id.title(), "");

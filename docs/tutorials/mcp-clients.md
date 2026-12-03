@@ -16,7 +16,7 @@ Inspect current status, paths, and endpoints anytime in FFM via **F11 → MCP se
 Start `ffm-mcp` on loopback with a strong Bearer token and `--stateless` JSON responses (recommended for cloud connectors):
 
 ```bash
-FFM_MCP_ROOT=/srv/my-project \
+FFM_MCP_ROOT=/path/to/workspace \
 FFM_MCP_AUTH_TOKEN="$(openssl rand -hex 24)" \
   ffm-mcp --http 127.0.0.1:8765 --stateless \
   --allow-origin https://chatgpt.com \

@@ -12,9 +12,22 @@ use crate::status::Status;
 /// Executes or dismisses the active confirmation using the real Windows backend.
 pub fn confirm_selected(app: &mut App) {
     #[cfg(windows)]
-    confirm_with(app, backend::apply, backend::revert, backend::probe);
+    confirm_windows(app, backend::run_system);
     #[cfg(not(windows))]
     dismiss_confirm(app);
+}
+
+#[cfg(windows)]
+pub(super) fn confirm_windows(
+    app: &mut App,
+    run: impl Fn(&str, &[&str]) -> io::Result<std::process::Output>,
+) {
+    confirm_with(
+        app,
+        |id| backend::apply(id, &run),
+        |id| backend::revert(id, &run),
+        |id| backend::probe(id, &run),
+    );
 }
 
 /// Executes or dismisses the active confirmation using injected backends.
@@ -38,10 +51,8 @@ pub fn confirm_with(
     let elevated = dialog.elevated;
     let outcome = run_batch(&selected, action, apply_fn, revert_fn);
     let statuses = collect_statuses(&mut probe_fn);
-    if let Some(dialog) = dialog_mut(app) {
-        dialog.set_statuses(&statuses);
-        dialog.mode = WinOptMode::Checklist;
-    }
+    dialog.set_statuses(&statuses);
+    dialog.mode = WinOptMode::Checklist;
     app.set_status(Status::CommandOutput(outcome_message(
         action, &outcome, elevated,
     )));

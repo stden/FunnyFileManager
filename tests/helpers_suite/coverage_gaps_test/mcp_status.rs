@@ -11,42 +11,39 @@ fn test_open_mcp_status_sets_viewer() -> io::Result<()> {
 
     open_mcp_status(&mut app)?;
 
-    // Verify viewer was set
-    assert!(app.get_viewer().is_some());
-    let viewer = app.get_viewer().unwrap();
+    let viewer = app.get_viewer().expect("MCP status viewer opens");
     assert_eq!(viewer.title(), "MCP Server Status");
     assert_eq!(viewer.scroll, ScrollTop::TOP);
     assert_ne!(viewer.lines.len(), 0);
 
-    // Check key content
     let all_text = viewer.lines.join("\n");
-    assert!(all_text.contains("FFM MCP Server"));
-    assert!(all_text.contains("Server:"));
-    assert!(all_text.contains("Supported IDEs:"));
-    for client in [
+    assert_status_labels(&all_text);
+    assert!(!all_text.contains("Gemini"));
+    assert!(!all_text.contains("VS Code/Cursor"));
+    assert!(app.status_text().contains("MCP Server"));
+    Ok(())
+}
+
+fn assert_status_labels(report: &str) {
+    for label in [
+        "FFM MCP Server",
+        "Server:",
+        "Supported IDEs:",
         "Claude Code",
         "Claude Desktop",
         "Codex",
         "Grok",
         "Junie",
         "Kiro",
+        "Remote HTTP (ChatGPT, Claude.ai, Grok):",
+        "ffm-mcp --http",
+        "Commands:",
+        "Tools:",
+        "list_directory",
+        "s3_copy",
     ] {
-        assert!(all_text.contains(client), "{client} is listed");
+        assert!(report.contains(label), "missing {label}");
     }
-    assert!(all_text.contains("Remote HTTP (ChatGPT, Claude.ai, Grok):"));
-    assert!(all_text.contains("ffm-mcp --http"));
-    // FFM cannot register with these, so the screen no longer lists them.
-    assert!(!all_text.contains("Gemini"));
-    assert!(!all_text.contains("VS Code/Cursor"));
-    assert!(all_text.contains("Commands:"));
-    assert!(all_text.contains("Tools:"));
-    assert!(all_text.contains("list_directory"));
-    assert!(all_text.contains("s3_copy"));
-
-    // Check status message
-    assert!(app.status_text().contains("MCP Server"));
-
-    Ok(())
 }
 
 #[test]

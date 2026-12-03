@@ -31,12 +31,7 @@ fn register_writes_every_checked_client_and_shows_the_report() {
         app.status,
         Status::CommandOutput("ffm-mcp: 6 added".to_owned())
     );
-    for client in USER_FILE_CLIENTS {
-        assert!(
-            machine.config(client, Scope::AllProjects).is_file(),
-            "{client:?}"
-        );
-    }
+    assert_user_configs_written(&machine);
     assert_eq!(machine.claude().calls().len(), 1);
 }
 
@@ -48,7 +43,8 @@ fn register_in_the_current_folder_roots_every_entry_there() {
     register(&mut app);
     let folder = machine.folder().display().to_string();
     for client in FOLDER_CLIENTS {
-        let text = fs::read_to_string(machine.config(client, Scope::CurrentFolder)).unwrap();
+        let text =
+            fs::read_to_string(machine.config(client, Scope::CurrentFolder).unwrap()).unwrap();
         assert!(text.contains("FFM_MCP_ROOT"), "{client:?}: {text}");
         assert!(
             text.contains(&folder.replace('\\', "\\\\")) || text.contains(&folder),
@@ -57,6 +53,7 @@ fn register_in_the_current_folder_roots_every_entry_there() {
     }
     assert!(!machine
         .config(ClientId::ClaudeDesktop, Scope::AllProjects)
+        .unwrap()
         .exists());
     assert_eq!(machine.claude().calls().len(), 0);
 }
@@ -71,11 +68,13 @@ fn one_client_failing_still_registers_the_rest() {
         app.status,
         Status::Error("ffm-mcp: Claude Code failed; see the report".to_owned())
     );
+    assert_user_configs_written(&machine);
+}
+
+fn assert_user_configs_written(machine: &FakeMachine) {
     for client in USER_FILE_CLIENTS {
-        assert!(
-            machine.config(client, Scope::AllProjects).is_file(),
-            "{client:?}"
-        );
+        let config = machine.config(client, Scope::AllProjects).unwrap();
+        assert!(config.is_file(), "{client:?}");
     }
 }
 

@@ -19,7 +19,10 @@ fn toml_root(text: &str) -> Option<String> {
 fn a_missing_file_is_created_with_its_folders() {
     let fixture = fixture();
     let registration = fixture.register(ClientId::Kiro, Target::AllProjects);
-    let path = fixture.machine.config(ClientId::Kiro, Scope::AllProjects);
+    let path = fixture
+        .machine
+        .config(ClientId::Kiro, Scope::AllProjects)
+        .unwrap();
     assert_eq!(registration.outcome, Outcome::Added);
     assert_eq!(registration.config, Some(path.clone()));
     assert_eq!(registration.ran.len(), 0);
@@ -37,7 +40,10 @@ fn a_new_file_is_readable_by_its_owner_only() {
     use std::os::unix::fs::PermissionsExt;
     let fixture = fixture();
     fixture.register(ClientId::Junie, Target::AllProjects);
-    let path = fixture.machine.config(ClientId::Junie, Scope::AllProjects);
+    let path = fixture
+        .machine
+        .config(ClientId::Junie, Scope::AllProjects)
+        .unwrap();
     let mode = fs::metadata(path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);
 }
@@ -77,7 +83,10 @@ fn a_different_entry_is_updated_with_the_folder_as_its_root() {
 fn a_second_run_leaves_the_bytes_and_the_file_alone() {
     let fixture = fixture();
     fixture.register(ClientId::Kiro, Target::AllProjects);
-    let path = fixture.machine.config(ClientId::Kiro, Scope::AllProjects);
+    let path = fixture
+        .machine
+        .config(ClientId::Kiro, Scope::AllProjects)
+        .unwrap();
     let before = (fs::read(&path).unwrap(), file_identity(&path).unwrap());
     let again = fixture.register(ClientId::Kiro, Target::AllProjects);
     let after = (fs::read(&path).unwrap(), file_identity(&path).unwrap());
@@ -113,7 +122,7 @@ fn the_home_folder_as_current_folder_writes_nothing() {
         );
         assert_eq!(
             registration.config,
-            Some(fixture.machine.config(client, Scope::AllProjects))
+            Some(fixture.machine.config(client, Scope::AllProjects).unwrap())
         );
     }
     assert_eq!(fixture.machine.files().unwrap().len(), 0);

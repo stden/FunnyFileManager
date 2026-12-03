@@ -4,6 +4,8 @@
 //! starts a real client.
 
 mod claude;
+#[cfg(test)]
+mod tests;
 
 use std::{
     collections::BTreeMap,
@@ -113,20 +115,24 @@ impl FakeMachine {
     }
 
     /// A client's config file at `scope`, where the table says it lives.
-    #[must_use]
-    pub fn config(&self, client: ClientId, scope: Scope) -> PathBuf {
+    pub fn config(&self, client: ClientId, scope: Scope) -> io::Result<PathBuf> {
         let row = client.client();
+        let config = row.config(scope).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "client has no config at this scope",
+            )
+        })?;
         let base = match scope {
             Scope::AllProjects => relative(&self.home(), row.home_dir),
             Scope::CurrentFolder => self.folder(),
         };
-        let config = row.config(scope).expect("client has config at scope");
-        relative(&base, config)
+        Ok(relative(&base, config))
     }
 
     /// Write `text` to a client's config, creating its folders.
     pub fn write_config(&self, client: ClientId, scope: Scope, text: &str) -> io::Result<PathBuf> {
-        let path = self.config(client, scope);
+        let path = self.config(client, scope)?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }

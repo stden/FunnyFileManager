@@ -8,36 +8,46 @@ use std::process::{Command, Output, Stdio};
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use super::parse::{
-    evaluate_reg_status, parse_active_power_scheme, reg_spec, BALANCED_GUID, HIGH_PERFORMANCE_GUID,
+    evaluate_reg_status, parse_active_power_scheme, reg_spec, RegSpec, BALANCED_GUID,
+    HIGH_PERFORMANCE_GUID,
 };
 use crate::models::win_opt::{OptimizationId, OptimizationStatus};
 
 /// Probes the current state of one optimization on Windows.
-pub(super) fn probe(id: OptimizationId) -> OptimizationStatus {
-    match id {
-        OptimizationId::PowerPlan => probe_power_plan(),
-        _ => probe_registry(id),
+pub(super) fn probe(
+    id: OptimizationId,
+    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
+) -> OptimizationStatus {
+    match reg_spec(id) {
+        Some(spec) => probe_registry(id, spec, run),
+        None => probe_power_plan(run),
     }
 }
 
 /// Applies the optimized value for one item.
-pub(super) fn apply(id: OptimizationId) -> io::Result<()> {
+pub(super) fn apply(
+    id: OptimizationId,
+    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
+) -> io::Result<()> {
     match reg_spec(id) {
-        Some(spec) => reg_set(spec.key, spec.value, spec.kind, spec.optimized),
-        None => set_power_scheme(HIGH_PERFORMANCE_GUID),
+        Some(spec) => reg_set(spec, spec.optimized, run),
+        None => set_power_scheme(HIGH_PERFORMANCE_GUID, run),
     }
 }
 
 /// Reverts one item to its Windows default value.
-pub(super) fn revert(id: OptimizationId) -> io::Result<()> {
+pub(super) fn revert(
+    id: OptimizationId,
+    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
+) -> io::Result<()> {
     match reg_spec(id) {
-        Some(spec) => reg_set(spec.key, spec.value, spec.kind, spec.default),
-        None => set_power_scheme(BALANCED_GUID),
+        Some(spec) => reg_set(spec, spec.default, run),
+        None => set_power_scheme(BALANCED_GUID, run),
     }
 }
 
-fn probe_power_plan() -> OptimizationStatus {
-    let Ok(output) = run_system("powercfg.exe", &["/getactivescheme"]) else {
+fn probe_power_plan(run: impl FnOnce(&str, &[&str]) -> io::Result<Output>) -> OptimizationStatus {
+    let Ok(output) = run("powercfg.exe", &["/getactivescheme"]) else {
         return OptimizationStatus::Unknown;
     };
     if !output.status.success() {
@@ -46,11 +56,12 @@ fn probe_power_plan() -> OptimizationStatus {
     parse_active_power_scheme(&String::from_utf8_lossy(&output.stdout))
 }
 
-fn probe_registry(id: OptimizationId) -> OptimizationStatus {
-    let Some(spec) = reg_spec(id) else {
-        return OptimizationStatus::Unknown;
-    };
-    let Ok(output) = run_system("reg.exe", &["query", spec.key, "/v", spec.value]) else {
+fn probe_registry(
+    id: OptimizationId,
+    spec: RegSpec,
+    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
+) -> OptimizationStatus {
+    let Ok(output) = run("reg.exe", &["query", spec.key, "/v", spec.value]) else {
         return OptimizationStatus::Unknown;
     };
     if output.status.success() {
@@ -61,26 +72,40 @@ fn probe_registry(id: OptimizationId) -> OptimizationStatus {
     }
 }
 
-fn set_power_scheme(guid: &str) -> io::Result<()> {
-    ensure_success("powercfg.exe", &["/setactive", guid])
+fn set_power_scheme(
+    guid: &str,
+    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
+) -> io::Result<()> {
+    ensure_success("powercfg.exe", &["/setactive", guid], run)
 }
 
-fn reg_set(key: &str, value: &str, kind: &str, data: &str) -> io::Result<()> {
+fn reg_set(
+    spec: RegSpec,
+    data: &str,
+    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
+) -> io::Result<()> {
     ensure_success(
         "reg.exe",
-        &["add", key, "/v", value, "/t", kind, "/d", data, "/f"],
+        &[
+            "add", spec.key, "/v", spec.value, "/t", spec.kind, "/d", data, "/f",
+        ],
+        run,
     )
 }
 
-fn ensure_success(program: &str, args: &[&str]) -> io::Result<()> {
-    let output = run_system(program, args)?;
+fn ensure_success(
+    program: &str,
+    args: &[&str],
+    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
+) -> io::Result<()> {
+    let output = run(program, args)?;
     if output.status.success() {
         return Ok(());
     }
     Err(io::Error::other(command_error(program, &output)))
 }
 
-fn run_system(program: &str, args: &[&str]) -> io::Result<Output> {
+pub(super) fn run_system(program: &str, args: &[&str]) -> io::Result<Output> {
     let executable = crate::platform::system_directory()?.join(program);
     run_program(&executable, args)
 }
@@ -104,3 +129,6 @@ fn command_error(program: &str, output: &Output) -> String {
     }
     format!("{program} exited with status {}", output.status)
 }
+
+#[cfg(test)]
+mod tests;

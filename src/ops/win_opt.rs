@@ -20,7 +20,11 @@ pub use apply::{confirm_selected, confirm_with};
 pub fn open(app: &mut App) -> io::Result<()> {
     #[cfg(windows)]
     {
-        open_with(app, backend::probe, crate::platform::is_elevated());
+        open_with(
+            app,
+            |id| backend::probe(id, backend::run_system),
+            crate::platform::is_elevated(),
+        );
         Ok(())
     }
     #[cfg(not(windows))]
@@ -46,7 +50,7 @@ pub fn open_with(
 /// Re-probes live Windows states for every row in the open panel.
 pub fn refresh(app: &mut App) {
     #[cfg(windows)]
-    refresh_with(app, backend::probe);
+    refresh_with(app, |id| backend::probe(id, backend::run_system));
     #[cfg(not(windows))]
     let _ = app;
 }

@@ -58,6 +58,12 @@ fn button_navigation_and_safe_preset_hotkey_work() {
     press(&mut app, KeyCode::Char('s'));
     assert!(!dialog(&app).rows[6].checked);
     assert_eq!(dialog(&app).checked_ids().len(), 5);
+
+    if let Overlay::WinOpt(dialog) = &mut app.overlay {
+        dialog.rows[0].checked = true;
+    }
+    press(&mut app, KeyCode::Enter);
+    assert!(!dialog(&app).rows[0].checked);
 }
 
 #[test]
@@ -114,4 +120,54 @@ fn handler_declines_when_win_opt_is_closed() {
         KeyCode::Enter,
         KeyModifiers::NONE
     ));
+}
+
+#[test]
+fn checklist_supports_vertical_navigation_revert_and_refresh() {
+    let mut app = test_app();
+    press(&mut app, KeyCode::Down);
+    assert_eq!(dialog(&app).field, WinOptField::Item(1));
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::Up);
+    press(&mut app, KeyCode::Up);
+    assert_eq!(dialog(&app).field, WinOptField::Revert);
+    press(&mut app, KeyCode::Enter);
+    assert!(matches!(
+        dialog(&app).mode,
+        WinOptMode::Confirm {
+            action: WinOptAction::Revert,
+            ..
+        }
+    ));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::F(5));
+    assert_eq!(dialog(&app).mode, WinOptMode::Checklist);
+    press(&mut app, KeyCode::Char('?'));
+    assert_eq!(dialog(&app).field, WinOptField::Revert);
+}
+
+#[test]
+fn confirmation_keys_are_safe_with_no_items_selected() {
+    let mut app = test_app();
+    let Overlay::WinOpt(state) = &mut app.overlay else {
+        panic!("Windows Optimizations dialog should be open");
+    };
+    for row in &mut state.rows {
+        row.checked = false;
+    }
+    let confirm = WinOptMode::Confirm {
+        action: WinOptAction::Apply,
+        answer: Confirm::No,
+    };
+    state.mode = confirm;
+    press(&mut app, KeyCode::Char('?'));
+    assert_eq!(dialog(&app).mode, confirm);
+    press(&mut app, KeyCode::Char('y'));
+    assert_eq!(dialog(&app).mode, WinOptMode::Checklist);
+
+    if let Overlay::WinOpt(dialog) = &mut app.overlay {
+        dialog.mode = confirm;
+    }
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(dialog(&app).mode, WinOptMode::Checklist);
 }
