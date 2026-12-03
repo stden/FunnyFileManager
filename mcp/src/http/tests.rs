@@ -39,7 +39,8 @@ impl TestServer {
             allowed_origins: allowed_origins.into_iter().map(str::to_owned).collect(),
             stateless,
         };
-        let server = FfmServer::with_config(dir.path().to_path_buf(), false, false);
+        let root = dir.path().canonicalize().expect("canonicalize temp dir");
+        let server = FfmServer::with_config(root, false, false);
         let cancel = CancellationToken::new();
         let shutdown = cancel.clone();
         let task =

@@ -113,13 +113,9 @@ async fn stateful_session_lists_and_calls_tools() {
     let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}});
     let (st, _, body) = send(srv.addr, Method::POST, "/mcp", &sess, &list.to_string()).await;
     assert_eq!(st, StatusCode::OK);
-    assert_ne!(
-        decode_rpc_json(&body)["result"]["tools"]
-            .as_array()
-            .unwrap()
-            .len(),
-        0
-    );
+    let response = decode_rpc_json(&body);
+    let tools = response["result"]["tools"].as_array();
+    assert!(tools.is_some_and(|tools| !tools.is_empty()), "{response}");
 
     let call = json!({
         "jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -127,10 +123,12 @@ async fn stateful_session_lists_and_calls_tools() {
     });
     let (st, _, body) = send(srv.addr, Method::POST, "/mcp", &sess, &call.to_string()).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(decode_rpc_json(&body)["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("hello.txt"));
+    let response = decode_rpc_json(&body);
+    let text = response["result"]["content"][0]["text"].as_str();
+    assert!(
+        text.is_some_and(|text| text.contains("hello.txt")),
+        "{response}"
+    );
     srv.stop().await;
 }
 
