@@ -38,7 +38,9 @@ fn open(app: &mut App, access: crate::kdbx::Access) -> bool {
     app.set_overlay(crate::models::Overlay::Kdbx(crate::models::KdbxOverlay(
         session,
     )));
-    app.set_status(crate::status::Status::VaultOpened(name));
+    app.set_status(crate::status::Status::Vault(
+        crate::status::VaultStatus::Opened(name),
+    ));
     true
 }
 
@@ -79,7 +81,9 @@ fn maintain_secrets(app: &mut App, now: std::time::Instant) -> bool {
         .kdbx_session_mut()
         .is_some_and(|session| session.tick(now));
     if locked {
-        app.set_status(crate::status::Status::VaultLocked);
+        app.set_status(crate::status::Status::Vault(
+            crate::status::VaultStatus::Locked,
+        ));
     }
     if app.clipboard.take_if_due(now) {
         if let Some(backend) = app.clipboard.backend_mut() {

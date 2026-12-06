@@ -9,7 +9,6 @@ mod app;
 mod app_overlay;
 pub mod apply;
 mod archive;
-mod associations;
 mod attributes;
 mod bookmarks;
 mod clipboard;
@@ -29,9 +28,7 @@ mod file_name;
 mod filter;
 mod findfile;
 pub(crate) mod help;
-mod histlist;
 mod histories;
-mod hotplug;
 mod lifecycle;
 pub mod lsp_editor;
 mod mcp_install;
@@ -47,18 +44,15 @@ pub mod remote_panel;
 pub(crate) mod remote_work;
 pub use remote_dialog::RemoteOverlay;
 mod row_cursor;
-mod screens;
 pub(crate) use crate::values::session;
 mod session_edit;
 pub mod sessions_panel;
-mod settings_dialog;
 mod shortcuts;
 mod shortname;
 mod sortmenu;
 pub mod space_analysis;
 pub mod tasks;
 mod tree;
-mod usermenu;
 #[cfg(feature = "keepass")]
 mod vault_browser;
 mod view_mode;
@@ -76,6 +70,9 @@ pub use attributes::{
     InvalidTime, RequestedTimes, TimeField,
 };
 pub use bookmarks::{BookmarkSlot, Bookmarks, MAX_BOOKMARKS};
+pub use clipboard::ClipboardSlot;
+#[cfg(feature = "keepass")]
+pub use clipboard::CLIPBOARD_CLEAR;
 pub use command_line::{Candidate, CandidateKind, CommandLine, Menu, Recall};
 pub use disk_cleanup::{
     CandidateState, CleanupCandidate, CleanupField, CleanupKind, DiskCleanupDialog, TempScope,
@@ -95,7 +92,6 @@ pub use entry::{Attributes, DirEntry, DirectorySize, EntryKind, FileSize, Modifi
 pub(crate) use filter::{FilterField, FilterInput};
 pub use filter::{FilterPrompt, PanelFilter};
 pub use findfile::{FindFile, FindFileField};
-pub use histlist::HistoryList;
 pub use histories::{FolderHistory, HistoryFile, PathHistory, ViewHistory, Viewed, Visited};
 pub use network_drive::{
     MountPoint, NetworkAddress, NetworkDrive, NetworkDriveError, NetworkProtocol,
@@ -105,10 +101,8 @@ pub use overlay::{
     LinkType, MaskPrompt, MaskPurpose, NameField, NamePrompt, NamePurpose, OperationFailed,
     Overlay,
 };
-pub(crate) use panel::{
-    DirectoryListing, DirtyProbe, IgnoredCandidate, IgnoredProbe, PanelMetadata,
-};
-pub use panel::{Panel, PanelCollection, PanelDetails, PanelOptions, PanelView};
+pub use panel::{DirectoryListing, Panel, PanelCollection, PanelDetails, PanelOptions, PanelView};
+pub(crate) use panel::{DirtyProbe, IgnoredCandidate, IgnoredProbe, PanelMetadata};
 pub use panelview::{PanelKind, PanelsShown, SortMode};
 pub use plugin_commands::{PluginCommand, PluginCommands};
 pub use prompts::{InputPrompt, InputPurpose, Question, QuestionPurpose};
@@ -120,6 +114,7 @@ pub use session::{
 };
 pub use session_edit::{EditPurpose, SessionEdit, SessionField};
 pub use sessions_panel::{SessionRow, SessionsPanel};
+pub use shortcuts::ShortcutList;
 pub use shortname::{ShortName, ShortNames};
 pub use sortmenu::{SortMenu, SortOrder, SortRow};
 pub use tasks::{
@@ -140,11 +135,9 @@ pub use tasks::{
 };
 pub use tree::{Branch, Expansion, FolderTree, Guide, TreeRow};
 pub use win_opt::WinOptDialog;
-pub use {apply::ApplyPrompt, associations::AssociationList, clipboard::ClipboardSlot};
-pub use {describe::DescribePrompt, file_name::FileName, panel_side::PanelSide};
-pub use {hotplug::DeviceList, lifecycle::Lifecycle, lsp_editor::LspEditor};
-pub use {remote_panel::RemotePanel, remote_path::RemotePath, screens::ScreenList};
-pub use {settings_dialog::SettingsDialog, shortcuts::ShortcutList, usermenu::UserMenu};
+pub use {apply::ApplyPrompt, describe::DescribePrompt};
+pub use {file_name::FileName, lifecycle::Lifecycle, lsp_editor::LspEditor};
+pub use {panel_side::PanelSide, remote_panel::RemotePanel, remote_path::RemotePath};
 mod menu_dialog;
 mod panel_side;
 pub mod settings;
@@ -159,7 +152,7 @@ pub(crate) mod token_usage;
 pub use services::{ai::AiDialog, jira::JiraDialog, mcp_remote::McpRemoteDialog};
 #[cfg(feature = "keepass")]
 pub use vault_browser::KdbxOverlay;
-pub use viewer::{ViewSource, ViewedFile, Viewer};
+pub use viewer::{ViewSource, ViewedFile, Viewer, ViewerMode};
 pub use viewport::{Viewport, FALLBACK_TERMINAL_HEIGHT};
 pub use wsl::{
     DistributionName, WslActivity, WslDialog, WslOperation, WslOutput, WslRequest, WslRequestId,

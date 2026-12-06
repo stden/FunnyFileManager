@@ -1,13 +1,11 @@
-//! Purpose: Tests for the Windows diagnostic reports: the viewer they open,
-//! the Python command line, and the Windows-only notice elsewhere.
+//! Purpose: Tests for native Windows diagnostic reports: the viewer they open,
+//! performance metrics formatting, Event Log XML formatting, and non-Windows status.
 
-use super::report::{open_report_viewer, python_executable, python_report_args, report_lines};
+use super::event_xml::format_event_line;
+use super::perf_report::format_performance_report;
+use super::report::{open_report_viewer, report_lines};
 use super::*;
 use crate::scroll::ScrollTop;
-
-// These tests use `.expect(...)` rather than `?`: the runners below cannot
-// fail on a non-Windows host, so a `?` would leave an error branch that no
-// test can ever reach.
 
 #[test]
 fn test_open_report_with_populates_viewer() {
@@ -37,7 +35,7 @@ fn test_open_report_with_uses_placeholder_for_empty_output() {
 }
 
 #[test]
-fn test_open_windows_system_messages_on_non_windows() {
+fn test_open_windows_system_messages_on_current_platform() {
     let mut app = App::new().expect("test setup");
     open_windows_system_messages(&mut app).expect("system messages report");
 
@@ -49,7 +47,7 @@ fn test_open_windows_system_messages_on_non_windows() {
 }
 
 #[test]
-fn test_open_windows_performance_checker_on_non_windows() {
+fn test_open_windows_performance_checker_on_current_platform() {
     let mut app = App::new().expect("test setup");
     open_windows_performance_checker(&mut app).expect("performance report");
 
@@ -69,85 +67,59 @@ fn test_open_report_with_error_propagates() {
 }
 
 #[test]
-fn test_python_executable_is_explicit() {
-    assert_eq!(python_executable(), "python.exe");
-}
-
-#[test]
-fn test_python_report_args_include_expected_flags() {
+fn test_report_lines_filters_trims_and_uses_placeholder() {
     assert_eq!(
-        python_report_args("print('date')"),
-        ["-I", "-X", "utf8", "-c", "print('date')"]
+        report_lines("first\n\n  \nsecond\n"),
+        vec!["first", "second"]
     );
-}
-// ── report_lines mutation killers ────────────────────────────
-
-#[test]
-fn test_report_lines_filters_blank_lines() {
-    let lines = report_lines("first\n\n  \nsecond\n");
-    assert_eq!(lines, vec!["first", "second"]);
+    assert_eq!(report_lines("  padded  "), vec!["padded"]);
+    assert_eq!(report_lines(""), vec!["<no data>"]);
+    assert_eq!(report_lines("   \n  \n  "), vec!["<no data>"]);
 }
 
 #[test]
-fn test_report_lines_trims_whitespace() {
-    let lines = report_lines("  padded  ");
-    assert_eq!(lines, vec!["padded"]);
-}
-
-#[test]
-fn test_report_lines_empty_input_returns_placeholder() {
-    // Kill: removing the is_empty check / placeholder push
-    let lines = report_lines("");
-    assert_eq!(lines, vec!["<no data>"]);
-}
-
-#[test]
-fn test_report_lines_whitespace_only_returns_placeholder() {
-    let lines = report_lines("   \n  \n  ");
-    assert_eq!(lines, vec!["<no data>"]);
-}
-
-// ── open_report_viewer mutation killers ───────────────────────
-
-#[test]
-fn test_open_report_viewer_sets_scroll_to_zero() {
+fn test_open_report_viewer_sets_scroll_title_and_status() {
     let mut app = App::new().expect("test setup");
-    open_report_viewer(&mut app, "Test", "line1\nline2");
+    open_report_viewer(&mut app, "My Report", "line1\nline2");
     let viewer = app.get_viewer().expect("viewer");
     assert_eq!(viewer.scroll, ScrollTop::TOP);
-}
-
-#[test]
-fn test_open_report_viewer_sets_title() {
-    let mut app = App::new().expect("test setup");
-    open_report_viewer(&mut app, "My Report", "data");
-    let viewer = app.get_viewer().expect("viewer");
     assert_eq!(viewer.title(), "My Report");
+    assert_eq!(app.status_text(), "Opened My Report");
 }
 
 #[test]
-fn test_open_report_viewer_sets_status_message() {
-    let mut app = App::new().expect("test setup");
-    open_report_viewer(&mut app, "Diag", "data");
-    assert_eq!(app.status_text(), "Opened Diag");
-}
-
-#[cfg(windows)]
-#[test]
-fn test_run_python_report_failure_with_stderr() {
-    let result = run_python_report("raise RuntimeError('something failed')");
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert!(err.to_string().contains("failed") || err.to_string().contains("Error"));
-}
-
-#[cfg(windows)]
-#[test]
-fn test_run_python_report_failure_status_only() {
-    let result = run_python_report("raise SystemExit(42)");
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert!(
-        err.to_string().contains("Python exited with status") || err.to_string().contains("42")
+fn test_format_performance_report_keeps_labels_and_fixed_disks() {
+    let gib = 1024 * 1024 * 1024_u64;
+    let mib = 1024 * 1024_u64;
+    let text = format_performance_report(
+        "host",
+        12.5,
+        8192 * mib,
+        2048 * mib,
+        &[('C', 25 * gib, 100 * gib), ('D', 0, 0)],
     );
+    assert_eq!(
+        text.lines().collect::<Vec<_>>(),
+        vec![
+            "Computer: host",
+            "CPU Load: 12.5%",
+            "Memory Free: 2048.0 MB / 8192.0 MB",
+            "C: Used: 75.0% Free: 25.0 GB / 100.0 GB",
+            "D: Used: 0.0% Free: 0.0 GB / 0.0 GB",
+        ]
+    );
+}
+
+#[test]
+fn test_format_event_line_extracts_fields_and_flattens_message() {
+    let xml = r#"<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Provider"/><EventID>42</EventID><Level>2</Level><TimeCreated SystemTime="2026-11-04T12:34:56.1234567Z"/></System></Event>"#;
+    assert_eq!(
+        format_event_line(xml, " first\r\nsecond \n").unwrap(),
+        "2026-11-04 12:34:56Z [Error] Provider (42) first second"
+    );
+    assert_eq!(
+        format_event_line(xml, "").unwrap(),
+        "2026-11-04 12:34:56Z [Error] Provider (42)"
+    );
+    assert!(format_event_line("<bad", "").is_err());
 }

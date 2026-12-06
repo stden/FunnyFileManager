@@ -1,0 +1,150 @@
+//! Purpose: `tokio-postgres` TLS connector backed by `tokio-rustls` + `webpki-root-certs`.
+
+use std::future::Future;
+use std::io;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::task::{Context, Poll};
+
+use sha2::{Digest, Sha256};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio_postgres::tls::{ChannelBinding, MakeTlsConnect, TlsConnect};
+use tokio_rustls::client::TlsStream as RustlsStream;
+use tokio_rustls::rustls::crypto::aws_lc_rs;
+use tokio_rustls::rustls::pki_types::ServerName;
+use tokio_rustls::rustls::{ClientConfig, RootCertStore};
+use tokio_rustls::TlsConnector;
+
+use super::verifier::NoCaVerify;
+use super::DbError;
+use crate::models::database::PgSslMode;
+
+pub(super) struct RustlsMakeTls {
+    config: Arc<ClientConfig>,
+    verify_full: bool,
+}
+
+impl RustlsMakeTls {
+    pub(super) fn new(sslmode: PgSslMode) -> Result<Self, DbError> {
+        Self::with_roots(sslmode, default_roots())
+    }
+
+    pub(super) fn with_roots(sslmode: PgSslMode, roots: RootCertStore) -> Result<Self, DbError> {
+        let provider = Arc::new(aws_lc_rs::default_provider());
+        let builder = ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(|err| DbError::Driver(format!("PostgreSQL TLS setup failed: {err}")))?;
+        let verify_full = matches!(sslmode, PgSslMode::VerifyFull);
+        let config = if verify_full {
+            builder.with_root_certificates(roots).with_no_client_auth()
+        } else {
+            builder
+                .dangerous()
+                .with_custom_certificate_verifier(NoCaVerify::arc())
+                .with_no_client_auth()
+        };
+        Ok(Self {
+            config: Arc::new(config),
+            verify_full,
+        })
+    }
+}
+
+fn default_roots() -> RootCertStore {
+    let mut roots = RootCertStore::empty();
+    roots.add_parsable_certificates(webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().cloned());
+    roots
+}
+
+impl<S> MakeTlsConnect<S> for RustlsMakeTls
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    type Stream = PgTlsStream<S>;
+    type TlsConnect = RustlsConnect;
+    type Error = io::Error;
+
+    fn make_tls_connect(&mut self, domain: &str) -> Result<Self::TlsConnect, Self::Error> {
+        let server_name = match ServerName::try_from(domain.to_owned()) {
+            Ok(name) => name,
+            Err(_) if !self.verify_full => ServerName::try_from("localhost".to_owned())
+                .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, err))?,
+            Err(err) => return Err(io::Error::new(io::ErrorKind::InvalidInput, err)),
+        };
+        Ok(RustlsConnect {
+            connector: TlsConnector::from(Arc::clone(&self.config)),
+            server_name,
+        })
+    }
+}
+
+pub(super) struct RustlsConnect {
+    connector: TlsConnector,
+    server_name: ServerName<'static>,
+}
+
+type ConnectFuture<S> = Pin<Box<dyn Future<Output = io::Result<PgTlsStream<S>>> + Send>>;
+
+impl<S> TlsConnect<S> for RustlsConnect
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    type Stream = PgTlsStream<S>;
+    type Error = io::Error;
+    type Future = ConnectFuture<S>;
+
+    fn connect(self, stream: S) -> Self::Future {
+        Box::pin(async move {
+            let tls = self.connector.connect(self.server_name, stream).await?;
+            Ok(PgTlsStream(tls))
+        })
+    }
+}
+
+pub(super) struct PgTlsStream<S>(RustlsStream<S>);
+
+impl<S> tokio_postgres::tls::TlsStream for PgTlsStream<S>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    fn channel_binding(&self) -> ChannelBinding {
+        let Some(cert) = self
+            .0
+            .get_ref()
+            .1
+            .peer_certificates()
+            .and_then(|certs| certs.first())
+        else {
+            return ChannelBinding::none();
+        };
+        ChannelBinding::tls_server_end_point(Sha256::digest(cert.as_ref()).to_vec())
+    }
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for PgTlsStream<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_read(cx, buf)
+    }
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for PgTlsStream<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}

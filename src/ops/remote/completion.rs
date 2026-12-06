@@ -102,19 +102,61 @@ fn listed(
     path: crate::models::RemotePath,
     entries: Vec<crate::models::DirEntry>,
 ) {
-    let side = match target {
-        RemoteTarget::Connect { side, session } | RemoteTarget::DirectConnect { side, session } => {
-            app.panel_mut(*side).kind =
-                PanelKind::Remote(Box::new(RemotePanel::new(session.clone(), link)));
-            *side
-        }
-        RemoteTarget::Panel { side, .. } => *side,
+    let Some(side) = connect_target_panel(app, target, link) else {
+        return;
     };
     if let PanelKind::Remote(panel) = &mut app.panel_mut(side).kind {
         let shown = panel.show(path, entries);
-        let title = format!("NetBox: {}", panel.title());
+        let prefix = if matches!(target, RemoteTarget::S3Connect { .. })
+            || panel.session().as_str().starts_with("s3:")
+        {
+            "S3"
+        } else {
+            "NetBox"
+        };
+        let title = format!("{prefix}: {}", panel.title());
         super::announce(app, shown, title);
     }
+}
+
+fn connect_target_panel(
+    app: &mut App,
+    target: &RemoteTarget,
+    link: crate::remote::RemoteLink,
+) -> Option<PanelSide> {
+    match target {
+        RemoteTarget::Connect { side, session } | RemoteTarget::DirectConnect { side, session } => {
+            app.panel_mut(*side).kind =
+                PanelKind::Remote(Box::new(RemotePanel::new(session.clone(), link)));
+            Some(*side)
+        }
+        RemoteTarget::S3Connect { side, profile } => {
+            let Ok(session) = s3_session_name(profile) else {
+                super::fail(app, "Invalid S3 profile name");
+                return None;
+            };
+            app.panel_mut(*side).kind =
+                PanelKind::Remote(Box::new(RemotePanel::new(session, link)));
+            Some(*side)
+        }
+        RemoteTarget::Panel { side, .. } => Some(*side),
+    }
+}
+
+fn s3_session_name(
+    profile: &str,
+) -> Result<crate::models::SessionName, crate::models::InvalidField> {
+    let sanitized: String = profile
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(200)
+        .collect();
+    let label = if sanitized.trim().is_empty() {
+        "s3".to_owned()
+    } else {
+        format!("s3:{sanitized}")
+    };
+    crate::models::SessionName::new(&label)
 }
 
 #[cfg(test)]

@@ -44,7 +44,7 @@ pub struct PanelMetadata {
 }
 
 /// A fully loaded directory, published only after loading succeeds.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirectoryListing {
     pub(crate) entries: Vec<DirEntry>,
     pub(crate) parent: Option<DirEntry>,

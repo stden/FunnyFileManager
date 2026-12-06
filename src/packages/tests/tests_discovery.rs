@@ -6,7 +6,7 @@ use super::super::discovery::discover;
 use super::*;
 
 #[test]
-fn discovery_uses_the_platform_preference_and_requires_an_executable() {
+fn discovery_requires_an_executable_for_the_requested_manager() {
     let temp = TempDir::new().expect("tempdir");
     let brew = temp.path().join("brew");
     std::fs::write(&brew, b"fixture").expect("file");
@@ -16,10 +16,10 @@ fn discovery_uses_the_platform_preference_and_requires_an_executable() {
         std::fs::set_permissions(&brew, std::fs::Permissions::from_mode(0o700))
             .expect("executable");
     }
-    let plan = discover(&[Manager::Apt, Manager::Brew], &[temp.path().to_owned()]).expect("brew");
+    let plan = discover(Manager::Brew, &[temp.path().to_owned()]).expect("brew");
     assert_eq!(plan.manager, Manager::Brew);
     assert_eq!(plan.description(), "brew update && brew upgrade");
-    assert!(discover(&[Manager::Chocolatey], &[temp.path().to_owned()]).is_none());
+    assert!(discover(Manager::Chocolatey, &[temp.path().to_owned()]).is_none());
 }
 
 /// Discovery decides the elevation, so the dialog can show it before anything
@@ -35,7 +35,7 @@ fn discovery_never_puts_sudo_in_front_of_homebrew() {
         std::fs::set_permissions(&brew, std::fs::Permissions::from_mode(0o700))
             .expect("executable");
     }
-    let plan = discover(&[Manager::Brew], &[temp.path().to_owned()]).expect("brew");
+    let plan = discover(Manager::Brew, &[temp.path().to_owned()]).expect("brew");
     assert_eq!(plan.elevation, Elevation::CurrentUser);
 }
 
@@ -62,4 +62,22 @@ fn only_apt_run_by_a_user_goes_through_sudo() {
             "{manager:?} as {privilege:?}"
         );
     }
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_discovers_the_installed_subset_without_running_it() -> io::Result<()> {
+    use super::super::discovery::platform_plans;
+    let temp = TempDir::new()?;
+    let dirs = [temp.path().to_owned()];
+    assert!(platform_plans(&dirs).is_empty());
+    std::fs::write(temp.path().join("choco.exe"), b"fixture")?;
+    assert_eq!(platform_plans(&dirs)[0].manager, Manager::Chocolatey);
+    std::fs::write(temp.path().join("mise.exe"), b"fixture")?;
+    let managers = platform_plans(&dirs)
+        .into_iter()
+        .map(|plan| plan.manager)
+        .collect::<Vec<_>>();
+    assert_eq!(managers, [Manager::Mise, Manager::Chocolatey]);
+    Ok(())
 }

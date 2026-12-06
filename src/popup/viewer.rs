@@ -38,7 +38,13 @@ pub fn apply(app: &mut App, command: ViewerCommand) {
     };
     match command {
         ViewerCommand::Close => app.close_overlay(),
-        ViewerCommand::Scroll(scroll) => scroll_body(viewer, scroll, page),
+        ViewerCommand::ToggleHex => viewer.toggle_hex(page),
+        ViewerCommand::ToggleOemAnsi => viewer.toggle_oem_ansi(page),
+        ViewerCommand::CycleEncoding => viewer.cycle_encoding(page),
+        ViewerCommand::Scroll(scroll) => {
+            scroll_body(viewer, scroll, page);
+            viewer.sync_window(page);
+        }
     }
 }
 
@@ -89,6 +95,7 @@ pub(super) fn wheel(app: &mut App, wheel: Wheel) -> bool {
         Wheel::Down => ViewerScroll::LineDown,
     };
     scroll_body(viewer, scroll, page);
+    viewer.sync_window(page);
     true
 }
 

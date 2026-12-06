@@ -38,7 +38,7 @@ impl Panel {
 
     /// The description file names in effect: the panel's custom
     /// `options.description_file` when non-empty, else `description_names`.
-    pub(super) fn active_description_names(&self) -> &[String] {
+    pub(crate) fn active_description_names(&self) -> &[String] {
         if self.options.description_file.is_empty() {
             &self.description_names
         } else {
@@ -136,6 +136,15 @@ impl Panel {
             self.select(self.entries.first().map(|_| 0));
         }
         Ok(())
+    }
+
+    /// Backspace (when quick search is inactive): move up to the parent folder
+    /// if one exists, selecting the folder just left.
+    pub(crate) fn go_parent(&mut self) -> io::Result<()> {
+        if self.path.parent().is_none() {
+            return Ok(());
+        }
+        self.go_up()
     }
 
     /// `..`: one level up — or, when that folder has been deleted too, the

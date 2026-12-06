@@ -91,6 +91,30 @@ fn failed_root_navigation_preserves_the_current_panel_and_reports_error() {
     show(&mut app, WslActivity::Ready, Status::Cleared);
 }
 
+#[test]
+fn opened_preloaded_listing_applies_without_re_reading_disk() {
+    let destination = TempDir::new().expect("destination");
+    let root = TempDir::new().expect("root");
+    std::fs::write(root.path().join("hello.txt"), "hi").expect("file");
+    let listing = crate::directory::read(root.path(), &[]).expect("listing");
+    let missing_path = destination.path().join("already-preloaded");
+    let mut app = app(destination.path());
+    app.set_overlay(Overlay::Wsl(Box::new(WslDialog::new(names(&["Ubuntu"])))));
+    open_selected(&mut app);
+    let id = pending_id(&app);
+    complete(
+        &mut app,
+        id,
+        Ok(WslOutput::Opened {
+            path: missing_path.clone(),
+            listing: Box::new(listing),
+        }),
+    );
+    assert!(matches!(app.overlay, Overlay::None));
+    assert_eq!(app.left_panel.path, missing_path);
+    assert!(app.left_panel.entries.iter().any(|e| e.name == "hello.txt"));
+}
+
 fn assert_update_outcome(
     app: &mut App,
     operation: fn(&mut App),

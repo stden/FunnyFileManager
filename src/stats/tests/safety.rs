@@ -77,8 +77,8 @@ fn a_small_tree_is_reported_as_completely_measured() {
 
 #[test]
 fn cache_store_ignores_a_poisoned_mutex() {
-    let cache = std::sync::Arc::new(Mutex::new(HashMap::new()));
-    let poisoned = std::sync::Arc::clone(&cache);
+    let cache = Arc::new(Mutex::new(HashMap::new()));
+    let poisoned = Arc::clone(&cache);
     drop(
         std::thread::spawn(move || {
             let _guard = poisoned.lock().expect("lock");

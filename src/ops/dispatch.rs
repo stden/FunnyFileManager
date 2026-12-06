@@ -67,35 +67,11 @@ pub(super) fn cmd_sort_mode(app: &mut App, sort_mode: SortMode) -> io::Result<()
 }
 
 fn cmd_bookmark_set(app: &mut App, slot: BookmarkSlot) {
-    // No bounds check: `BookmarkSlot` proves the index and `Bookmarks` has one
-    // entry per slot, so the store cannot be missing the one being written.
-    let path = app.get_active_panel().path.clone();
-    app.set_status(Status::BookmarkSet {
-        slot,
-        path: path.clone(),
-    });
-    // The slot is set for this run either way; a file that cannot be written
-    // goes to the log, as the other stores' failures do.
-    if let Err(error) = app.bookmarks.remember(slot, path) {
-        crate::diagnostics::log_error(&format!("saving bookmarks: {error}"));
-    }
+    super::shortcuts::set_slot(app, slot);
 }
 
 fn cmd_bookmark_go(app: &mut App, slot: BookmarkSlot) -> io::Result<()> {
-    let Some(path) = app.bookmarks.get(slot).map(Path::to_path_buf) else {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            format!("bookmark {slot} is empty"),
-        ));
-    };
-    // Through `navigate_to`: a bookmark is only a remembered path, and the
-    // directory may well be gone by now. Nothing else here checks that it still
-    // exists, so the rollback is the only thing keeping the panel off a path it
-    // cannot list.
-    app.get_active_panel().navigate_to(path)?;
-    let path = app.get_active_panel().path.clone();
-    app.set_status(Status::OpenedBookmark { slot, path });
-    Ok(())
+    super::shortcuts::command_jump(app, slot)
 }
 
 pub fn execute_command(app: &mut App, command: &str) -> io::Result<()> {

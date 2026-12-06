@@ -78,14 +78,15 @@ impl Outcome {
     }
 
     fn summary(self) -> Status {
-        match self.first_error {
-            Some(first_error) => Status::AttributesSetWithErrors {
+        use crate::status::AttributesStatus;
+        Status::Attributes(match self.first_error {
+            Some(first_error) => AttributesStatus::WithErrors {
                 count: self.done,
                 error_count: self.failed,
                 first_error,
             },
-            None => Status::AttributesSet { count: self.done },
-        }
+            None => AttributesStatus::Set { count: self.done },
+        })
     }
 }
 

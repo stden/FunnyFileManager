@@ -5,6 +5,7 @@
 use crate::action::Action;
 use crate::keymap::{Context, Table};
 
+mod bookmarks;
 mod control;
 mod function_keys;
 mod keys;
@@ -21,6 +22,7 @@ pub const PANELS: Table<Action> = Table {
         control::PANELS_AND_SORTING,
         control::VIEW_MODES,
         control::COMMANDS,
+        bookmarks::BOOKMARKS,
         keys::COMMAND_LINE,
         menu_rows::KEYLESS,
         menu_rows::OPTIONS,

@@ -15,9 +15,10 @@ experience for file system navigation and management.
 - 🪟 **Dual Panel Interface**: Classic side-by-side view for efficient file operations.
 - ⚡ **Fast Navigation**: Instant directory browsing with keyboard shortcuts.
 - 📋 **File Operations**: Full support for Copy, Move, Rename, Mkdir, and Delete.
-- ☁️ **S3**: AWS profiles can appear in the drive menu. Bucket browsing is not in the panels yet. See [the S3 tutorial](docs/tutorials/s3.md).
-- 🔍 **Quick Search**: Type to jump to files instantly (Alt+Letter).
-- 🔖 **Bookmarks**: Save and jump to frequently used directories.
+- ☁️ **S3**: Select an S3 profile in **Alt+F1** / **Alt+F2** to browse buckets and objects directly in either panel (view, edit, copy, move, mkdir, delete). See [the S3 tutorial](docs/tutorials/s3.md).
+- 🔍 **Quick Search & Navigation**: Type to jump to files instantly (Alt+Letter), or press **Backspace** for parent directory.
+- 🔖 **Bookmarks & Folder Shortcuts**: Save and jump to numbered directories (**F9 → Commands → Folder shortcuts**).
+- 🗄️ **PostgreSQL TLS**: Configure `sslmode` (`disable`, `prefer`, `require`, `verify-full`) in database connections.
 - 🌍 **Cross-Platform**: Seamless experience on Linux, macOS, and Windows.
 - **KeePass**: F3 views `.kdbx` / `.kbdx`; F4 opens the vault for editing.
 - **Editor language servers**: Background diagnostics, completion, hover and definitions; automatic installation for Java, Python and common web languages. Inspect and edit servers through F9 → Commands → Language servers (LSP). See [setup and shortcuts](docs/editor-lsp.md).
@@ -61,7 +62,7 @@ cargo build --release
 | **Insert** or **Space** | Mark/unmark file and move down                          |
 | **F1**                  | Toggle Help window                                      |
 | **F2**                  | Open the user command menu                              |
-| **F3**                  | View file content (pager)                               |
+| **F3**                  | View file content (pager; **F4** Text/Hex, **F8** OEM/ANSI, **Shift+F8** encoding, windowed >10 MB) |
 | **F4**                  | Edit file in the built-in editor                        |
 | **Alt+F4**              | Edit file with VS Code, `$EDITOR`, or `nano`            |
 | **Shift+F4**            | Create new file                                         |

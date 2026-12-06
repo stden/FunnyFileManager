@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::models::database::{ConnectionSpec, Driver, Name, PostgresEndpoint};
+use crate::models::database::{ConnectionSpec, Driver, Name, PgSslMode, PostgresEndpoint};
 
 /// The file's name in the config directory.
 pub(crate) const FILE_NAME: &str = "databases.yaml";
@@ -59,6 +59,7 @@ struct Entry {
     database: Option<String>,
     user: Option<String>,
     password_env: Option<String>,
+    sslmode: Option<PgSslMode>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -118,11 +119,18 @@ fn to_spec(entry: Entry) -> Result<ConnectionSpec, LoadError> {
     let name =
         Name::new(entry.name.trim()).ok_or(LoadError::Invalid("a connection needs a name"))?;
     let driver = match entry.kind {
-        Kind::Sqlite => Driver::Sqlite {
-            path: entry
-                .path
-                .ok_or(LoadError::Invalid("a sqlite connection needs a path"))?,
-        },
+        Kind::Sqlite => {
+            if entry.sslmode.is_some() {
+                return Err(LoadError::Invalid(
+                    "sslmode only applies to postgres connections",
+                ));
+            }
+            Driver::Sqlite {
+                path: entry
+                    .path
+                    .ok_or(LoadError::Invalid("a sqlite connection needs a path"))?,
+            }
+        }
         Kind::Postgres => Driver::Postgres(postgres_endpoint(&entry)?),
     };
     Ok(ConnectionSpec { name, driver })
@@ -150,6 +158,7 @@ fn postgres_endpoint(entry: &Entry) -> Result<PostgresEndpoint, LoadError> {
         )?,
         user: required(entry.user.as_ref(), "a postgres connection needs a user")?,
         password_env: entry.password_env.clone(),
+        sslmode: entry.sslmode.unwrap_or_default(),
     })
 }
 

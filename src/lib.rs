@@ -81,7 +81,7 @@ pub use bootstrap::run;
 pub mod associations;
 
 #[cfg(feature = "keepass")]
-pub use application::CLIPBOARD_CLEAR;
+pub use models::CLIPBOARD_CLEAR;
 pub mod casefold;
 pub mod clipboard;
 pub mod clock;

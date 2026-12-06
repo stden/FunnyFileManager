@@ -70,7 +70,7 @@ fn over_a_tree_the_programs_rows_still_run() {
         &mut app,
         Action::Menu(MenuCommand::Shortcuts),
     );
-    assert!(matches!(app.overlay, Overlay::MenuDialog(_)));
+    assert!(matches!(app.overlay, Overlay::FolderShortcuts(_)));
     assert!(
         app.get_active_panel_ref().kind.is_tree(),
         "and the tree stays"

@@ -7,19 +7,18 @@
 use crate::{
     models::App,
     packages::{StepExit, StepOutcome, UpdatePlan},
-    status::Status,
     terminal::headless,
 };
 use std::{io, path::Path, process::Command};
 
 pub(super) fn run(app: &mut App) -> io::Result<()> {
-    let Some(plan) = app.package_update.take() else {
+    let Some(job) = app.package_update.take() else {
         return Ok(());
     };
     let cwd = app.get_active_panel_ref().path.clone();
-    let result = plan.execute_with(|path, args| {
+    let result = job.run(|plan, args| {
         app.console.record_command(&cwd, &plan.command_line(args));
-        let outcome = headless::run(command(&plan, path, args).current_dir(&cwd))?;
+        let outcome = headless::run(command(plan, &plan.executable, args).current_dir(&cwd))?;
         let output = String::from_utf8_lossy(&outcome.output);
         app.console.record_output(&output);
         Ok(StepOutcome {
@@ -27,11 +26,7 @@ pub(super) fn run(app: &mut App) -> io::Result<()> {
             reason: crate::console::first_drawable(output.lines().rev()),
         })
     });
-    let status = match result {
-        _ if headless::cancelled() == Some(true) => Status::PackageUpdateCancelled,
-        Ok(message) => Status::CommandOutput(message),
-        Err(error) => Status::Error(error.to_string()),
-    };
+    let status = super::outcome_status(&job, result, headless::cancelled() == Some(true));
     app.record_run_outcome(status);
     Ok(())
 }

@@ -44,10 +44,10 @@ fn run_unpacks_every_marked_archive_reports_and_clears_the_marks() {
     );
     assert_eq!(
         app.status,
-        Status::Extracted {
+        Status::Archive(crate::status::ArchiveStatus::Extracted {
             count: 2,
             destination: right,
-        }
+        })
     );
     assert_eq!(app.get_active_panel().marked.len(), 0, "marks are spent");
     assert!(

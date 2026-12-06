@@ -16,6 +16,12 @@ use super::{Action, Bindings, Navigation};
 pub enum ViewerCommand {
     /// Close the viewer.
     Close,
+    /// Switch between text and hex dump views.
+    ToggleHex,
+    /// Switch between OEM-866 and Windows-1251 code pages.
+    ToggleOemAnsi,
+    /// Cycle through all supported text encodings.
+    CycleEncoding,
     /// A move of the window over the text, which the quick view shares.
     Scroll(ViewerScroll),
 }

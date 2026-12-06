@@ -24,6 +24,7 @@ pub(super) fn click_more_row(overlay: &mut Overlay, index: usize) -> Option<KeyE
             menu.cursor = index;
             return Some(KeyCode::Enter.into());
         }
+        Overlay::FolderShortcuts(dialog) => return click_shortcut_row(dialog, index),
         Overlay::Attributes(dialog) => click_attributes_row(dialog, index),
         Overlay::McpInstall(dialog) => click_mcp_install_row(dialog, index),
         Overlay::FindFile(dialog) => click_find_file_row(dialog, index),
@@ -40,6 +41,14 @@ pub(super) fn click_more_row(overlay: &mut Overlay, index: usize) -> Option<KeyE
         _ => {}
     }
     None
+}
+
+fn click_shortcut_row(dialog: &mut crate::models::ShortcutList, index: usize) -> Option<KeyEvent> {
+    if index >= crate::models::BookmarkSlot::COUNT {
+        return None;
+    }
+    dialog.select(index);
+    Some(KeyCode::Enter.into())
 }
 
 fn click_editor_search_row(prompt: &mut SearchPrompt, index: usize) {
@@ -148,16 +157,9 @@ fn click_duplicates_row(dialog: &mut Duplicates, index: usize) {
 }
 
 fn click_session_edit_row(dialog: &mut SessionEdit, index: usize) {
-    const BODY_FIELDS: [SessionField; 8] = [
-        SessionField::Name,
-        SessionField::Protocol,
-        SessionField::Host,
-        SessionField::Port,
-        SessionField::User,
-        SessionField::Auth,
-        SessionField::KeyFile,
-        SessionField::RemoteDir,
-    ];
+    use SessionField::{Auth, Host, KeyFile, Name, Port, Protocol, RemoteDir, User};
+    const BODY_FIELDS: [SessionField; 8] =
+        [Name, Protocol, Host, Port, User, Auth, KeyFile, RemoteDir];
     let Some(&target) = BODY_FIELDS.get(index) else {
         return;
     };

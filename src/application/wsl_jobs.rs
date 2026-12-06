@@ -159,7 +159,7 @@ fn spawn_with(
     let (outgoing, results) = mpsc::channel();
     builder.spawn(move || {
         while let Ok(request) = incoming.recv() {
-            let result = backend.execute(&request.operation);
+            let result = execute_request(&*backend, &request);
             if outgoing.send((request.id, result)).is_err() {
                 break;
             }
@@ -170,6 +170,20 @@ fn spawn_with(
         results,
         pending: Vec::new(),
     })
+}
+
+fn execute_request(backend: &dyn WslBackend, request: &WslRequest) -> Result<WslOutput, String> {
+    match backend.execute(&request.operation)? {
+        WslOutput::Root(path) => {
+            let listing = crate::directory::read(&path, &request.description_names)
+                .map_err(|error| format!("Cannot open WSL root {}: {error}", path.display()))?;
+            Ok(WslOutput::Opened {
+                path,
+                listing: Box::new(listing),
+            })
+        }
+        other => Ok(other),
+    }
 }
 
 #[cfg(test)]

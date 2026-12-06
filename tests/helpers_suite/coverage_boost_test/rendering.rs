@@ -44,10 +44,9 @@ fn test_ui_renders_viewer_with_scroll() -> io::Result<()> {
     let temp = TempDir::new()?;
     let mut app = setup_app(&temp)?;
     let lines: Vec<String> = (0..50).map(|i| format!("line {i}")).collect();
-    app.set_overlay(Overlay::Viewer(Viewer {
-        scroll: ScrollTop::TOP.down(10, usize::MAX),
-        ..Viewer::report("Scrolled", lines)
-    }));
+    let mut viewer = Viewer::report("Scrolled", lines);
+    viewer.scroll = ScrollTop::TOP.down(10, usize::MAX);
+    app.set_overlay(Overlay::Viewer(viewer));
     let mut terminal = setup_terminal()?;
     terminal.draw(|f| ui::ui(f, &mut app))?;
     Ok(())

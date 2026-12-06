@@ -101,7 +101,7 @@ fn every_default_is_a_key_the_old_resolver_answers_with_its_command() {
     for (context, defaults) in contexts() {
         let answered = recorded(context, &["bound", "lenient"]).expect("the golden table");
         for (chord, command) in defaults {
-            if context == "quick_view" && command == "Close" {
+            if context == "quick_view" && !command.starts_with("Scroll(") {
                 continue;
             }
             assert_eq!(answered.get(&chord), Some(&command), "{context}: {chord}");

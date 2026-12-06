@@ -25,7 +25,10 @@ fn selecting_the_active_panels_drive_opens_its_folder_in_the_other_panel() {
         DriveEntry::Local(temp.path().to_path_buf()),
     );
 
-    assert_eq!(status, Status::ChangedTo(project.clone()));
+    assert_eq!(
+        status,
+        Status::Drive(crate::status::DriveStatus::ChangedTo(project.clone()))
+    );
     assert_eq!(app.right_panel.path, project);
 }
 
@@ -47,7 +50,10 @@ fn selecting_the_drive_a_panel_is_already_on_keeps_its_folder() {
         DriveEntry::Local(temp.path().to_path_buf()),
     );
 
-    assert_eq!(status, Status::ChangedTo(project.clone()));
+    assert_eq!(
+        status,
+        Status::Drive(crate::status::DriveStatus::ChangedTo(project.clone()))
+    );
     assert_eq!(app.left_panel.path, project);
 }
 
@@ -69,6 +75,9 @@ fn selecting_a_drive_only_the_inactive_panel_is_on_opens_that_panels_folder() {
         DriveEntry::Local(temp.path().to_path_buf()),
     );
 
-    assert_eq!(status, Status::ChangedTo(project.clone()));
+    assert_eq!(
+        status,
+        Status::Drive(crate::status::DriveStatus::ChangedTo(project.clone()))
+    );
     assert_eq!(app.right_panel.path, project);
 }

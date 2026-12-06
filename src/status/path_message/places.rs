@@ -5,9 +5,9 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use super::PathMessage;
-use crate::copy::Purpose;
 use crate::path_display::label;
 use crate::status::{Landed, Status};
+use crate::values::purpose::Purpose;
 
 /// A copy or move that went through: the one place it names, or how many
 /// went, then what the dialog's "already existing files" choice changed.
@@ -57,13 +57,8 @@ impl Status {
                 PathMessage::quoting("Created directory ", label(Path::new(path)), "")
             }
             Self::Opened(path) => PathMessage::quoting("Opened ", label(path), ""),
-            Self::ChangedTo(path) => PathMessage::quoting("Changed to ", label(path), ""),
-            Self::BookmarkSet { slot, path } => {
-                PathMessage::quoting(format!("Bookmark {slot} set to "), label(path), "")
-            }
-            Self::OpenedBookmark { slot, path } => {
-                PathMessage::quoting(format!("Opened bookmark {slot}: "), label(path), "")
-            }
+            Self::Drive(drive) => return drive.path_message(),
+            Self::Bookmark(bookmark) => return bookmark.path_message(),
             _ => return None,
         })
     }

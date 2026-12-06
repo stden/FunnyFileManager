@@ -13,6 +13,7 @@ pub fn execute(task: &RemoteTask) -> Result<RemoteOutcome, RemoteError> {
             session,
             credentials,
         } => connect(session, credentials),
+        RemoteTask::ConnectS3 { profile } => connect_s3(profile),
         RemoteTask::List { link, path } => list(link, path),
         RemoteTask::Open { source, edit } => Ok(RemoteOutcome::Opened {
             source: source.clone(),
@@ -46,6 +47,27 @@ fn connect(session: &Session, credentials: &Credentials) -> Result<RemoteOutcome
         path,
         entries,
     })
+}
+
+fn connect_s3(profile: &str) -> Result<RemoteOutcome, RemoteError> {
+    #[cfg(feature = "s3")]
+    {
+        let link = RemoteLink::new(crate::s3::connect_remote(profile)?);
+        let path = RemotePath::root();
+        let entries = link.lock().list(&path)?;
+        Ok(RemoteOutcome::Listed {
+            link,
+            path,
+            entries,
+        })
+    }
+    #[cfg(not(feature = "s3"))]
+    {
+        let _ = profile;
+        Err(RemoteError::Unsupported(
+            "S3 support was not compiled into this binary",
+        ))
+    }
 }
 
 fn list(link: &RemoteLink, path: &RemotePath) -> Result<RemoteOutcome, RemoteError> {
@@ -86,6 +108,7 @@ fn mutate(task: &RemoteTask) -> Result<(), RemoteError> {
             .iter()
             .try_for_each(|target| transfer::chmod(target, *mode)),
         RemoteTask::Connect { .. }
+        | RemoteTask::ConnectS3 { .. }
         | RemoteTask::List { .. }
         | RemoteTask::Open { .. }
         | RemoteTask::Refresh(_)

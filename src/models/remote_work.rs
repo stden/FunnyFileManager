@@ -12,6 +12,9 @@ pub enum RemoteTask {
         session: Session,
         credentials: Credentials,
     },
+    ConnectS3 {
+        profile: String,
+    },
     List {
         link: RemoteLink,
         path: RemotePath,
@@ -55,6 +58,10 @@ pub enum RemoteTarget {
     DirectConnect {
         side: PanelSide,
         session: SessionName,
+    },
+    S3Connect {
+        side: PanelSide,
+        profile: String,
     },
     Panel {
         side: PanelSide,

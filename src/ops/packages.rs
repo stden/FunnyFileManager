@@ -1,6 +1,6 @@
 use crate::{
     models::{App, ChoiceTarget, MenuChoice, MenuDialog, Overlay},
-    packages::{StepOutcome, UpdatePlan},
+    packages::{PackageJob, StepOutcome, UpdatePlan},
     status::Status,
 };
 use ratatui::{backend::Backend, Terminal};
@@ -18,28 +18,40 @@ pub fn open(app: &mut App) {
     open_with(app, crate::packages::detect());
 }
 
-fn open_with(app: &mut App, plan: Option<UpdatePlan>) {
-    let Some(plan) = plan else {
-        app.set_status(Status::Error(
-            "No supported package manager found in PATH (choco, apt-get, brew)".to_owned(),
-        ));
+fn open_with(app: &mut App, plans: Vec<UpdatePlan>) {
+    if plans.is_empty() {
+        let managers = if cfg!(windows) {
+            "mise, choco"
+        } else {
+            "apt-get, brew"
+        };
+        app.set_status(Status::Error(format!(
+            "No supported package manager found in PATH ({managers})"
+        )));
         return;
-    };
-    let rows = vec![
-        MenuChoice {
-            label: "Cancel".to_owned(),
-            target: ChoiceTarget::Close,
-        },
-        MenuChoice {
-            label: format!("Run: {}", plan.description()),
-            target: ChoiceTarget::UpdatePackages(plan),
-        },
-    ];
+    }
+    let mut rows = vec![MenuChoice {
+        label: "Cancel".to_owned(),
+        target: ChoiceTarget::Close,
+    }];
+    if cfg!(windows) {
+        rows.push(choice(PackageJob::Upgrade(plans.clone())));
+        rows.push(choice(PackageJob::ClearCaches(plans)));
+    } else {
+        rows.push(choice(PackageJob::Upgrade(plans)));
+    }
     app.set_overlay(Overlay::MenuDialog(Box::new(MenuDialog::Choices {
-        title: "Update all installed packages".to_owned(),
+        title: "Package maintenance".to_owned(),
         rows,
         selected: 0,
     })));
+}
+
+fn choice(job: PackageJob) -> MenuChoice {
+    MenuChoice {
+        label: format!("Run: {}", job.description()),
+        target: ChoiceTarget::UpdatePackages(job),
+    }
 }
 
 pub(crate) fn run_pending<B: Backend + Write>(
@@ -54,11 +66,11 @@ pub(crate) fn run_pending<B: Backend + Write>(
 
 /// Run every step, echoing each into the Ctrl+O transcript with what it wrote
 /// to stderr, as a `:` command would be.
-fn execute(plan: &UpdatePlan, app: &mut App) -> io::Result<String> {
+fn execute(job: &PackageJob, app: &mut App) -> io::Result<String> {
     let cwd = app.get_active_panel_ref().path.clone();
-    plan.execute_with(|path, args| {
+    job.run(|plan, args| {
         app.console.record_command(&cwd, &plan.command_line(args));
-        let (status, stderr) = run_step(command(plan, path, args))?;
+        let (status, stderr) = run_step(command(plan, &plan.executable, args))?;
         app.console.record_error(&stderr);
         Ok(StepOutcome {
             exit: status.into(),
@@ -89,7 +101,7 @@ fn run_with<B: Backend + Write, O: crate::terminal::TerminalOps<B>>(
     terminal: &mut Terminal<B>,
     app: &mut App,
     ops: &mut O,
-    run: impl FnOnce(&UpdatePlan, &mut App) -> io::Result<String>,
+    run: impl FnOnce(&PackageJob, &mut App) -> io::Result<String>,
 ) -> io::Result<()> {
     let Some(plan) = app.package_update.take() else {
         return Ok(());
@@ -98,15 +110,20 @@ fn run_with<B: Backend + Write, O: crate::terminal::TerminalOps<B>>(
     let result = run(&plan, app);
     let interrupted = suspension.interrupted();
     let restored = suspension.resume();
-    let status = outcome_status(result, interrupted);
+    let status = outcome_status(&plan, result, interrupted);
     app.record_run_outcome(status);
     restored
 }
 
-fn outcome_status(result: io::Result<String>, interrupted: bool) -> Status {
+fn outcome_status(job: &PackageJob, result: io::Result<String>, interrupted: bool) -> Status {
     match result {
         // Whatever sudo or apt-get then exited with, the user stopped it.
-        _ if interrupted => Status::PackageUpdateCancelled,
+        _ if interrupted => match job {
+            PackageJob::ClearCaches(_) => {
+                Status::CommandOutput("Package cache cleanup cancelled".to_owned())
+            }
+            PackageJob::Upgrade(_) => Status::PackageUpdateCancelled,
+        },
         Ok(message) => Status::CommandOutput(message),
         Err(error) => Status::Error(error.to_string()),
     }

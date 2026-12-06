@@ -106,7 +106,7 @@ impl AsRef<str> for MenuChoice {
 #[derive(Debug, Clone)]
 pub enum ChoiceTarget {
     RunMaintenance(MaintenanceCommand),
-    UpdatePackages(crate::packages::UpdatePlan),
+    UpdatePackages(crate::packages::PackageJob),
     Directory(PathBuf),
     File(PathBuf),
     /// A file, opened in the editor with the cursor on its 1-based `line`.

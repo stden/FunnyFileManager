@@ -9,15 +9,24 @@
 //! no statistics view: the user pressed a key to look at something, not to lose
 //! the session.
 
-use std::collections::HashMap;
+use cache::CachedStats;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime};
+use std::path::Path;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+use std::time::Instant;
+#[cfg(test)]
+use {
+    cache::store as cache_store, std::collections::HashMap, std::path::PathBuf, std::sync::Mutex,
+    std::time::Duration,
+};
 
 use crate::values::entry::FileSize;
 
 mod budget;
+mod cache;
 mod kind;
 mod measure;
 mod walk;
@@ -25,6 +34,7 @@ mod walk;
 pub use budget::{Budget, Stop};
 pub use kind::ContentKind;
 pub use measure::{measure_entries, Measured, Shape};
+#[cfg(test)]
 use walk::analyse_within;
 
 /// Entries the walk will visit before giving up and saying so.
@@ -34,27 +44,11 @@ use walk::analyse_within;
 /// partial answer is never presented as a total.
 const WALK_BUDGET: usize = 50_000;
 
-/// How long an unchanged directory's statistics are reused across repeated
-/// `Ctrl+L`, `F3`, and quick-view inspections.
-const STATS_CACHE_TTL: Duration = Duration::from_secs(30);
-
 /// Immediate subdirectories reported, largest first.
 const CHILDREN_SHOWN: usize = 12;
 
 /// Individual files reported, largest first.
 const LARGEST_SHOWN: usize = 8;
-
-#[derive(Clone)]
-struct CachedStats {
-    modified: Option<SystemTime>,
-    checked_at: Instant,
-    stats: DirectoryStats,
-}
-
-fn stats_cache() -> &'static Mutex<HashMap<PathBuf, CachedStats>> {
-    static CACHE: OnceLock<Mutex<HashMap<PathBuf, CachedStats>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
-}
 
 /// One immediate subdirectory, with everything beneath it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,23 +134,33 @@ impl DirectoryStats {
 /// as an empty one.
 #[must_use]
 pub fn analyse(directory: &Path) -> DirectoryStats {
+    let mut budget = Budget::new(WALK_BUDGET, None);
+    analyse_with_cache(directory, &mut budget)
+}
+
+/// Measure `directory` while polling `cancel`; a cancelled walk returns
+/// `None` and is never stored in the stats cache.
+#[must_use]
+pub fn analyse_cancellable(directory: &Path, cancel: &Arc<AtomicBool>) -> Option<DirectoryStats> {
+    if cancel.load(Ordering::Relaxed) {
+        return None;
+    }
+    let mut budget = Budget::with_cancel(WALK_BUDGET, None, Arc::clone(cancel));
+    let stats = analyse_with_cache(directory, &mut budget);
+    (budget.stop() != Some(Stop::Cancelled)).then_some(stats)
+}
+
+fn analyse_with_cache(directory: &Path, budget: &mut Budget) -> DirectoryStats {
     let modified = fs::metadata(directory).and_then(|m| m.modified()).ok();
     let now = Instant::now();
-    if let Some(cached) = stats_cache()
-        .lock()
-        .ok()
-        .and_then(|guard| guard.get(directory).cloned())
-        .filter(|entry| {
-            entry.modified == modified
-                && now.saturating_duration_since(entry.checked_at) < STATS_CACHE_TTL
-        })
-    {
-        return cached.stats;
+    if let Some(cached) = cache::lookup(directory, modified, now) {
+        return cached;
     }
-    let stats = analyse_within(directory, Budget::new(WALK_BUDGET, None));
-    if !matches!(stats.coverage, Coverage::Unreadable(_)) {
-        cache_store(
-            stats_cache(),
+    let stats = walk::analyse_with_budget(directory, budget);
+    if !matches!(stats.coverage, Coverage::Unreadable(_)) && budget.stop() != Some(Stop::Cancelled)
+    {
+        cache::store(
+            cache::stats_cache(),
             directory.to_path_buf(),
             CachedStats {
                 modified,
@@ -166,16 +170,6 @@ pub fn analyse(directory: &Path) -> DirectoryStats {
         );
     }
     stats
-}
-
-fn cache_store(
-    cache: &Mutex<HashMap<PathBuf, CachedStats>>,
-    directory: PathBuf,
-    entry: CachedStats,
-) {
-    if let Ok(mut guard) = cache.lock() {
-        guard.insert(directory, entry);
-    }
 }
 
 #[cfg(test)]

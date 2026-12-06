@@ -5,8 +5,9 @@ use std::time::Duration;
 use crate::models::tasks::{AdapterKind, InterfaceState};
 use crate::models::{Niceness, Priority, PriorityClass, SettableClass};
 use crate::platform::windows_parse::{
-    classify_adapter, filetime_ticks, memory_and_swap, oper_status_state, priority_from_win32,
-    settable_from_nice, ticks_to_duration, wide_buf_to_string, win32_from_settable,
+    classify_adapter, filetime_ticks, is_uninstalled_appexeclink, memory_and_swap,
+    oper_status_state, priority_from_win32, settable_from_nice, ticks_to_duration,
+    wide_buf_to_string, win32_from_settable,
 };
 
 #[test]
@@ -116,4 +117,50 @@ fn classify_adapter_and_oper_status_handle_physical_virtual_and_loopback() {
     assert_eq!(oper_status_state(2), InterfaceState::Down);
     assert_eq!(oper_status_state(5), InterfaceState::Dormant);
     assert_eq!(oper_status_state(99), InterfaceState::Unknown);
+}
+
+fn appexeclink_buffer(tag: u32, strings: &[&str]) -> Vec<u8> {
+    let mut buf = Vec::new();
+    buf.extend_from_slice(&tag.to_le_bytes());
+    buf.extend_from_slice(&0_u16.to_le_bytes());
+    buf.extend_from_slice(&0_u16.to_le_bytes());
+    buf.extend_from_slice(&3_u32.to_le_bytes());
+    for text in strings {
+        for unit in text.encode_utf16() {
+            buf.extend_from_slice(&unit.to_le_bytes());
+        }
+        buf.extend_from_slice(&0_u16.to_le_bytes());
+    }
+    buf
+}
+
+#[test]
+fn detects_store_python_redirector_stub_and_allows_real_store_python() {
+    const APPEXECLINK: u32 = 0x8000_001B;
+    const SYMLINK: u32 = 0xA000_000C;
+
+    let stub = appexeclink_buffer(
+        APPEXECLINK,
+        &[
+            "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe",
+            "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe!PythonRedirector",
+            r"C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.0\AppInstallerPythonRedirector.exe",
+        ],
+    );
+    assert!(is_uninstalled_appexeclink(&stub));
+
+    let real_store = appexeclink_buffer(
+        APPEXECLINK,
+        &[
+            "PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0",
+            "PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0!Python",
+            r"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.12\python3.12.exe",
+        ],
+    );
+    assert!(!is_uninstalled_appexeclink(&real_store));
+    assert!(!is_uninstalled_appexeclink(&appexeclink_buffer(
+        SYMLINK,
+        &["Microsoft.DesktopAppInstaller_8wekyb3d8bbwe"]
+    )));
+    assert!(!is_uninstalled_appexeclink(&[0, 1, 2]));
 }

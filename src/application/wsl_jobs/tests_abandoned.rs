@@ -24,6 +24,7 @@ fn a_worker_whose_results_are_dropped_stops_taking_requests() {
         .send(WslRequest {
             id: WslRequestId::new(1),
             operation: WslOperation::Refresh,
+            description_names: Vec::new(),
         })
         .is_ok()
     {

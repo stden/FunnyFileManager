@@ -109,7 +109,7 @@ fn netbox_panel(event: KeyEvent) -> Outcome {
 fn quick_view(event: KeyEvent) -> Outcome {
     match viewer::resolve(&Keymap::default().viewer, event) {
         Some(command @ ViewerCommand::Scroll(_)) => consumed(&command),
-        Some(ViewerCommand::Close) | None => falls_through(event),
+        Some(_) | None => falls_through(event),
     }
 }
 

@@ -1,14 +1,9 @@
-//! Purpose: The task list (`Ctrl+W`): a live view of processes and network
-//! adapters, cursor/marks, sampling schedule, and modals.
-//!
-//! State only: the worker that samples lives in `application`, the effects
-//! of kill and renice in `ops`, the keys in `popup`, the drawing in `ui`.
-//!
-//! No `Debug`: the rows hold command lines, which may hold secrets.
+//! Purpose: Task list (`Ctrl+W`) state, sampling schedule, and modals; no `Debug`.
 
 mod accessors;
 mod errors;
 mod header;
+mod help;
 mod host;
 mod identity;
 mod meters;
@@ -28,11 +23,10 @@ mod tree;
 mod units;
 mod view;
 
-use crate::prompt::Privilege;
 use crate::scroll::ScrollLeft;
+use crate::values::privilege::Privilege;
 
 pub use errors::{ControlError, SampleError, SystemPart};
-pub use header::{HeaderShape, BARS_PER_ROW};
 pub use host::TaskHostSlot;
 pub use identity::{Pid, ProcessKey, Start, StartTime, TaskSession};
 pub use meters::{
@@ -71,6 +65,10 @@ pub use units::{CpuUsage, Load, LoadAverage, MemoryBytes, Percent};
 pub use view::{
     build_view, Arrangement, CommandView, FilterTerms, KernelThreads, Sort, SortDirection, SortKey,
     UserScope, ViewOptions, ViewRow,
+};
+pub use {
+    header::{HeaderShape, BARS_PER_ROW},
+    help::HELP,
 };
 
 use network::NetworkView;

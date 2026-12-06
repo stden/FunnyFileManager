@@ -1,7 +1,7 @@
 //! Purpose: Pin the values the explorer carries: a name is never empty and shows
 //! as it was given, and each driver names its kind.
 
-use super::{Driver, Name, PostgresEndpoint};
+use super::{Driver, Name, PgSslMode, PostgresEndpoint};
 
 #[test]
 fn a_name_is_never_empty_and_shows_as_given() {
@@ -22,6 +22,7 @@ fn each_driver_names_its_kind() {
         database: "analytics".to_owned(),
         user: "reader".to_owned(),
         password_env: None,
+        sslmode: PgSslMode::Prefer,
     });
     assert_eq!(sqlite.kind_label(), "sqlite");
     assert_eq!(postgres.kind_label(), "postgres");

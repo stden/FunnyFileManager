@@ -9,7 +9,7 @@ use crate::{
 };
 use tempfile::TempDir;
 
-fn fixture() -> (TempDir, App, UpdatePlan) {
+pub(super) fn fixture() -> (TempDir, App, UpdatePlan) {
     let temp = TempDir::new().expect("tempdir");
     let app = App::with_panels(
         Panel::new(temp.path().to_owned()).expect("panel"),
@@ -47,7 +47,7 @@ fn elevated_chocolatey_script_runs_the_managers_unattended_upgrade() {
 #[test]
 fn dialog_defaults_to_cancel_and_only_an_explicit_choice_queues_updates() {
     let (_temp, mut app, plan) = fixture();
-    open_with(&mut app, Some(plan));
+    open_with(&mut app, vec![plan]);
     let Overlay::MenuDialog(dialog) = &app.overlay else {
         panic!("dialog");
     };
@@ -65,9 +65,9 @@ fn dialog_defaults_to_cancel_and_only_an_explicit_choice_queues_updates() {
 #[test]
 fn absent_managers_and_process_failures_have_visible_outcomes() {
     let (_temp, mut app, plan) = fixture();
-    open_with(&mut app, None);
+    open_with(&mut app, vec![]);
     assert!(app.status_text().contains("No supported package manager"));
-    app.package_update = Some(plan);
+    app.package_update = Some(plan.into());
     let mut terminal = Terminal::new(WritableTestBackend::new(80, 24)).expect("terminal");
     run_with(&mut terminal, &mut app, &mut NoopTerminalOps, |_, _| {
         Err(io::Error::other("update failed"))
@@ -108,7 +108,7 @@ fn opening_updates_only_discovers_a_plan_and_success_restores_the_terminal() {
     assert!(
         matches!(app.overlay, Overlay::MenuDialog(_)) || app.status_text().contains("No supported")
     );
-    app.package_update = Some(plan);
+    app.package_update = Some(plan.into());
     let mut terminal = Terminal::new(WritableTestBackend::new(80, 24)).expect("terminal");
     run_with(&mut terminal, &mut app, &mut NoopTerminalOps, |_, _| {
         Ok("Fixture updated".to_owned())
@@ -126,16 +126,16 @@ fn real_child_process_adapter_only_executes_the_explicit_fixture_program() {
         &mut plan,
         "#!/bin/sh\ntest \"$1\" = update || test \"$1\" = upgrade\n",
     );
-    assert!(execute(&plan, &mut app)
+    assert!(execute(&plan.clone().into(), &mut app)
         .expect("fixture success")
         .contains("completed"));
     scripted(&mut plan, "#!/bin/sh\nexit 17\n");
-    assert!(execute(&plan, &mut app)
+    assert!(execute(&plan.clone().into(), &mut app)
         .expect_err("failure")
         .to_string()
         .contains("code 17"));
     plan.executable = temp.path().join("absent");
-    assert!(execute(&plan, &mut app).is_err());
+    assert!(execute(&plan.clone().into(), &mut app).is_err());
 }
 
 /// Make `plan` a Brew plan whose executable is the shell `script`.
@@ -167,7 +167,7 @@ fn a_failed_step_keeps_its_reason_in_the_status_and_the_transcript() {
         &format!("#!/bin/sh\necho '{reason}' >&2\nexit 100\n"),
     );
     let mut terminal = Terminal::new(WritableTestBackend::new(80, 24)).expect("terminal");
-    app.package_update = Some(plan);
+    app.package_update = Some(plan.into());
     run_with(&mut terminal, &mut app, &mut NoopTerminalOps, execute).expect("restored");
 
     let expected = format!("brew update exited with code 100: {reason}");

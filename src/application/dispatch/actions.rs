@@ -26,8 +26,8 @@ pub(super) fn apply_panel_action<B: Backend + Write>(
 ) {
     match action {
         Action::Menu(command) => ops::menu::execute(app, command),
-        Action::PanelView(mode) => report(app, |app| {
-            ops::panel_details::set_view(app.get_active_panel(), mode)
+        Action::PanelView(m) => report(app, |a| {
+            ops::panel_details::set_view(a.get_active_panel(), m)
         }),
         Action::Navigate(command) => apply_navigation(terminal, app, command),
         Action::Selection(command) => apply_selection(app, command),
@@ -35,6 +35,10 @@ pub(super) fn apply_panel_action<B: Backend + Write>(
         Action::Panel(command) => ops::menu::execute_panel(app, command),
         Action::File(command) => ops::menu::execute_file(app, command),
         Action::Tool(command) => report(app, |app| ops::menu::execute_tool(app, command)),
+        Action::BookmarkSet(slot) => ops::shortcuts::set_slot(app, slot),
+        Action::BookmarkGo(slot) => {
+            let _ = ops::shortcuts::jump_slot(app, slot);
+        }
         plain => apply_plain_action(terminal, app, plain),
     }
 }
@@ -46,9 +50,11 @@ where
 {
     match action {
         Action::Menu(command) => ops::menu::execute(app, command),
-        Action::PanelView(mode) => report(app, |app| {
-            ops::panel_details::set_view(app.get_active_panel(), mode)
-        }),
+        Action::PanelView(m) => {
+            report(app, |a| {
+                ops::panel_details::set_view(a.get_active_panel(), m)
+            });
+        }
         Action::Quit => app.lifecycle = Lifecycle::Quitting,
         Action::SelectPanel(side) => select_panel_or_column(terminal, app, side),
         Action::DriveMenu(side) => open_drive_menu(app, side),
@@ -59,6 +65,12 @@ where
         Action::Move => open_transfer_prompt(app, copy::Purpose::Move),
         Action::Rename => open_rename_prompt(app),
         Action::DeleteConfirm => report(app, handle_delete_confirm),
+        other => apply_other_plain(app, other),
+    }
+}
+
+fn apply_other_plain(app: &mut App, action: Action) {
+    match action {
         Action::PluginCommands => ops::plugin_commands::open(app),
         Action::ToggleConsole => app.view = app.view.toggled(),
         Action::Refresh => refresh(app),
@@ -67,13 +79,7 @@ where
         Action::QuickSearch(c) => quick_search(app, c),
         Action::QuickSearchBackspace => shorten_quick_search(app),
         Action::QuickSearchClear => app.quick_search.clear(),
-        // The families are dispatched by `apply_action` before this is reached.
-        Action::Navigate(_)
-        | Action::Selection(_)
-        | Action::Dialog(_)
-        | Action::Panel(_)
-        | Action::File(_)
-        | Action::Tool(_) => {}
+        _ => {}
     }
 }
 

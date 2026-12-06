@@ -18,6 +18,18 @@ pub(crate) enum Driver {
     Postgres(PostgresEndpoint),
 }
 
+/// PostgreSQL transport security mode (`databases.yaml` `sslmode`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum PgSslMode {
+    Disable,
+    #[default]
+    Prefer,
+    Require,
+    #[serde(alias = "verify_full")]
+    VerifyFull,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PostgresEndpoint {
     pub(crate) host: String,
@@ -26,6 +38,7 @@ pub(crate) struct PostgresEndpoint {
     pub(crate) user: String,
     /// The environment variable that holds the password, read at connect time.
     pub(crate) password_env: Option<String>,
+    pub(crate) sslmode: PgSslMode,
 }
 
 impl Driver {

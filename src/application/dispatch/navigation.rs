@@ -50,6 +50,8 @@ fn go_root(app: &mut App) {
 pub(super) fn shorten_quick_search(app: &mut App) {
     if let Some(query) = app.quick_search.backspace().map(str::to_owned) {
         app.get_active_panel().find_first_matching(&query);
+    } else if matches!(app.get_active_panel_ref().kind, models::PanelKind::Files) {
+        report(app, |app| app.get_active_panel().go_parent());
     }
 }
 

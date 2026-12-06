@@ -102,11 +102,11 @@ fn remember_and_close(app: &mut App) {
     if let crate::models::Overlay::Kdbx(session) = overlay {
         let unlocked = !session.0.state.is_locked();
         app.vault_cache.remember(session.0);
-        app.set_status(if unlocked {
-            Status::VaultRemembered
+        app.set_status(Status::Vault(if unlocked {
+            crate::status::VaultStatus::Remembered
         } else {
-            Status::VaultLocked
-        });
+            crate::status::VaultStatus::Locked
+        }));
     }
 }
 
@@ -150,7 +150,7 @@ fn lock_and_close(app: &mut App) {
         }
     }
     app.close_overlay();
-    app.set_status(Status::VaultLocked);
+    app.set_status(Status::Vault(crate::status::VaultStatus::Locked));
 }
 
 /// `Enter` while locked: try the typed credentials.
@@ -162,11 +162,13 @@ fn unlock(app: &mut App, now: Instant) {
         // The reason stays in the prompt, beside the field it is about; the
         // status line only says that it failed. Nothing derived from the typed
         // password is allowed anywhere near `set_status`.
-        app.set_status(Status::UnlockFailed);
+        app.set_status(Status::Vault(crate::status::VaultStatus::UnlockFailed));
         return;
     }
     let entries = session.vault().map_or(0, |vault| vault.entries().len());
-    app.set_status(Status::VaultUnlocked { entries });
+    app.set_status(Status::Vault(crate::status::VaultStatus::Unlocked {
+        entries,
+    }));
 }
 
 #[cfg(test)]

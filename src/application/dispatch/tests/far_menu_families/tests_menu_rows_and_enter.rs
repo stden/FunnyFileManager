@@ -12,7 +12,7 @@ fn each_keyless_row_takes_the_same_road() {
         }),
         (MenuCommand::UserMenu, |o| matches!(o, Overlay::Editor(_))),
         (MenuCommand::Shortcuts, |o| {
-            matches!(o, Overlay::MenuDialog(_))
+            matches!(o, Overlay::FolderShortcuts(_))
         }),
         (MenuCommand::Devices, |o| {
             matches!(o, Overlay::MenuDialog(_))

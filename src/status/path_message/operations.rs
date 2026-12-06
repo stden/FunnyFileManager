@@ -2,8 +2,8 @@
 
 use super::PathMessage;
 use crate::path_display::label;
-use crate::status::display::{archive_noun, ERROR_PREFIX};
-use crate::status::{FailedEntry, Status};
+use crate::status::display::ERROR_PREFIX;
+use crate::status::{AttributesStatus, FailedEntry, Status, WipeStatus};
 
 /// A partly failed batch: its `summary`, then the first failure — the path it
 /// failed on, quoted so a narrow row shortens that and keeps the reason.
@@ -32,30 +32,10 @@ fn with_errors<'a>(
 impl Status {
     /// Archive outcomes, named by the archive or the folder they unpacked to.
     pub(super) fn archive_path_message(&self) -> Option<PathMessage<'_>> {
-        Some(match self {
-            Self::Extracted { count, destination } => PathMessage::quoting(
-                format!("Extracted {count} {} to ", archive_noun(*count)),
-                label(destination),
-                "",
-            ),
-            Self::AddedToArchive {
-                count,
-                archive,
-                kept,
-            } => {
-                let leftovers = if *kept > 0 {
-                    format!("; {kept} could not be deleted")
-                } else {
-                    String::new()
-                };
-                PathMessage::quoting(
-                    format!("Added {count} item(s) to "),
-                    label(archive),
-                    leftovers,
-                )
-            }
-            _ => return None,
-        })
+        match self {
+            Self::Archive(archive) => archive.path_message(),
+            _ => None,
+        }
     }
 
     /// How a program started with Enter ended, named by the program.
@@ -92,11 +72,11 @@ impl Status {
                 error_count,
                 first_error,
             } => with_errors("Deleted", *count, *error_count, first_error),
-            Self::WipedWithErrors {
+            Self::Wipe(WipeStatus::WithErrors {
                 count,
                 error_count,
                 first_error,
-            } => with_errors("Wiped", *count, *error_count, first_error),
+            }) => with_errors("Wiped", *count, *error_count, first_error),
             Self::ErrorAt(failed) => PathMessage::quoting(
                 ERROR_PREFIX,
                 label(failed.path()),
@@ -108,11 +88,11 @@ impl Status {
 
     /// Ctrl+A that failed on some entries, named by the first.
     pub(super) fn attributes_path_message(&self) -> Option<PathMessage<'_>> {
-        let Self::AttributesSetWithErrors {
+        let Self::Attributes(AttributesStatus::WithErrors {
             count,
             error_count,
             first_error,
-        } = self
+        }) = self
         else {
             return None;
         };

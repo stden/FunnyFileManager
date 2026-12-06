@@ -3,7 +3,7 @@
 //! and no secret in text a driver returns.
 
 use super::{redact, resolve};
-use crate::models::database::PostgresEndpoint;
+use crate::models::database::{PgSslMode, PostgresEndpoint};
 use crate::ops::database::DbError;
 
 fn endpoint(password_env: Option<&str>) -> PostgresEndpoint {
@@ -13,6 +13,7 @@ fn endpoint(password_env: Option<&str>) -> PostgresEndpoint {
         database: "app".to_owned(),
         user: "reader".to_owned(),
         password_env: password_env.map(str::to_owned),
+        sslmode: PgSslMode::Prefer,
     }
 }
 

@@ -44,7 +44,10 @@ fn enter_creates_the_archive_and_reports_it() {
         "not deleted by default"
     );
     assert!(
-        matches!(&app.status, Status::AddedToArchive { archive: a, kept: 0, .. } if *a == archive),
+        matches!(
+            &app.status,
+            Status::Archive(crate::status::ArchiveStatus::Added { archive: a, kept: 0, .. }) if *a == archive
+        ),
         "{:?}",
         app.status
     );

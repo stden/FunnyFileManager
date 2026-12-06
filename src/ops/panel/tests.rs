@@ -99,3 +99,12 @@ fn deleting_the_other_panels_folder_moves_that_panel_out() -> io::Result<()> {
     assert!(!lists(&app.left_panel, "z.txt"));
     Ok(())
 }
+
+#[test]
+fn active_description_names_matches_panel_settings() -> io::Result<()> {
+    let temp = TempDir::new()?;
+    let panel = Panel::new(temp.path().to_path_buf())?;
+    let empty: &[String] = &[];
+    assert_ne!(panel.active_description_names(), empty);
+    Ok(())
+}

@@ -92,7 +92,7 @@ fn confirm_delete(app: &mut App, now: Instant) {
             session.confirm_delete(now)
         });
     let status = match result {
-        Ok(()) => Status::VaultEntryDeleted,
+        Ok(()) => Status::Vault(crate::status::VaultStatus::EntryDeleted),
         Err(error) => Status::DeleteFailed {
             error: error.to_string(),
         },
@@ -108,7 +108,7 @@ pub(super) fn undo_vault_change(app: &mut App, now: Instant) {
             session.undo_last_change(now)
         });
     let status = match result {
-        Ok(()) => Status::VaultChangeUndone,
+        Ok(()) => Status::Vault(crate::status::VaultStatus::ChangeUndone),
         Err(error) => Status::Error(error.to_string()),
     };
     set_vault_notice(app, &status);

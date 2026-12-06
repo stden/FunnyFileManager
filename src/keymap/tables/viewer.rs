@@ -3,7 +3,7 @@
 
 use crate::action::chord::NamedKey::{Down, End, Enter, Esc, Home, Left, PgDn, PgUp, Right, Up};
 use crate::action::viewer::{ViewerCommand, ViewerScroll};
-use crate::keymap::chords::{ctrl, f, named};
+use crate::keymap::chords::{ctrl, f, named, shift};
 use crate::keymap::Origin::FarSame;
 use crate::keymap::{row, Context, Group, Table};
 
@@ -11,7 +11,23 @@ use ViewerCommand::Scroll;
 
 pub const VIEWER: Table<ViewerCommand> = Table {
     context: Context::Viewer,
-    groups: &[CLOSING, SCROLLING],
+    groups: &[CLOSING, MODE, SCROLLING],
+};
+
+const MODE: Group<ViewerCommand> = Group {
+    title: "Mode & Encoding",
+    rows: &[
+        row("toggle_hex", ViewerCommand::ToggleHex, &[f(4)])
+            .note(FarSame, "Switch between text and hex view"),
+        row("toggle_oem_ansi", ViewerCommand::ToggleOemAnsi, &[f(8)])
+            .note(FarSame, "Switch between OEM and ANSI code pages"),
+        row(
+            "cycle_encoding",
+            ViewerCommand::CycleEncoding,
+            &[shift(f(8))],
+        )
+        .note(FarSame, "Cycle through text encodings"),
+    ],
 };
 
 const CLOSING: Group<ViewerCommand> = Group {

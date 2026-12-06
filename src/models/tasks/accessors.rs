@@ -2,8 +2,8 @@
 //! table and its rows, the shown view and how its last column is drawn, and
 //! the refresh state.
 
-use crate::prompt::Privilege;
 use crate::scroll::ScrollLeft;
+use crate::values::privilege::Privilege;
 
 use super::{
     CommandView, Health, ProcessKey, ProcessRow, Refresh, Snapshot, Table, TaskList, TaskSession,

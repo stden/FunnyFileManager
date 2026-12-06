@@ -4,8 +4,12 @@ use std::time::{Duration, Instant};
 
 use crate::clipboard::ClipboardBackend;
 
+/// Intended clipboard retention interval for the optional vault integration.
 #[cfg(feature = "keepass")]
-const CLEAR_DELAY: Duration = crate::CLIPBOARD_CLEAR;
+pub const CLIPBOARD_CLEAR: Duration = Duration::from_secs(30);
+
+#[cfg(feature = "keepass")]
+const CLEAR_DELAY: Duration = CLIPBOARD_CLEAR;
 #[cfg(not(feature = "keepass"))]
 const CLEAR_DELAY: Duration = Duration::from_secs(15);
 

@@ -1,7 +1,9 @@
 //! Purpose: Reads Windows system-wide CPU counters, RAM/pagefile sizes, and
 //! uptime through `GetSystemTimes`, `GlobalMemoryStatusEx` and `GetTickCount64`.
 
+use std::ffi::OsString;
 use std::io;
+use std::os::windows::ffi::OsStringExt;
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::FILETIME;
@@ -9,6 +11,7 @@ use windows_sys::Win32::System::SystemInformation::{
     GetSystemTimeAsFileTime, GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
 use windows_sys::Win32::System::Threading::GetSystemTimes;
+use windows_sys::Win32::System::WindowsProgramming::GetComputerNameW;
 
 use crate::models::{CoreSample, CpuCounters, MemorySample, SwapSample, SystemSample};
 use crate::platform::windows_parse::{filetime_ticks, memory_and_swap, ticks_to_duration};
@@ -124,6 +127,42 @@ fn read_memory() -> Option<(MemorySample, SwapSample)> {
 fn uptime_millis() -> u64 {
     // SAFETY: `GetTickCount64` takes no arguments and reads no memory.
     unsafe { GetTickCount64() }
+}
+
+/// Samples overall CPU load percentage across a short interval via `GetSystemTimes`.
+pub fn cpu_load_percent() -> io::Result<f64> {
+    let first = raw_system_times()?;
+    std::thread::sleep(Duration::from_millis(200));
+    let second = raw_system_times()?;
+    let idle = second.0.saturating_sub(first.0);
+    let kernel = second.1.saturating_sub(first.1);
+    let user = second.2.saturating_sub(first.2);
+    let total = kernel.saturating_add(user);
+    if total == 0 {
+        return Ok(0.0);
+    }
+    let busy = total.saturating_sub(idle);
+    let pct = f64::from(u32::try_from((busy.saturating_mul(1000)) / total).unwrap_or(1000)) / 10.0;
+    Ok(pct.clamp(0.0, 100.0))
+}
+
+/// Reads the local `NetBIOS` computer name via `GetComputerNameW`.
+#[allow(
+    unsafe_code,
+    reason = "GetComputerNameW reads the Windows machine name"
+)]
+pub fn computer_name() -> io::Result<String> {
+    let mut len: u32 = 256;
+    let mut buffer = vec![0_u16; 256];
+    // SAFETY: `buffer` holds `len` writable UTF-16 code units.
+    let ok = unsafe { GetComputerNameW(buffer.as_mut_ptr(), &raw mut len) };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let used = usize::try_from(len).unwrap_or(0).min(buffer.len());
+    Ok(OsString::from_wide(buffer.get(..used).unwrap_or(&[]))
+        .to_string_lossy()
+        .into_owned())
 }
 
 #[cfg(test)]

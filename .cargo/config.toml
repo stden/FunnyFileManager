@@ -29,9 +29,9 @@ rustflags = ["-C", "link-arg=-fuse-ld=mold"]
 
 # ── Windows MSVC target ─────────────────────────────────────────
 [target.x86_64-pc-windows-msvc]
-# LLD linker: 3-5x faster linking than MSVC link.exe
-linker = "lld-link"
-rustflags = ["-C", "link-arg=-threads:24"]
+# Optional faster linker (uncomment if lld-link is on PATH; CI overrides via CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER):
+# linker = "lld-link"
+# rustflags = ["-C", "link-arg=-threads:24"]
 
 # ── macOS: LLD linker (opt-in) ──────────────────────────────────
 # Uncomment after `brew install llvm` to swap in LLD (2-4x faster than ld64).

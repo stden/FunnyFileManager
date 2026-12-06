@@ -46,6 +46,7 @@ fn spawn_mock(mode: FailMode) -> PostgresEndpoint {
         database: "postgres".to_owned(),
         user: "postgres".to_owned(),
         password_env: None,
+        sslmode: crate::models::database::PgSslMode::Prefer,
     }
 }
 
@@ -70,7 +71,14 @@ fn serve(mut stream: TcpStream, mode: FailMode) -> io::Result<()> {
 fn handshake(stream: &mut TcpStream) -> io::Result<()> {
     let mut header = [0_u8; 8];
     stream.read_exact(&mut header)?;
-    let len = i32::from_be_bytes([header[0], header[1], header[2], header[3]]);
+    let mut len = i32::from_be_bytes([header[0], header[1], header[2], header[3]]);
+    let code = i32::from_be_bytes([header[4], header[5], header[6], header[7]]);
+    if len == 8 && code == 80_877_103 {
+        stream.write_all(b"N")?;
+        stream.flush()?;
+        stream.read_exact(&mut header)?;
+        len = i32::from_be_bytes([header[0], header[1], header[2], header[3]]);
+    }
     let mut startup = vec![0_u8; usize::try_from(len - 8).unwrap_or(0)];
     stream.read_exact(&mut startup)?;
     frame(stream, b'R', &0_i32.to_be_bytes())?;

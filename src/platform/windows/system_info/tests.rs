@@ -10,3 +10,12 @@ fn decode_system_times_returns_error_when_win32_reports_zero() {
     };
     assert!(decode_system_times(0, zero, zero, zero).is_err());
 }
+
+#[test]
+fn computer_name_and_cpu_load_percent_return_valid_values() -> io::Result<()> {
+    let name = computer_name()?;
+    assert_ne!(name.trim(), "");
+    let pct = cpu_load_percent()?;
+    assert!((0.0..=100.0).contains(&pct));
+    Ok(())
+}

@@ -20,17 +20,13 @@ pub(super) fn more_button_key(overlay: &mut Overlay, index: usize) -> Option<Key
         Overlay::InputPrompt(prompt) => Some(input_prompt_button_key(prompt, index)),
         Overlay::Question(_) => Some(plain(KeyCode::Char(if index == 0 { 'y' } else { 'n' }))),
         Overlay::Things(dialog) => Some(things_button_key(dialog, index)),
-        Overlay::FindFolder(_)
-        | Overlay::CommandHistory(_)
-        | Overlay::ViewHistory(_)
-        | Overlay::FolderHistory(_)
-        | Overlay::UserMenu(_)
-        | Overlay::Associations(_)
-        | Overlay::FolderShortcuts(_)
-        | Overlay::Filter(_)
-        | Overlay::Screens(_)
-        | Overlay::Hotplug(_)
-        | Overlay::Settings(_) => Some(plain(KeyCode::Enter)),
+        Overlay::FolderShortcuts(_) => Some(plain(match index {
+            0 => KeyCode::Enter,
+            1 => KeyCode::Insert,
+            2 => KeyCode::Delete,
+            _ => KeyCode::Esc,
+        })),
+        Overlay::Filter(_) => Some(plain(KeyCode::Enter)),
         _ => None,
     }
 }

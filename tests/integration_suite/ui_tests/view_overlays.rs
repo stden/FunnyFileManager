@@ -73,10 +73,9 @@ fn test_viewer_overlay_with_scroll() {
     let mut terminal = Terminal::new(backend).unwrap();
     let mut app = test_app();
     let many_lines: Vec<String> = (0..100).map(|i| format!("Line {i}")).collect();
-    app.set_overlay(Overlay::Viewer(Viewer {
-        scroll: ScrollTop::TOP.down(50, usize::MAX),
-        ..Viewer::report("long.txt", many_lines)
-    }));
+    let mut viewer = Viewer::report("long.txt", many_lines);
+    viewer.scroll = ScrollTop::TOP.down(50, usize::MAX);
+    app.set_overlay(Overlay::Viewer(viewer));
 
     terminal.draw(|f| ui(f, &mut app)).unwrap();
 

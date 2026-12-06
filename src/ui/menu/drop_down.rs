@@ -55,7 +55,7 @@ fn render_drop_down_entries(f: &mut Frame<'_>, app: &App, menu: &Menu, ground: S
 
 /// `entry` with its tick set from the state it stands for.
 pub fn checked_entry(app: &App, mut entry: Entry) -> Entry {
-    use crate::action::{Action, PanelCommand};
+    use crate::command::language::{Action, PanelCommand};
     let panel = app.get_active_panel_ref();
     let checked = match entry.action() {
         Some(Action::PanelView(mode)) => panel.view == mode,

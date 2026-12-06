@@ -17,16 +17,12 @@ use ratatui::{
 
 use super::code::highlighted_window;
 use super::{fit_name, head_cells, palette, tail_cells, Cells, FAR_BLUE};
-use crate::models::{ImageState, ViewSource, ViewedFile, Viewer};
+use crate::models::{ImageState, ViewSource, ViewedFile, Viewer, ViewerMode};
 
 mod image;
 
 /// Rows the viewer spends on chrome: its status line, and nothing else.
 const VIEWER_BAR_HEIGHT: u16 = 1;
-
-/// Far's view mode letter. Far has `t`ext, `h`ex and `d`ump; this viewer
-/// refuses binaries before it opens, so it only ever has the first.
-const TEXT_MODE: &str = "t";
 
 pub(super) fn render_viewer(f: &mut Frame<'_>, viewer: &Viewer) {
     let area = f.area();
@@ -61,17 +57,17 @@ fn render_viewer_body(f: &mut Frame<'_>, viewer: &Viewer, body: Rect) {
         return;
     }
     let page = usize::from(body.height);
-    // A report is not a file: nothing to colour it as, and a title that
-    // happens to look like a file name must not pick a language.
-    let path = match &viewer.source {
-        ViewSource::File(file) => file.path.as_path(),
-        ViewSource::Report(_) => Path::new(""),
+    // Reports and hex dumps are unhighlighted; syntax highlighting applies only to text files.
+    let path = match (&viewer.source, viewer.mode) {
+        (ViewSource::File(file), ViewerMode::Text) => file.path.as_path(),
+        _ => Path::new(""),
     };
+    let local_top = viewer.scroll.lines().saturating_sub(viewer.window_start());
     let lines = highlighted_window(
         &viewer.highlights,
         path,
         &viewer.lines,
-        viewer.scroll.lines(),
+        local_top,
         page,
         Cells::new(viewer.col.cells()),
         Cells::columns(body.width),
@@ -153,12 +149,16 @@ fn file_fields(viewer: &Viewer, file: &ViewedFile, clock: &str, page: usize) -> 
             ImageState::Failed(_) => format!("│Image unavailable│{clock}"),
         };
     }
+    let mode = match viewer.mode {
+        ViewerMode::Text => "t",
+        ViewerMode::Hex => "h",
+    };
     let percent = format!(
         "{}%",
-        super::scroll_percent(viewer.scroll.lines(), page, viewer.lines.len())
+        super::scroll_percent(viewer.scroll.lines(), page, viewer.total_lines())
     );
     format!(
-        "│{TEXT_MODE}│{:<5}│{:<8}│Col {:<4}│{percent:<5}│{clock}",
+        "│{mode}│{:<5}│{:<8}│Col {:<4}│{percent:<5}│{clock}",
         file.encoding.label(),
         file.size.bytes(),
         viewer.col.cells(),

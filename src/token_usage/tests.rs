@@ -1,6 +1,6 @@
 //! Purpose: Provider usage parses real response shapes and paginates without losing or doubling tokens.
 use super::*;
-use crate::models::token_usage::Tokens;
+use crate::values::token_usage::Tokens;
 use serde_json::json;
 
 mod collect;

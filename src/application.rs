@@ -68,11 +68,6 @@ impl Redraw {
     }
 }
 
-/// Intended clipboard retention interval for the optional vault integration.
-/// Kept at the public crate path for compatibility with existing callers.
-#[cfg(feature = "keepass")]
-pub const CLIPBOARD_CLEAR: std::time::Duration = std::time::Duration::from_secs(30);
-
 /// Run an initialized application, polling for keys and background completions.
 /// Terminal setup and restoration remain the caller's responsibility.
 pub fn run_app<B: Backend + Write>(terminal: &mut Terminal<B>, mut app: App) -> io::Result<()> {

@@ -90,6 +90,7 @@ fn worker_spawn_failure_and_unknown_finish_id_are_safe() {
             WslRequest {
                 id: WslRequestId::new(1),
                 operation: crate::models::WslOperation::Refresh,
+                description_names: Vec::new(),
             },
             huge,
         )

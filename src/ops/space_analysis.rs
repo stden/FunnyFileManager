@@ -96,6 +96,7 @@ fn stop_note(stop: Stop) -> &'static str {
     match stop {
         Stop::Entries => "The entry budget ran out: sizes are lower bounds.",
         Stop::Time => "The time budget ran out: sizes are lower bounds.",
+        Stop::Cancelled => "Cancelled: sizes are lower bounds.",
     }
 }
 

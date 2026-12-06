@@ -118,17 +118,18 @@ struct Outcome {
 
 impl Outcome {
     fn summary(&self, total: usize, destination: &Path) -> Status {
-        match &self.first_error {
-            None => Status::Extracted {
+        use crate::status::ArchiveStatus;
+        Status::Archive(match &self.first_error {
+            None => ArchiveStatus::Extracted {
                 count: total,
                 destination: destination.to_owned(),
             },
-            Some(error) => Status::ExtractedWithErrors {
+            Some(error) => ArchiveStatus::ExtractedWithErrors {
                 done: self.done,
                 total,
                 first_error: error.to_string(),
             },
-        }
+        })
     }
 }
 

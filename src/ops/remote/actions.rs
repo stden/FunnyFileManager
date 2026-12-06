@@ -37,9 +37,23 @@ fn apply(app: &mut App, action: Action) -> Result<bool, RemoteError> {
         Action::File(FileCommand::Attributes) => permissions(app)?,
         Action::Refresh => super::completion::refresh(app),
         Action::Selection(command) => selection(app, command),
+        Action::QuickSearchBackspace => backspace(app),
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+fn backspace(app: &mut App) {
+    if app.quick_search.backspace().is_some() {
+        return;
+    }
+    let parent = match &app.get_active_panel_ref().kind {
+        PanelKind::Remote(panel) => panel.path().parent(),
+        _ => None,
+    };
+    if let Some(parent) = parent {
+        super::request_list(app, parent);
+    }
 }
 
 fn transfer_prompt(app: &mut App, moving: bool) -> Result<(), RemoteError> {

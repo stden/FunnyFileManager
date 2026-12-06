@@ -86,23 +86,14 @@ fn process_commands_dialog(app: &mut App, code: KeyCode, modifiers: KeyModifiers
     match &app.overlay {
         Overlay::FindFile(_) => findfile::process(app, code, modifiers),
         Overlay::Duplicates(_) => duplicates::process(app, code, modifiers),
-        Overlay::CommandHistory(_) => history_list::process(app, code, modifiers),
-        Overlay::FindFolder(_) => findfolder::process(app, code, modifiers),
-        Overlay::ViewHistory(_) => view_history::process(app, code, modifiers),
-        Overlay::FolderHistory(_) => folder_history::process(app, code, modifiers),
-        Overlay::UserMenu(_) => usermenu::process(app, code, modifiers),
         Overlay::CloudflareDns(_) => cloudflare_dns::process(app, code, modifiers),
-        Overlay::Associations(_) => associations::process(app, code, modifiers),
         Overlay::FolderShortcuts(_) => shortcuts::process(app, code, modifiers),
         Overlay::Filter(_) => filter::process(app, code, modifiers),
-        Overlay::Screens(_) => screens::process(app, code, modifiers),
         Overlay::Tasks(_) => tasks::process(app, code, modifiers),
-        Overlay::Hotplug(_) => hotplug::process(app, code, modifiers),
         Overlay::McpInstall(_) => mcp_install::process(app, code, modifiers),
         Overlay::SpaceAnalysis(_) => space_analysis::process(app, code, modifiers),
         Overlay::Things(_) => things::process(app, code, modifiers),
         Overlay::SortModes(_) => sortmenu::process(app, code, modifiers),
-        Overlay::Settings(_) => settings::process(app, code, modifiers),
         Overlay::SessionEdit(_) => session_edit::process(app, code, modifiers),
         Overlay::Remote(_) => remote_dialog::process(app, code, modifiers),
         Overlay::PluginCommands(_) => plugin_commands::process(app, code, modifiers),
@@ -118,7 +109,6 @@ const EDITOR_PAGE: usize = 20;
 mod apply;
 mod archive_commands;
 mod archive_prompt;
-mod associations;
 mod attributes;
 pub(crate) mod command_line;
 mod confirmation;
@@ -130,10 +120,6 @@ pub(crate) mod editor;
 mod extract_prompt;
 mod filter;
 mod findfile;
-mod findfolder;
-mod folder_history;
-mod history_list;
-mod hotplug;
 mod input_prompt;
 mod mask_prompt;
 mod mcp_install;
@@ -145,21 +131,16 @@ mod plugin_commands;
 mod question;
 pub(crate) mod quickview;
 pub(crate) mod remote;
-mod screens;
 mod services;
 mod session_edit;
 pub(crate) mod sessions;
-mod settings;
 mod shortcuts;
 mod sortmenu;
 mod space_analysis;
-mod stub;
 pub(crate) mod tasks;
 pub(crate) mod text_field;
 mod things;
 pub(crate) mod tree;
-mod usermenu;
-mod view_history;
 pub(crate) mod viewer;
 mod wheel;
 mod win_opt;

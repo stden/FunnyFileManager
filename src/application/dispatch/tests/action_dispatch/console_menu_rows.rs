@@ -15,7 +15,7 @@ fn a_menu_row_still_opens_its_dialog_over_the_console() {
         Action::Menu(MenuCommand::Shortcuts),
     );
 
-    assert!(matches!(app.overlay, Overlay::MenuDialog(_)));
+    assert!(matches!(app.overlay, Overlay::FolderShortcuts(_)));
     assert_eq!(app.view, ViewMode::Console);
 }
 

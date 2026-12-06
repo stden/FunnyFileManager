@@ -43,15 +43,15 @@ fn file_statuses_quoting_a_path() -> Vec<Status> {
             link: "/srv/x/l".into(),
             target: "/srv/x/t".into(),
         },
-        Status::Extracted {
+        Status::Archive(ArchiveStatus::Extracted {
             count: 2,
             destination: "/srv/x/out".into(),
-        },
-        Status::AddedToArchive {
+        }),
+        Status::Archive(ArchiveStatus::Added {
             count: 2,
             archive: "/srv/x/a.tar".into(),
             kept: 1,
-        },
+        }),
     ]
 }
 
@@ -74,16 +74,16 @@ fn failure_statuses_quoting_a_path() -> Vec<Status> {
             error_count: 1,
             first_error: first_error(),
         },
-        Status::WipedWithErrors {
+        Status::Wipe(WipeStatus::WithErrors {
             count: 2,
             error_count: 1,
             first_error: first_error(),
-        },
-        Status::AttributesSetWithErrors {
+        }),
+        Status::Attributes(AttributesStatus::WithErrors {
             count: 2,
             error_count: 1,
             first_error: first_error(),
-        },
+        }),
     ]
 }
 

@@ -83,9 +83,7 @@ fn submitted_label(overlay: &Overlay) -> Option<String> {
                 return None;
             };
             match &rows.get(*selected)?.target {
-                ChoiceTarget::UpdatePackages(plan) => {
-                    Some(format!("PackageUpdate/{}", plan.manager.label()))
-                }
+                ChoiceTarget::UpdatePackages(plan) => Some(plan.timing_label()),
                 _ => None,
             }
         }
@@ -135,7 +133,6 @@ fn context(overlay: &Overlay) -> &'static str {
         Overlay::Viewer(_) => "Viewer",
         Overlay::CommandLine(_) => "CommandLine",
         Overlay::Menu(_) => "Menu",
-        Overlay::Settings(_) => "Settings",
         Overlay::Wsl(_) => "WSL",
         Overlay::PathEditor(_) => "PathEditor",
         Overlay::LspEditor(_) => "LspEditor",
@@ -166,7 +163,6 @@ fn file_dialog_context(overlay: &Overlay) -> &'static str {
         Overlay::Describe(_) => "Describe",
         Overlay::FindFile(_) => "FindFile",
         Overlay::Duplicates(_) => "Duplicates",
-        Overlay::FindFolder(_) => "FindFolder",
         Overlay::NewFileInput(_) => "NewFile",
         _ => "Dialog",
     }

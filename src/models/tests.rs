@@ -131,10 +131,8 @@ fn test_viewer_default() {
 
 #[test]
 fn test_viewer_creation() {
-    let viewer = Viewer {
-        scroll: ScrollTop::TOP.down(5, usize::MAX),
-        ..Viewer::report("test.txt", vec!["Line 1".to_owned(), "Line 2".to_owned()])
-    };
+    let mut viewer = Viewer::report("test.txt", vec!["Line 1".to_owned(), "Line 2".to_owned()]);
+    viewer.scroll = ScrollTop::TOP.down(5, usize::MAX);
 
     assert_eq!(viewer.title(), "test.txt");
     assert_eq!(viewer.lines.len(), 2);

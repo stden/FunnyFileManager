@@ -5,6 +5,9 @@ use crate::config::{InstallCommand, InstallRecipe};
 use std::{path::Path, process::Command, sync::atomic::AtomicBool};
 
 /// The programs a Python recipe installs with, and why it cannot without one.
+#[cfg(windows)]
+const PYTHON: [&str; 2] = ["python", "python3"];
+#[cfg(not(windows))]
 const PYTHON: [&str; 2] = ["python3", "python"];
 const PYTHON_MISSING: &str = "LSP installation requires Python 3 with venv/pip";
 const NODE_MISSING: &str = "LSP installation requires Node.js and npm";

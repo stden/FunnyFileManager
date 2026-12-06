@@ -18,9 +18,8 @@ use crate::models::{App, PanelKind, QuickView};
 pub fn process(app: &mut App, key: KeyEvent) -> bool {
     match resolve(&app.keymap.viewer, key) {
         Some(ViewerCommand::Scroll(motion)) => scroll(app, motion),
-        // The viewer's closing keys are the panel's here: by default Enter
-        // opens, F3 views, F10 asks to quit.
-        Some(ViewerCommand::Close) | None => false,
+        // Non-scroll viewer commands belong to the active file panel in quick view.
+        Some(_) | None => false,
     }
 }
 

@@ -27,31 +27,20 @@ fn run_statuses_match_legacy_strings() {
 
 #[test]
 fn delete_statuses_match_legacy_strings() {
+    let err = FailedEntry::new("/srv/x", &"boom");
     assert_status_text(&[
         (Status::Deleted { count: 3 }, "Deleted 3 item(s)"),
         (
-            Status::DeletedWithErrors {
-                count: 2,
-                error_count: 1,
-                first_error: FailedEntry::new("/srv/x", &"boom"),
-            },
+            Status::DeletedWithErrors { count: 2, error_count: 1, first_error: err.clone() },
             "Deleted 2 item(s), 1 error(s): /srv/x: boom",
         ),
-        (Status::Wiped { count: 3 }, "Wiped 3 item(s)"),
+        (Status::Wipe(WipeStatus::Wiped { count: 3 }), "Wiped 3 item(s)"),
         (
-            Status::WipedSharedFiles {
-                count: 3,
-                shared: 1,
-            },
-            "Wiped 3 item(s); 1 hard-linked file(s) only unlinked, \
-             their data stays under the other names",
+            Status::Wipe(WipeStatus::SharedFiles { count: 3, shared: 1 }),
+            "Wiped 3 item(s); 1 hard-linked file(s) only unlinked, their data stays under the other names",
         ),
         (
-            Status::WipedWithErrors {
-                count: 2,
-                error_count: 1,
-                first_error: FailedEntry::new("/srv/x", &"boom"),
-            },
+            Status::Wipe(WipeStatus::WithErrors { count: 2, error_count: 1, first_error: err }),
             "Wiped 2 item(s), 1 error(s): /srv/x: boom",
         ),
     ]);
@@ -61,15 +50,15 @@ fn delete_statuses_match_legacy_strings() {
 fn attribute_statuses_match_legacy_strings() {
     assert_status_text(&[
         (
-            Status::AttributesSet { count: 2 },
+            Status::Attributes(AttributesStatus::Set { count: 2 }),
             "Attributes set on 2 object(s)",
         ),
         (
-            Status::AttributesSetWithErrors {
+            Status::Attributes(AttributesStatus::WithErrors {
                 count: 1,
                 error_count: 1,
                 first_error: FailedEntry::new("/srv/x", &"boom"),
-            },
+            }),
             "Attributes set on 1 object(s), 1 failed: /srv/x: boom",
         ),
     ]);
@@ -83,8 +72,6 @@ fn panel_statuses_match_legacy_strings() {
         (Status::PanelsRefreshed, "Panels refreshed"),
         (Status::RefreshFailed("io".into()), "Refresh failed: io"),
         (Status::Sort("Name".into()), "Sort: Name"),
-        (Status::Found("q".into()), "Found: q"),
-        (Status::NotFound("q".into()), "Not found: q"),
         (Status::Marked { count: 4 }, "Marked 4 items"),
         (Status::UnmarkedAll, "Unmarked all"),
     ]);
@@ -92,19 +79,21 @@ fn panel_statuses_match_legacy_strings() {
 
 #[test]
 fn bookmark_success_statuses_match_legacy_strings() {
+    use crate::models::BookmarkSlot;
+    use crate::status::BookmarkStatus;
     assert_status_text(&[
         (
-            Status::BookmarkSet {
+            Status::Bookmark(BookmarkStatus::Set {
                 slot: BookmarkSlot::new(2).expect("legal slot"),
                 path: PathBuf::from("/b"),
-            },
+            }),
             "Bookmark 2 set to /b",
         ),
         (
-            Status::OpenedBookmark {
+            Status::Bookmark(BookmarkStatus::Opened {
                 slot: BookmarkSlot::new(2).expect("legal slot"),
                 path: PathBuf::from("/b"),
-            },
+            }),
             "Opened bookmark 2: /b",
         ),
     ]);
@@ -112,22 +101,24 @@ fn bookmark_success_statuses_match_legacy_strings() {
 
 #[test]
 fn bookmark_failure_statuses_match_legacy_strings() {
+    use crate::models::BookmarkSlot;
+    use crate::status::BookmarkStatus;
     assert_status_text(&[
         (
-            Status::OpenBookmarkFailed {
+            Status::Bookmark(BookmarkStatus::OpenFailed {
                 slot: BookmarkSlot::new(2).expect("legal slot"),
                 error: "io".into(),
-            },
+            }),
             "Failed to open bookmark 2: io",
         ),
         (
-            Status::BookmarkEmpty {
+            Status::Bookmark(BookmarkStatus::Empty {
                 slot: BookmarkSlot::new(5).expect("legal slot"),
-            },
+            }),
             "Bookmark 5 is empty",
         ),
         (
-            Status::InvalidBookmarkSlot { slot: "9".into() },
+            Status::Bookmark(BookmarkStatus::InvalidSlot { slot: "9".into() }),
             "Invalid bookmark slot 9",
         ),
     ]);

@@ -86,10 +86,9 @@ fn test_viewer_scrolls_past_u16_without_wrapping() {
     let (mut app, _temp) = blank_app();
     let mut lines: Vec<String> = (0..70_000).map(|i| format!("line {i}")).collect();
     lines[69_000] = "MARKER".to_owned();
-    app.set_overlay(Overlay::Viewer(Viewer {
-        scroll: ScrollTop::TOP.down(69_000, usize::MAX),
-        ..Viewer::report("huge.log", lines)
-    }));
+    let mut viewer = Viewer::report("huge.log", lines);
+    viewer.scroll = ScrollTop::TOP.down(69_000, usize::MAX);
+    app.set_overlay(Overlay::Viewer(viewer));
 
     terminal.draw(|f| ui(f, &mut app)).unwrap();
 

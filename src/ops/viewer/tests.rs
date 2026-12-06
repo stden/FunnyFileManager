@@ -5,6 +5,8 @@ use super::*;
 use std::fs;
 use tempfile::TempDir;
 
+mod dir_size;
+mod large_file;
 mod mcp_status;
 mod tests_image;
 mod viewing;

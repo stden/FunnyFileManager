@@ -20,16 +20,17 @@ fn format_vault_returns_none_for_non_vault_status() {
 
 #[test]
 fn vault_statuses_render_their_messages_in_all_feature_sets() {
+    use crate::status::VaultStatus;
     assert_eq!(
-        Status::VaultRemembered.to_string(),
+        Status::Vault(VaultStatus::Remembered).to_string(),
         "Vault closed; key remembered for this session (5 min idle)"
     );
     assert_eq!(
-        Status::VaultEntryDeleted.to_string(),
+        Status::Vault(VaultStatus::EntryDeleted).to_string(),
         "KeePass entry deleted"
     );
     assert_eq!(
-        Status::VaultChangeUndone.to_string(),
+        Status::Vault(VaultStatus::ChangeUndone).to_string(),
         "Last KeePass change undone"
     );
 }

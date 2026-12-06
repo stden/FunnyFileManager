@@ -7,6 +7,8 @@ use super::{read_only, schemas, tables};
 mod connect;
 mod metadata;
 mod rows;
+mod tls;
+mod tls_fixture;
 mod wire_errors;
 
 #[test]

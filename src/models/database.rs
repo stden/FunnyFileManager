@@ -18,7 +18,7 @@ pub(crate) use meta::{
 };
 pub(crate) use name::Name;
 pub(crate) use request::{Reply, Request, RequestId, Requests, Task};
-pub(crate) use spec::{ConnectionSpec, Driver, PostgresEndpoint};
+pub(crate) use spec::{ConnectionSpec, Driver, PgSslMode, PostgresEndpoint};
 
 #[cfg(test)]
 mod tests;

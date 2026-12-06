@@ -1,6 +1,6 @@
 //! Purpose: The `Action` language: one user-triggerable operation of the main view.
 
-use crate::models::{PanelSide, PanelView};
+use crate::models::{BookmarkSlot, PanelSide, PanelView};
 
 use super::commands::{
     DialogCommand, FileCommand, Navigation, PanelCommand, SelectionCommand, ToolCommand,
@@ -79,6 +79,10 @@ pub enum Action {
     /// `Esc` or any unmapped key — cancel the quick search. Every other
     /// action ends it too; see [`Action::edits_quick_search`].
     QuickSearchClear,
+    /// `Ctrl+Shift+0`..=`Ctrl+Shift+9` — store active directory in slot.
+    BookmarkSet(BookmarkSlot),
+    /// `Ctrl+Alt+0`..=`Ctrl+Alt+9` — jump active panel to stored slot.
+    BookmarkGo(BookmarkSlot),
 }
 
 impl Action {

@@ -55,22 +55,6 @@ pub(super) fn history(app: &mut App) {
     choices(app, "Command history", rows);
 }
 
-pub(super) fn shortcuts(app: &mut App) {
-    let rows = app
-        .bookmarks
-        .slots()
-        .iter()
-        .enumerate()
-        .filter_map(|(slot, path)| {
-            path.as_ref().map(|path| MenuChoice {
-                label: format!("{slot}: {}", path.display()),
-                target: ChoiceTarget::Directory(path.clone()),
-            })
-        })
-        .collect();
-    choices(app, "Folder shortcuts — use :bookmark set N to add", rows);
-}
-
 pub fn choices(app: &mut App, title: &str, rows: Vec<MenuChoice>) {
     app.set_overlay(Overlay::MenuDialog(Box::new(MenuDialog::Choices {
         title: title.to_owned(),

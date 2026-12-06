@@ -139,3 +139,24 @@ fn a_kitty_terminals_ctrl_4_is_wide_view() {
     assert_eq!(app.get_active_panel_ref().view, models::PanelView::Wide);
     assert_eq!(app.get_active_panel_ref().path, dir.path());
 }
+
+#[test]
+fn backspace_without_quick_search_enters_parent_and_selects_left_dir() {
+    let (mut app, mut terminal, dir) = app_and_terminal(&[]);
+    let child = dir.path().join("nested");
+    fs::create_dir(&child).expect("nested");
+    app.left_panel.navigate_to(child).expect("enter nested");
+    press(&mut app, &mut terminal, KeyCode::Backspace);
+    assert_eq!(app.left_panel.path, dir.path());
+    let selected = app.left_panel.get_selected_entry().map(|e| e.name.as_str());
+    assert_eq!(selected, Some("nested"));
+}
+
+#[test]
+fn backspace_at_filesystem_root_is_a_noop() {
+    let (mut app, mut terminal, dir) = app_and_terminal(&["a.txt"]);
+    let root = dir.path().ancestors().last().expect("root").to_path_buf();
+    app.left_panel.navigate_to(root.clone()).expect("root");
+    press(&mut app, &mut terminal, KeyCode::Backspace);
+    assert_eq!(app.left_panel.path, root);
+}

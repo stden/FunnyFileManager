@@ -28,7 +28,7 @@ pub(in crate::lsp::install) fn runnable(path: &Path) -> bool {
 
 #[cfg(windows)]
 pub(in crate::lsp::install) fn runnable(path: &Path) -> bool {
-    path.is_file()
+    crate::platform::is_runnable_executable(path)
 }
 
 #[cfg(windows)]

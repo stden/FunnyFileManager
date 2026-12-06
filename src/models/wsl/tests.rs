@@ -112,3 +112,13 @@ fn taking_requests_drains_them_and_cloning_does_not_replay_effects() {
     assert_eq!(requests.pending().len(), 0);
     assert_eq!(requests.take().len(), 0);
 }
+
+#[test]
+fn enqueue_with_descriptions_carries_names() {
+    let mut requests = WslRequests::default();
+    let _id =
+        requests.enqueue_with_descriptions(WslOperation::Refresh, vec!["DESCRIPT.ION".to_owned()]);
+    let drained = requests.take();
+    assert_eq!(drained.len(), 1);
+    assert_eq!(drained[0].description_names, ["DESCRIPT.ION"]);
+}

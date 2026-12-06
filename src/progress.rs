@@ -42,10 +42,10 @@ pub enum Operation {
 impl Operation {
     /// The operation an F5/F6 dialog's purpose names.
     #[must_use]
-    pub const fn of(purpose: crate::copy::Purpose) -> Self {
+    pub const fn of(purpose: crate::values::purpose::Purpose) -> Self {
         match purpose {
-            crate::copy::Purpose::Copy => Self::Copy,
-            crate::copy::Purpose::Move => Self::Move,
+            crate::values::purpose::Purpose::Copy => Self::Copy,
+            crate::values::purpose::Purpose::Move => Self::Move,
         }
     }
 

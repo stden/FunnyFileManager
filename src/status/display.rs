@@ -64,28 +64,15 @@ impl Status {
     fn format_transfer(&self, f: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
         Some(match self {
             Self::Deleted { count } => write!(f, "Deleted {count} item(s)"),
-            Self::Wiped { count } => write!(f, "Wiped {count} item(s)"),
-            Self::WipedSharedFiles { count, shared } => write!(
-                f,
-                "Wiped {count} item(s); {shared} hard-linked file(s) only unlinked, \
-                 their data stays under the other names"
-            ),
-            Self::AttributesSet { count } => write!(f, "Attributes set on {count} object(s)"),
+            Self::Wipe(wipe) => write!(f, "{wipe}"),
+            Self::Attributes(attributes) => write!(f, "{attributes}"),
             _ => return None,
         })
     }
 
     fn format_archive(&self, f: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
         Some(match self {
-            Self::ExtractedWithErrors {
-                done,
-                total,
-                first_error,
-            } => write!(
-                f,
-                "Extracted {done} of {total} {}, first error: {first_error}",
-                archive_noun(*total)
-            ),
+            Self::Archive(archive) => write!(f, "{archive}"),
             _ => return None,
         })
     }
@@ -97,8 +84,6 @@ impl Status {
             Self::PanelsRefreshed => write!(f, "Panels refreshed"),
             Self::RefreshFailed(error) => write!(f, "Refresh failed: {error}"),
             Self::Sort(label) => write!(f, "Sort: {label}"),
-            Self::Found(query) => write!(f, "Found: {query}"),
-            Self::NotFound(query) => write!(f, "Not found: {query}"),
             Self::Marked { count } => write!(f, "Marked {count} items"),
             Self::UnmarkedAll => write!(f, "Unmarked all"),
             _ => return None,
@@ -107,11 +92,7 @@ impl Status {
 
     fn format_bookmark(&self, f: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
         Some(match self {
-            Self::OpenBookmarkFailed { slot, error } => {
-                write!(f, "Failed to open bookmark {slot}: {error}")
-            }
-            Self::BookmarkEmpty { slot } => write!(f, "Bookmark {slot} is empty"),
-            Self::InvalidBookmarkSlot { slot } => write!(f, "Invalid bookmark slot {slot}"),
+            Self::Bookmark(bookmark) => write!(f, "{bookmark}"),
             _ => return None,
         })
     }
@@ -144,34 +125,14 @@ impl Status {
             Self::WipeCancelled => write!(f, "Wipe cancelled"),
             Self::TransferCancelled(purpose) => write!(f, "{} cancelled", purpose.title()),
             Self::NothingToWipe => write!(f, "Nothing to wipe"),
-            Self::OpenDriveFailed { error } => write!(f, "Failed to open drive: {error}"),
-            Self::S3ProfileSelected(profile) => {
-                write!(
-                    f,
-                    "S3 profile '{profile}' selected (S3 browser coming soon)"
-                )
-            }
+            Self::Drive(drive) => write!(f, "{drive}"),
             _ => return None,
         })
     }
 
     fn format_vault(&self, f: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
         Some(match self {
-            Self::VaultOpened(name) => write!(f, "Opened {name}: enter the master password"),
-            Self::VaultLocked => write!(f, "Vault locked"),
-            Self::VaultRemembered => write!(
-                f,
-                "Vault closed; key remembered for this session (5 min idle)"
-            ),
-            Self::VaultUnlocked { entries } => write!(f, "Vault unlocked: {entries} entries"),
-            Self::VaultEntryDeleted => write!(f, "KeePass entry deleted"),
-            Self::VaultChangeUndone => write!(f, "Last KeePass change undone"),
-            Self::UnlockFailed => write!(f, "Unlock failed"),
-            Self::Copied(secret) => write!(f, "{} copied", secret.label()),
-            Self::CopiedViaOsc52(secret) => {
-                write!(f, "{} sent to the terminal via OSC 52", secret.label())
-            }
-            Self::CopyFailed { error } => write!(f, "Copy failed: {error}"),
+            Self::Vault(vault) => write!(f, "{vault}"),
             Self::Error(error) => write!(f, "{ERROR_PREFIX}{error}"),
             Self::WindowsOnly { tool } => {
                 write!(f, "Windows {tool} checker is only available on Windows")

@@ -13,9 +13,14 @@ pub(super) fn open(
     edit: bool,
 ) -> Result<(), RemoteError> {
     if !edit {
-        app.set_overlay(Overlay::Viewer(Viewer::file(
+        let tab = app
+            .settings
+            .number(crate::command::language::SettingsPage::Viewer)
+            .max(1);
+        app.set_overlay(Overlay::Viewer(Viewer::file_with_options(
             PathBuf::from(source.label()),
             bytes,
+            tab,
         )));
         return Ok(());
     }

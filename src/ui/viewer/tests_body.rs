@@ -113,6 +113,19 @@ fn a_markdown_heading_is_not_plain_text() {
 }
 
 #[test]
+fn hex_mode_shows_h_in_bar_and_renders_plain_hex_lines() {
+    use std::path::PathBuf;
+    let viewer = Viewer::file_with_options(PathBuf::from("/tmp/x/app.bin"), b"\x00\x01MZ", 4);
+    let mut app = app_with(viewer);
+    let terminal = draw(&mut app, 80, 10);
+    assert!(row_text(&terminal, 0).contains("│h│"));
+    assert!(row_text(&terminal, 1).starts_with("00000000: 00 01 4D 5A"));
+    for fg in row_foregrounds(&terminal, 1) {
+        assert_eq!(fg, palette::CODE_NORMAL);
+    }
+}
+
+#[test]
 fn a_gitignore_comment_is_coloured_as_a_comment() {
     let mut app = app_with(file_viewer(
         "/tmp/x/.gitignore",

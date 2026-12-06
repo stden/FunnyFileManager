@@ -2,7 +2,7 @@
 //! the server's lines.
 
 use super::*;
-use crate::status::PathMessage;
+use crate::values::path_message::PathMessage;
 
 #[test]
 fn a_row_label_lines_up_name_presence_and_state() {

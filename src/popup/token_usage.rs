@@ -19,7 +19,12 @@ pub(super) fn process(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> 
             Some(ViewerCommand::Scroll(scroll)) => {
                 super::viewer::scroll_body(&mut panel.viewer, scroll, page);
             }
-            None => {}
+            Some(
+                ViewerCommand::ToggleHex
+                | ViewerCommand::ToggleOemAnsi
+                | ViewerCommand::CycleEncoding,
+            )
+            | None => {}
         }
     }
     true

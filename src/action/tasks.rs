@@ -101,11 +101,10 @@ impl PanStep {
     }
 }
 
-mod help;
 mod keys;
 pub mod search;
 
-pub use help::HELP;
+pub use crate::models::tasks::HELP;
 pub use keys::{normalize, resolve};
 
 #[cfg(test)]

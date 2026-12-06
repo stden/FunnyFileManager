@@ -59,6 +59,10 @@ pub enum WslOutput {
     Updated(String),
     PackagesUpdated(String),
     Root(PathBuf),
+    Opened {
+        path: PathBuf,
+        listing: Box<super::DirectoryListing>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,6 +140,7 @@ impl WslDialog {
 pub struct WslRequest {
     pub id: WslRequestId,
     pub operation: WslOperation,
+    pub description_names: Vec<String>,
 }
 
 /// State-only outbox. Cloning App never replays a pending system command.
@@ -161,9 +166,21 @@ impl WslRequests {
     }
 
     pub(crate) fn enqueue(&mut self, operation: WslOperation) -> WslRequestId {
+        self.enqueue_with_descriptions(operation, Vec::new())
+    }
+
+    pub(crate) fn enqueue_with_descriptions(
+        &mut self,
+        operation: WslOperation,
+        description_names: Vec<String>,
+    ) -> WslRequestId {
         self.sequence = self.sequence.wrapping_add(1);
         let id = WslRequestId(self.sequence);
-        self.pending.push(WslRequest { id, operation });
+        self.pending.push(WslRequest {
+            id,
+            operation,
+            description_names,
+        });
         id
     }
 

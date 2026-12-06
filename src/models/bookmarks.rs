@@ -1,12 +1,13 @@
 //! Purpose: Bookmark slots 0-9, the paths saved in them, and the file that
 //! keeps them from one run to the next.
 
+mod storage;
+
 use std::{
     io,
     path::{Path, PathBuf},
 };
 
-use crate::file_write::SyncPolicy;
 use crate::history::Persistence;
 
 /// Kept for backward compatibility. Prefer `BookmarkSlot::COUNT`.
@@ -18,16 +19,6 @@ const FILE: &str = "bookmarks";
 type Slots = [Option<PathBuf>; BookmarkSlot::COUNT];
 
 /// The ten bookmark slots, indexed by [`BookmarkSlot`].
-///
-/// A fixed-size array rather than a `Vec`: `BookmarkSlot` already proves the
-/// index is 0..=9, so with a matching length every lookup is total. That is
-/// what removed two identical `if idx >= bookmarks.len()` guards from the
-/// dispatcher, and the "defensive check used when the Vec length may not be
-/// MAX+1" comment they were written against.
-///
-/// `persistence` follows the histories' rule: `default()` is session-only, so
-/// constructing an `App` never touches the user's real file; only
-/// [`Bookmarks::load`] at the production entry point names one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bookmarks {
     slots: Slots,
@@ -53,7 +44,7 @@ impl Bookmarks {
             crate::history::data_file(FILE).map_or(Persistence::SessionOnly, Persistence::File);
         let slots = persistence
             .file()
-            .map_or_else(|| std::array::from_fn(|_| None), read_slots);
+            .map_or_else(|| std::array::from_fn(|_| None), storage::read_slots);
         Self { slots, persistence }
     }
 
@@ -78,54 +69,29 @@ impl Bookmarks {
     }
 
     /// `bookmark set`: save `path` in `slot` and write the file.
-    ///
-    /// The file is read again first, so a slot another running ffm has set
-    /// since this one started is kept instead of being overwritten with this
-    /// instance's stale copy.
     pub fn remember(&mut self, slot: BookmarkSlot, path: PathBuf) -> io::Result<()> {
         if let Some(file) = self.persistence.file() {
-            self.slots = read_slots(file);
+            self.slots = storage::read_slots(file);
         }
         self.set(slot, path);
         self.save()
     }
 
-    /// Write every saved slot, one `<slot> <path>` line each, the way the
-    /// histories write theirs: owner-only, through an atomic rename. A path
-    /// with a line break cannot be one line of the file, so it is left out.
+    /// Clears `slot` and persists the updated slot map.
+    pub fn forget(&mut self, slot: BookmarkSlot) -> io::Result<()> {
+        if let Some(file) = self.persistence.file() {
+            self.slots = storage::read_slots(file);
+        }
+        self.clear(slot);
+        self.save()
+    }
+
     fn save(&self) -> io::Result<()> {
         let Some(file) = self.persistence.file() else {
             return Ok(());
         };
-        if let Some(dir) = file.parent() {
-            crate::file_write::create_dirs_owner_only(dir)?;
-        }
-        let mut text = String::new();
-        for (slot, path) in self.slots.iter().enumerate() {
-            let Some(path) = path.as_deref().map(Path::to_string_lossy) else {
-                continue;
-            };
-            if path.contains(['\n', '\r']) {
-                continue;
-            }
-            text.push_str(&slot.to_string());
-            text.push(' ');
-            text.push_str(&path);
-            text.push('\n');
-        }
-        crate::file_write::replace_owner_only(file, FILE, &text, SyncPolicy::Always)
+        storage::save_slots(file, &self.slots)
     }
-}
-
-/// The slots saved in `file`. A line that is not a slot digit, a space and an
-/// absolute path is skipped, so a damaged file costs only its damaged lines.
-fn read_slots(file: &Path) -> Slots {
-    let mut slots: Slots = std::array::from_fn(|_| None);
-    let text = crate::fileload::read_small_file(file, "bookmarks").unwrap_or_default();
-    for (slot, path) in text.lines().filter_map(parse_line) {
-        put(&mut slots, slot, Some(path));
-    }
-    slots
 }
 
 #[expect(
@@ -136,21 +102,15 @@ fn put(slots: &mut Slots, slot: BookmarkSlot, path: Option<PathBuf>) {
     slots[slot.as_usize()] = path;
 }
 
-fn parse_line(line: &str) -> Option<(BookmarkSlot, PathBuf)> {
-    let (digit, path) = line.split_once(' ')?;
-    let slot = BookmarkSlot::from_usize(digit.parse().ok()?).ok()?;
-    let path = PathBuf::from(path);
-    path.is_absolute().then_some((slot, path))
-}
-
 const SLOT_OUT_OF_RANGE: &str = "bookmark slot must be 0-9";
 
 /// Domain-specific type for a bookmark slot (0-9).
-/// Replaces raw `usize` / magic numbers for bookmark operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct BookmarkSlot(u8);
 
 impl BookmarkSlot {
+    /// Default slot zero constant for const contexts.
+    pub const DEFAULT_ZERO: Self = Self(0);
     /// Maximum valid slot (inclusive).
     pub const MAX: u8 = 9;
     /// Total number of bookmark slots available.

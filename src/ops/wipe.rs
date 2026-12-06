@@ -80,16 +80,17 @@ pub fn run(app: &mut App) {
 
 /// An error outranks the hard-link note: it is the news the user must act on.
 fn summary(count: usize, shared: usize, errors: Vec<FailedEntry>) -> Status {
+    use crate::status::WipeStatus;
     let error_count = errors.len();
-    match errors.into_iter().next() {
-        None if shared > 0 => Status::WipedSharedFiles { count, shared },
-        None => Status::Wiped { count },
-        Some(first_error) => Status::WipedWithErrors {
+    Status::Wipe(match errors.into_iter().next() {
+        None if shared > 0 => WipeStatus::SharedFiles { count, shared },
+        None => WipeStatus::Wiped { count },
+        Some(first_error) => WipeStatus::WithErrors {
             count,
             error_count,
             first_error,
         },
-    }
+    })
 }
 
 #[cfg(test)]

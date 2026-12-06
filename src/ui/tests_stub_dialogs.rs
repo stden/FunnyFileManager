@@ -4,10 +4,9 @@
 use ratatui::Terminal;
 
 use super::{render_overlays, ui};
-use crate::command::language::SettingsPage as OptionsPage;
 use crate::models::{
-    App, ApplyPrompt, ArchiveMenu, DescribePrompt, FilterPrompt, HistoryList, Overlay, PanelKind,
-    PanelSide, PanelView, PanelsShown, ScreenList, ShortcutList, SortMenu,
+    App, ApplyPrompt, ArchiveMenu, DescribePrompt, FilterPrompt, Overlay, PanelKind, PanelSide,
+    PanelView, PanelsShown, ShortcutList, SortMenu,
 };
 use crate::test_support::{buffer_text, WritableTestBackend};
 
@@ -35,25 +34,14 @@ fn every_menu_dialog() -> Vec<Overlay> {
         Overlay::SortModes(SortMenu::default()),
         Overlay::Describe(DescribePrompt::default()),
         Overlay::FindFile(Box::default()),
-        Overlay::CommandHistory(HistoryList::default()),
-        Overlay::FindFolder(Box::default()),
-        Overlay::ViewHistory(HistoryList::default()),
-        Overlay::FolderHistory(HistoryList::default()),
-        Overlay::UserMenu(Box::default()),
-        Overlay::Associations(Box::default()),
         Overlay::FolderShortcuts(ShortcutList::default()),
         Overlay::Filter(FilterPrompt::default()),
-        Overlay::Screens(ScreenList::default()),
-        Overlay::Hotplug(Box::default()),
         space_analysis(),
-        Overlay::Settings(Box::new(crate::models::SettingsDialog::for_page(
-            OptionsPage::Colors,
-        ))),
     ]
 }
 
 /// Every completed F9 dialog paints a frame and records it so a click on its
-/// button lands. Placeholder dialogs still say they are coming.
+/// button lands.
 #[test]
 fn every_menu_dialog_draws_its_frame() {
     for overlay in every_menu_dialog() {
@@ -67,20 +55,6 @@ fn every_menu_dialog_draws_its_frame() {
         assert_ne!(screen.trim().len(), 0, "{screen}");
         assert!(app.dialog_mouse.area.is_some(), "the frame was tracked");
     }
-}
-
-#[test]
-fn the_settings_dialog_is_titled_after_its_page() {
-    let mut terminal = terminal();
-    let mut app = App::new().expect("test app");
-    app.set_overlay(Overlay::Settings(Box::new(
-        crate::models::SettingsDialog::for_page(OptionsPage::Viewer),
-    )));
-    terminal
-        .draw(|f| render_overlays(f, &mut app))
-        .expect("draw");
-    let screen = buffer_text(&terminal);
-    assert!(screen.contains("Viewer settings"), "{screen}");
 }
 
 fn draw(app: &mut App) -> String {

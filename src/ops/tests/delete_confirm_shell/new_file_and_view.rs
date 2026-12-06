@@ -74,11 +74,11 @@ fn test_handle_view_file_too_large() -> io::Result<()> {
     handle_view(&mut app)?;
 
     assert!(
-        app.get_viewer().is_none(),
-        "viewer should not open for large file"
+        app.get_viewer().is_some(),
+        "viewer should open large file in windowed mode"
     );
     assert!(
-        app.status_text().contains("too large"),
+        app.status_text().contains("Viewing"),
         "status: {}",
         app.status_text()
     );

@@ -46,18 +46,29 @@ waiting, not CPU time, and is separate from opt-in raw event recordings.
 
 ## Package updates
 
-**Update packages** detects Chocolatey on Windows, Homebrew on macOS, and
+**F9 → Commands → Update packages** detects mise and Chocolatey on Windows, Homebrew on macOS, and
 apt-get (then Homebrew) on Linux. It shows the commands and defaults to Cancel:
 
 | Manager    | Commands                                    |
 | ---------- | ------------------------------------------- |
+| mise       | `mise upgrade --inactive --yes`             |
 | Chocolatey | `choco upgrade all -y`                      |
 | apt-get    | `apt-get update`, then `apt-get upgrade -y` |
 | Homebrew   | `brew update`, then `brew upgrade`          |
 
-Select Run to update all installed packages managed by that tool. The terminal
+On Windows, select the upgrade row to run each detected manager in order. mise
+upgrades configured tools and includes inactive installed tools.
+Configured version ranges still apply. Chocolatey upgrades its installed packages.
+For packages that require administrator privileges, start FFM as administrator.
+
+Select the separate cache row to run `mise cache clear` and
+`choco cache remove -y` for the managers on PATH. mise clears cached downloads
+and task artifacts. Chocolatey CLI 2.1 or later clears its HTTP cache, including
+the system cache when elevated. Windows OS updates use Windows Update.
+
+Select the Run row to start the displayed commands. The terminal
 is handed to the package manager for progress and prompts, then restored.
-Chocolatey requests Windows elevation. apt-get run by a user other than root
+apt-get run by a user other than root
 goes through sudo, and the Run row says so: `Run: sudo apt-get update && sudo
 apt-get upgrade -y`. Each step is echoed into the Ctrl+O transcript with what it
 wrote to stderr, which also still appears on the terminal as it runs.

@@ -53,9 +53,6 @@ pub fn on_path(program: &str) -> bool {
 pub fn add(app: &mut App, prompt: &ArchivePrompt) {
     let cwd = app.get_active_panel_ref().path.clone();
     let archive = resolve_archive(prompt.name.text(), &cwd);
-    // Never overwrite: the dialog comes back with the name to change, and
-    // the status bar says why it came back. A link that points nowhere holds
-    // the name too — the tool would write through it.
     let existed = crate::utils::name_is_taken(&archive);
     if existed && !prompt.append {
         app.set_status(Status::FileExists(archive.display().to_string()));
@@ -68,22 +65,36 @@ pub fn add(app: &mut App, prompt: &ArchivePrompt) {
         sources: &prompt.sources,
         append: prompt.append,
     };
-    app.console.record_command(&cwd, &command_line(&request));
-    let status = match create_archive(&request, &cwd) {
-        Ok(output) => report(app, &request, &cwd, &output, prompt.delete_after),
+    run_archive_add(app, &request, &archive, &cwd, existed, prompt.delete_after);
+}
+
+fn run_archive_add(
+    app: &mut App,
+    request: &ArchiveRequest<'_>,
+    archive: &Path,
+    cwd: &Path,
+    existed: bool,
+    delete_after: bool,
+) {
+    use crate::status::ArchiveStatus;
+    app.console.record_command(cwd, &command_line(request));
+    let status = match create_archive(request, cwd) {
+        Ok(output) => report(app, request, cwd, &output, delete_after),
         Err(error) => {
             app.console.record_error(&error.to_string());
             Status::Error(error.to_string())
         }
     };
-    if !existed && !matches!(status, Status::AddedToArchive { .. }) {
-        discard_partial(app, &archive);
+    if !existed && !matches!(status, Status::Archive(ArchiveStatus::Added { .. })) {
+        discard_partial(app, archive);
     }
-    if matches!(status, Status::AddedToArchive { kept: 0, .. }) {
+    if matches!(
+        status,
+        Status::Archive(ArchiveStatus::Added { kept: 0, .. })
+    ) {
         app.get_active_panel().clear_marks();
     }
     app.set_status(status);
-    // A refresh failure is not the archiver's failure.
     drop(crate::utils::refresh_panels(app));
 }
 
@@ -122,11 +133,11 @@ fn report(
     } else {
         0
     };
-    Status::AddedToArchive {
+    Status::Archive(crate::status::ArchiveStatus::Added {
         count: request.sources.len(),
         archive: request.archive.to_owned(),
         kept,
-    }
+    })
 }
 
 /// Write the archive `request` describes, running the tool in `cwd` so the

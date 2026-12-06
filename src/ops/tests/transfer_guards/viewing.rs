@@ -14,9 +14,12 @@ fn handle_view_reports_binary_files_instead_of_failing() -> io::Result<()> {
     let mut app = app_with(temp_dir.path(), temp_dir.path(), "photo.bin")?;
     handle_view(&mut app).expect("a binary file is not a handler failure");
 
-    assert!(matches!(app.overlay, Overlay::None));
+    assert!(matches!(
+        &app.overlay,
+        Overlay::Viewer(v) if v.mode == crate::models::ViewerMode::Hex
+    ));
     assert!(
-        app.status_text().contains("Cannot view binary file"),
+        app.status_text().contains("Viewing"),
         "status was {:?}",
         app.status_text()
     );

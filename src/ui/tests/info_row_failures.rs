@@ -32,11 +32,11 @@ fn failed_batches() -> [Status; 4] {
             error_count: 1,
             first_error: deep_failure(),
         },
-        Status::WipedWithErrors {
+        Status::Wipe(crate::status::WipeStatus::WithErrors {
             count: 3,
             error_count: 1,
             first_error: deep_failure(),
-        },
+        }),
     ]
 }
 
@@ -55,11 +55,11 @@ fn a_partial_failure_keeps_the_failed_file_name_and_the_reason() {
 /// Ctrl+A that failed on a deep file names it before the reason gives way.
 #[test]
 fn a_partial_attribute_failure_keeps_the_failed_file_name() {
-    let attributes = Status::AttributesSetWithErrors {
+    let attributes = Status::Attributes(crate::status::AttributesStatus::WithErrors {
         count: 2,
         error_count: 1,
         first_error: deep_failure(),
-    };
+    });
     assert_eq!(
         info_row(attributes, 120, 40),
         "Attributes set on 2 object(s), 1 failed: …/notes.txt: Per…"

@@ -1,29 +1,45 @@
 @REM Purpose: Launches FunnyFileManager from Windows command prompts.
 @echo off
 setlocal
-cd /d "%~dp0"
-REM Build and run FunnyFileManager on Windows
-REM Usage: ffm.cmd [build|dev|run|test|coverage|release|profile]
+REM Build and run FunnyFileManager on Windows.
 REM Compiler caching is opt-in, so this behaves exactly like plain Cargo.
+cd /d "%~dp0"
 set "FFM_CARGO_COMMAND=cargo"
 
-if "%1"=="" goto run
-if "%1"=="build" goto build
-if "%1"=="dev" goto dev
-if "%1"=="run" goto run
-if "%1"=="test" goto test
-if "%1"=="coverage" goto coverage
-if "%1"=="release" goto release
-if "%1"=="profile" goto profile
-if "%1"=="colorer" goto colorer
-if "%1"=="help" goto help
+if "%~1"=="" goto run
+if /i "%~1"=="build" goto build
+if /i "%~1"=="dev" goto dev
+if /i "%~1"=="run" goto run
+if /i "%~1"=="release" goto release
+if /i "%~1"=="test" goto test
+if /i "%~1"=="lint" goto lint
+if /i "%~1"=="coverage" goto coverage
+if /i "%~1"=="clean" goto clean
+if /i "%~1"=="profile" goto profile
+if /i "%~1"=="colorer" goto colorer
+if /i "%~1"=="install" goto install
+if /i "%~1"=="reinstall" goto install
+if /i "%~1"=="help" goto help
+if "%~1"=="-h" goto help
+if "%~1"=="--help" goto help
+if "%~1"=="/?" goto help
 
-echo Unknown command: %1
-goto help
+echo Unknown command: %~1
+goto help_error
+
+:check_cargo
+where %FFM_CARGO_COMMAND% >nul 2>&1
+if errorlevel 1 (
+    echo Error: Rust/Cargo is not installed or not on PATH.
+    echo Please install Rust from https://rustup.rs/
+    exit /b 1
+)
+goto :eof
 
 :build
-call :require_cargo || exit /b 1
-echo Building FunnyFileManager...
+call :check_cargo || exit /b 1
+if /i "%~2"=="release" goto release_build
+echo Building FunnyFileManager ^(debug^)...
 %FFM_CARGO_COMMAND% build
 if errorlevel 1 (
     echo Build failed!
@@ -32,62 +48,8 @@ if errorlevel 1 (
 echo Build successful!
 goto end
 
-:dev
-call :require_cargo || exit /b 1
-echo Building and running FunnyFileManager (dev)...
-%FFM_CARGO_COMMAND% run --bin ffm
-if errorlevel 1 exit /b 1
-goto end
-
-:run
-call :require_cargo || exit /b 1
-REM Release by default: on Windows this launcher is how the file manager is
-REM USED, not developed, and a dev-profile TUI redraws visibly slower. Cargo
-REM has no default-profile setting (build.profile is not a config key), so
-REM the launcher is the only place a Windows default can live.
-echo Building and running FunnyFileManager (release)...
-%FFM_CARGO_COMMAND% run --release
-if errorlevel 1 exit /b 1
-goto end
-
-:test
-call :require_cargo || exit /b 1
-echo Running tests...
-%FFM_CARGO_COMMAND% test --features test-helpers
-if errorlevel 1 exit /b 1
-REM keepass is off by default, so the run above does not even compile
-REM src\keepass.rs - its tests need their own invocation.
-echo Running keepass feature tests...
-%FFM_CARGO_COMMAND% test --features test-helpers,keepass --lib keepass
-if errorlevel 1 exit /b 1
-goto end
-
-:coverage
-call :require_cargo || exit /b 1
-REM cargo-llvm-cov cannot run the empty rustc-wrapper in .cargo/config.toml (it
-REM executes " rustc"), and cmd cannot set an empty variable to override it, so
-REM hand it a pass-through wrapper: env.exe, as CI does on Linux.
-if defined RUSTC_WRAPPER goto coverage_run
-if defined CARGO_BUILD_RUSTC_WRAPPER goto coverage_run
-for /f "delims=" %%E in ('where env.exe 2^>nul') do if not defined CARGO_BUILD_RUSTC_WRAPPER set "CARGO_BUILD_RUSTC_WRAPPER=%%E"
-if not defined CARGO_BUILD_RUSTC_WRAPPER if exist "%ProgramFiles%\Git\usr\bin\env.exe" set "CARGO_BUILD_RUSTC_WRAPPER=%ProgramFiles%\Git\usr\bin\env.exe"
-if defined CARGO_BUILD_RUSTC_WRAPPER goto coverage_run
-echo cargo llvm-cov needs a pass-through compiler wrapper and none was found.
-echo Install Git for Windows, which ships usr\bin\env.exe, or set CARGO_BUILD_RUSTC_WRAPPER.
-exit /b 1
-
-:coverage_run
-REM Git's env.exe must pass rustc's arguments through untouched.
-set "MSYS_NO_PATHCONV=1"
-echo Generating test coverage report...
-%FFM_CARGO_COMMAND% llvm-cov --features test-helpers --html
-if errorlevel 1 exit /b 1
-echo Coverage report saved to target\llvm-cov\html\index.html
-goto end
-
-:release
-call :require_cargo || exit /b 1
-echo Building release version...
+:release_build
+echo Building FunnyFileManager ^(release^)...
 %FFM_CARGO_COMMAND% build --release
 if errorlevel 1 (
     echo Release build failed!
@@ -95,6 +57,85 @@ if errorlevel 1 (
 )
 echo Release build successful!
 echo Executable: target\release\ffm.exe
+goto end
+
+:dev
+call :check_cargo || exit /b 1
+echo Building and running FunnyFileManager ^(dev^)...
+%FFM_CARGO_COMMAND% run --bin ffm
+if errorlevel 1 exit /b 1
+goto end
+
+:run
+call :check_cargo || exit /b 1
+REM Release by default: on Windows this launcher is how the file manager is
+REM USED, not developed, and a dev-profile TUI redraws visibly slower. Cargo
+REM has no default-profile setting (build.profile is not a config key), so
+REM the launcher is the only place a Windows default can live.
+echo Building and running FunnyFileManager ^(release^)...
+%FFM_CARGO_COMMAND% run --release
+if errorlevel 1 exit /b 1
+goto end
+
+:release
+call :check_cargo || exit /b 1
+call :release_build || exit /b 1
+echo Running FunnyFileManager ^(release^)...
+%FFM_CARGO_COMMAND% run --release
+if errorlevel 1 exit /b 1
+goto end
+
+:test
+call :check_cargo || exit /b 1
+echo Running unit and integration tests...
+%FFM_CARGO_COMMAND% test --features test-helpers
+if errorlevel 1 exit /b 1
+echo Running keepass feature tests...
+%FFM_CARGO_COMMAND% test --features test-helpers,keepass --lib keepass
+if errorlevel 1 exit /b 1
+echo Running BDD tests...
+%FFM_CARGO_COMMAND% test --features test-helpers,s3 --test bdd --test bdd_ru
+if errorlevel 1 exit /b 1
+goto end
+
+:lint
+call :check_cargo || exit /b 1
+where python >nul 2>&1
+if not errorlevel 1 (
+    python "%~dp0ffm.py" lint %2
+    exit /b %ERRORLEVEL%
+)
+echo Running fmt and clippy lints...
+%FFM_CARGO_COMMAND% fmt --all -- --check
+if errorlevel 1 exit /b 1
+%FFM_CARGO_COMMAND% clippy --all-targets --features test-helpers -- -D warnings
+if errorlevel 1 exit /b 1
+%FFM_CARGO_COMMAND% clippy --all-targets --features test-helpers,s3 -- -D warnings
+if errorlevel 1 exit /b 1
+goto end
+
+:coverage
+call :check_cargo || exit /b 1
+echo Generating test coverage report...
+%FFM_CARGO_COMMAND% llvm-cov --no-rustc-wrapper --features test-helpers --html
+if errorlevel 1 exit /b 1
+echo Coverage report saved to target\llvm-cov\html\index.html
+goto end
+
+:clean
+call :check_cargo || exit /b 1
+echo Cleaning build artifacts...
+%FFM_CARGO_COMMAND% clean
+if errorlevel 1 exit /b 1
+echo Clean complete!
+goto end
+
+:install
+call :check_cargo || exit /b 1
+echo Installing FunnyFileManager to Cargo bin...
+%FFM_CARGO_COMMAND% install --path . --features s3 --force
+if errorlevel 1 exit /b 1
+echo Install complete!
 goto end
 
 :profile
@@ -107,13 +148,6 @@ exit /b %ERRORLEVEL%
 
 :colorer
 REM Install Colorer: the engine Far's FarColorer plugin uses, plus Far's schemes.
-REM
-REM Kept out of `cargo build` on purpose. Cloning and CMake-building a C++
-REM library would turn every build into something that needs the network and
-REM several minutes; this does it once and the build script then finds it.
-REM
-REM Same layout as `ffm.py colorer`, so colorer-sys and the running program
-REM look in one place on both platforms.
 set "COLORER_HOME=%USERPROFILE%\.local\share\ffm"
 set "COLORER_LIB=%COLORER_HOME%\Colorer-library"
 set "COLORER_SCHEMES=%COLORER_HOME%\Colorer-schemes"
@@ -140,8 +174,6 @@ if exist "%COLORER_LIB%\.git" (
     if errorlevel 1 exit /b 1
 )
 
-REM vcpkg stays ON here, unlike the Linux path: Windows has no system ICU,
-REM libxml2 or zlib for CMake to find, so Colorer fetches its own.
 echo Building Colorer-library ^(this takes a few minutes^)...
 cmake -S "%COLORER_LIB%" -B "%COLORER_LIB%\_build" -DCOLORER_BUILD_TOOLS=OFF -DCOLORER_BUILD_TEST=OFF
 if errorlevel 1 (
@@ -169,31 +201,35 @@ echo If your toolchain names them differently, override the list:
 echo   set COLORER_LINK_LIBS=name1,name2,...
 goto end
 
+:help_error
+call :print_help
+exit /b 1
+
 :help
-echo FunnyFileManager build script
-echo.
-echo Usage: ffm.cmd [command]
-echo.
-echo Commands:
-echo   build     - Build debug version
-echo   dev       - Build and run with incremental compilation
-echo   run       - Build and run the release profile (default)
-echo   test      - Run all tests
-echo   coverage  - Generate test coverage report
-echo   release   - Build release version
-echo   profile   - Build with symbols and run under CPU profiler
-echo   colorer   - Install the Colorer engine and Far's syntax schemes
-echo   help      - Show this help message
-echo.
+call :print_help
 goto end
 
-:require_cargo
-where "%FFM_CARGO_COMMAND%" >nul 2>&1
-if errorlevel 1 (
-    echo Required command is missing: %FFM_CARGO_COMMAND% 1>&2
-    exit /b 1
-)
-exit /b 0
+:print_help
+echo FunnyFileManager build script
+echo.
+echo Usage: ffm.cmd [command] [options]
+echo.
+echo Commands:
+echo   build [mode] - Build debug or release version (default: debug)
+echo   dev          - Build and run with incremental compilation
+echo   run          - Build and run the release profile (default)
+echo   release      - Build release version and run it
+echo   test         - Run unit, integration, keepass, and BDD tests
+echo   lint [mode]  - Run linter gate (delegates to ffm.py or fmt + clippy)
+echo   coverage     - Generate test coverage report
+echo   clean        - Clean build artifacts
+echo   profile      - Build with symbols and run under CPU profiler
+echo   colorer      - Install the Colorer engine and Far's syntax schemes
+echo   install      - Rebuild and install ffm.exe to Cargo bin
+echo   reinstall    - Same as install
+echo   help         - Show this help message
+echo.
+goto :eof
 
 :end
 endlocal

@@ -39,6 +39,8 @@ pub use windows::{
     broadcast_environment_change, read_registry_string, update_registry_string, RegistryHive,
 };
 #[cfg(windows)]
+pub use windows::{computer_name, cpu_load_percent, is_runnable_executable, query_system_events};
+#[cfg(windows)]
 pub use windows::{decode_oem, system_directory, volume_id, volume_mount_point};
 #[cfg(all(windows, not(test)))]
 pub use windows::{edit_associated, open_associated};

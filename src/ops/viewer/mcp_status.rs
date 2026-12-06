@@ -47,3 +47,15 @@ fn server_and_folder(survey: &Survey) -> Vec<String> {
         .chain([folder])
         .collect()
 }
+
+/// Lines advertising the streamable HTTP endpoint for cloud MCP clients.
+pub(super) fn remote_http_lines() -> [String; 5] {
+    [
+        "Remote HTTP (ChatGPT, Claude.ai, Grok):".to_owned(),
+        "  ffm-mcp --http 127.0.0.1:8765 --token <secret>".to_owned(),
+        "  Endpoint: http://127.0.0.1:8765/mcp  (expose via HTTPS tunnel for cloud clients)"
+            .to_owned(),
+        "  Options:  --stateless  --allow-host <domain>  --allow-origin <origin>".to_owned(),
+        String::new(),
+    ]
+}

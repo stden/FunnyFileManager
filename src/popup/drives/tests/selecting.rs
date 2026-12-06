@@ -61,7 +61,12 @@ fn a_drive_whose_current_folder_was_deleted_opens_at_the_nearest_existing_one() 
 
     let status = select_drive(&mut app, PanelSide::Left, DriveEntry::Local(root));
 
-    assert_eq!(status, Status::ChangedTo(temp.path().to_path_buf()));
+    assert_eq!(
+        status,
+        Status::Drive(crate::status::DriveStatus::ChangedTo(
+            temp.path().to_path_buf()
+        ))
+    );
     assert_eq!(app.left_panel.path, temp.path());
 }
 
@@ -82,7 +87,12 @@ fn selecting_a_local_drive_moves_the_panel_and_reports_the_new_path() {
         DriveEntry::Local(temp.path().to_path_buf()),
     );
 
-    assert_eq!(status, Status::ChangedTo(temp.path().to_path_buf()));
+    assert_eq!(
+        status,
+        Status::Drive(crate::status::DriveStatus::ChangedTo(
+            temp.path().to_path_buf()
+        ))
+    );
     assert_eq!(app.right_panel.path, temp.path());
     assert!(
         app.right_panel.entries.iter().any(|e| e.name == "sub"),
@@ -105,39 +115,25 @@ fn selecting_a_local_drive_moves_the_panel_and_reports_the_new_path() {
 /// the one remaining "..".
 #[test]
 fn selecting_an_unreadable_drive_reports_the_io_error_and_stays_put() {
+    use crate::status::DriveStatus;
     let temp = TempDir::new().expect("temp dir");
     std::fs::write(temp.path().join("keep.txt"), b"x").expect("write");
     let missing = temp.path().join("no-such-drive");
-    let expected = std::fs::read_dir(&missing)
-        .expect_err("the path must not exist")
+    let error = std::fs::read_dir(&missing)
+        .expect_err("missing")
         .to_string();
-
     let mut app = App::new().expect("test app");
     app.left_panel = Panel::new(temp.path().to_path_buf()).expect("panel");
     app.left_panel.marked.insert(FileName::from("keep.txt"));
-
     let status = select_drive(&mut app, PanelSide::Left, DriveEntry::Local(missing));
-
-    assert_eq!(status, Status::OpenDriveFailed { error: expected });
-    assert_eq!(
-        app.left_panel.path,
-        temp.path(),
-        "a panel must never show a path it has no listing for"
-    );
-    assert!(
-        app.left_panel.entries.iter().any(|e| e.name == "keep.txt"),
-        "the previous listing is still there"
-    );
-    assert!(
-        app.left_panel.marked.contains("keep.txt"),
-        "marks belong to the directory we never left"
-    );
-    assert!(
-        app.left_panel
-            .selected()
-            .is_some_and(|index| index < app.left_panel.entries.len()),
-        "the selection must stay inside the listing"
-    );
+    assert_eq!(status, Status::Drive(DriveStatus::OpenFailed { error }));
+    assert_eq!(app.left_panel.path, temp.path());
+    assert!(app.left_panel.entries.iter().any(|e| e.name == "keep.txt"));
+    assert!(app.left_panel.marked.contains("keep.txt"));
+    assert!(app
+        .left_panel
+        .selected()
+        .is_some_and(|i| i < app.left_panel.entries.len()));
 }
 
 /// S3 browsing is not implemented: picking a profile only acknowledges it and
@@ -154,10 +150,20 @@ fn selecting_an_s3_profile_acknowledges_it_without_touching_the_panel() {
         DriveEntry::S3Profile("prod".to_owned()),
     );
 
-    assert_eq!(status, Status::S3ProfileSelected("prod".to_owned()));
+    assert_eq!(
+        status,
+        Status::Drive(crate::status::DriveStatus::S3ProfileSelected(
+            "prod".to_owned()
+        ))
+    );
     assert_eq!(app.left_panel.path, before);
     assert!(
         app.left_panel.marked.contains("keep.txt"),
         "an S3 profile must not disturb the local panel"
     );
+    let queued = app.remote_requests.take().expect("S3 connect queued");
+    assert!(matches!(
+        queued.task,
+        crate::models::remote_work::RemoteTask::ConnectS3 { ref profile } if profile == "prod"
+    ));
 }

@@ -6,17 +6,21 @@
 
 use std::time::Duration;
 
+use postgres::config::SslMode;
 use postgres::{Client, Config, NoTls, SimpleQueryMessage};
 
 use super::password::redact;
 use super::session::{page_of, printable};
 use super::{sql, DbError};
 use crate::models::database::{
-    Column, KeyRole, Name, Nullability, Page, PostgresEndpoint, Table, TableKind, TableRef,
+    Column, KeyRole, Name, Nullability, Page, PgSslMode, PostgresEndpoint, Table, TableKind,
+    TableRef,
 };
 
 #[cfg(test)]
 mod tests;
+mod tls;
+mod verifier;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Longest a single statement may run, in milliseconds.
@@ -36,11 +40,35 @@ pub(super) fn connect(
     if let Some(secret) = password {
         config.password(secret);
     }
-    let mut client = config
-        .connect(NoTls)
-        .map_err(|error| DbError::Driver(redact(&error.to_string(), password)))?;
+    let mut client = connect_transport(&mut config, endpoint.sslmode, password)?;
     read_only(&mut client)?;
     Ok(client)
+}
+
+fn connect_transport(
+    config: &mut Config,
+    sslmode: PgSslMode,
+    password: Option<&str>,
+) -> Result<Client, DbError> {
+    let fail = |error: postgres::Error| DbError::Driver(redact(&error.to_string(), password));
+    match sslmode {
+        PgSslMode::Disable => {
+            config.ssl_mode(SslMode::Disable);
+            config.connect(NoTls).map_err(fail)
+        }
+        PgSslMode::Prefer => {
+            config.ssl_mode(SslMode::Prefer);
+            config
+                .connect(tls::RustlsMakeTls::new(sslmode)?)
+                .map_err(fail)
+        }
+        PgSslMode::Require | PgSslMode::VerifyFull => {
+            config.ssl_mode(SslMode::Require);
+            config
+                .connect(tls::RustlsMakeTls::new(sslmode)?)
+                .map_err(fail)
+        }
+    }
 }
 
 /// The session refuses writes, and a statement that runs too long is cancelled.

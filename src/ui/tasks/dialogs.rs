@@ -16,7 +16,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
 
-use crate::action::tasks::HELP;
+use crate::models::tasks::HELP;
 use crate::models::{Failure, FormFocus, Modal, Notice, PriorityForm, Target, TaskList};
 use crate::mouse::DialogMouse;
 use crate::scroll::ScrollTop;

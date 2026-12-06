@@ -165,8 +165,9 @@ with exactly its codes, and must accept test code that uses the allowances.
   To reproduce a red run, put its `cargo-lock` artifact into a checkout of the
   same commit. `mcp/Cargo.lock` is tracked. Root-crate commands do not build
   or test MCP automatically.
-- Windows uses `lld-link`; Linux uses `mold`. These linker settings live in
-  `.cargo/config.toml` and apply without changing the commands below.
+- Windows uses the MSVC toolchain linker by default (with `lld-link` available
+  as an opt-in comment in `.cargo/config.toml`); Linux uses `mold`. These linker
+  settings live in `.cargo/config.toml` and apply without changing the commands below.
 - Many integration and UI tests are gated behind the `test-helpers` feature.
 - BDD tests (`tests/bdd.rs` and `tests/bdd_ru.rs`) use `harness = false` (Cucumber-based) and require both `test-helpers` and `s3` features.
 

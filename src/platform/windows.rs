@@ -14,6 +14,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 mod elevation;
+mod event_log;
 mod network;
 mod network_addrs;
 mod pipe;
@@ -21,12 +22,14 @@ mod process_build;
 mod process_control;
 mod processes;
 mod registry;
+mod reparse;
 mod system_info;
 mod volumes;
 
 #[cfg(not(test))]
 pub use elevation::{edit_associated, open_associated};
 pub use elevation::{is_elevated, launch_as_administrator, ElevatedProcess};
+pub use event_log::query_system_events;
 pub use network::{icmp_ping, read_network_adapters};
 pub use network_addrs::read_net_endpoints;
 pub use pipe::{accept, client_process_id, create_pipe, open_pipe, server_process_id};
@@ -34,9 +37,10 @@ pub use process_build::WinOwnerCache;
 pub use process_control::{set_process_priority, terminate_process};
 pub use processes::list_processes;
 pub use registry::{read_registry_string, update_registry_string, RegistryHive};
+pub use reparse::is_runnable_executable;
 #[cfg(test)]
 pub use system_info::now_filetime_ticks;
-pub use system_info::read_system_sample;
+pub use system_info::{computer_name, cpu_load_percent, read_system_sample};
 pub use volumes::{decode_oem, system_directory, volume_id, volume_mount_point};
 
 /// The drive letters Windows has mounted, as `GetLogicalDrives`' bitmask:

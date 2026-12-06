@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::models::database::{
-    Column, ConnectionSpec, Driver, KeyRole, Name, Nullability, Page, PageEnd, PostgresEndpoint,
-    TableRef,
+    Column, ConnectionSpec, Driver, KeyRole, Name, Nullability, Page, PageEnd, PgSslMode,
+    PostgresEndpoint, TableRef,
 };
 
 pub(super) fn name(text: &str) -> Name {
@@ -75,5 +75,6 @@ pub(super) fn closed_port() -> PostgresEndpoint {
         database: "postgres".to_owned(),
         user: "postgres".to_owned(),
         password_env: None,
+        sslmode: PgSslMode::Prefer,
     }
 }

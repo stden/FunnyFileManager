@@ -1,18 +1,20 @@
 //! Typed update plans. Discovery never runs a package manager.
-use crate::prompt::Privilege;
-use std::{
-    io,
-    path::{Path, PathBuf},
-    process::ExitStatus,
-};
+use crate::values::privilege::Privilege;
+use std::{path::PathBuf, process::ExitStatus};
+
+#[cfg(test)]
+use std::{io, path::Path};
 
 mod discovery;
+mod job;
+pub use job::PackageJob;
 
 pub(crate) use discovery::detect;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Manager {
     Chocolatey,
+    Mise,
     Apt,
     Brew,
 }
@@ -79,6 +81,7 @@ impl Manager {
     /// take `-y`; `brew` has no such flag and never asks.
     pub const fn commands(self) -> &'static [&'static [&'static str]] {
         match self {
+            Self::Mise => &[&["upgrade", "--inactive", "--yes"]],
             Self::Chocolatey => &[&["upgrade", "all", "-y"]],
             Self::Apt => &[&["update"], &["upgrade", "-y"]],
             Self::Brew => &[&["update"], &["upgrade"]],
@@ -87,6 +90,7 @@ impl Manager {
 
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Mise => "mise",
             Self::Chocolatey => "choco",
             Self::Apt => "apt-get",
             Self::Brew => "brew",
@@ -139,23 +143,12 @@ impl UpdatePlan {
         format!("{} {}", self.manager.label(), args.join(" "))
     }
 
+    #[cfg(test)]
     pub(crate) fn execute_with(
         &self,
         mut run: impl FnMut(&Path, &[&str]) -> io::Result<StepOutcome>,
     ) -> io::Result<String> {
-        for args in self.manager.commands() {
-            let outcome = run(&self.executable, args)?;
-            match (self.manager, outcome.exit) {
-                (
-                    Manager::Chocolatey,
-                    StepExit::Code(CHOCO_REBOOT_INITIATED | CHOCO_REBOOT_REQUIRED),
-                ) => return Ok("Packages updated; restart required".to_owned()),
-                (_, StepExit::Code(0))
-                | (Manager::Chocolatey, StepExit::Code(CHOCO_NOTHING_TO_DO)) => {}
-                _ => return Err(io::Error::other(self.failure(args, &outcome))),
-            }
-        }
-        Ok("Package update completed".to_owned())
+        PackageJob::Upgrade(vec![self.clone()]).run(|plan, args| run(&plan.executable, args))
     }
 
     /// What a failed step reads as: sudo's refusal named as sudo's, not

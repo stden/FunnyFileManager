@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     models::{Panel, TerminalMode},
     packages::{Elevation, Manager},
+    status::Status,
     terminal::headless::HeadlessHost,
     WritableTestBackend,
 };
@@ -29,11 +30,14 @@ fn fixture(unix_script: &str, windows_script: &str) -> io::Result<(TempDir, App)
     let panel = Panel::new(root.path().to_owned())?;
     let mut app = App::with_panels(panel.clone(), panel);
     app.live.terminal_mode = TerminalMode::Headless;
-    app.package_update = Some(UpdatePlan {
-        manager: Manager::Brew,
-        executable,
-        elevation: Elevation::CurrentUser,
-    });
+    app.package_update = Some(
+        UpdatePlan {
+            manager: Manager::Brew,
+            executable,
+            elevation: Elevation::CurrentUser,
+        }
+        .into(),
+    );
     Ok((root, app))
 }
 

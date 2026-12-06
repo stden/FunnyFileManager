@@ -55,33 +55,20 @@ fn without_a_host_the_process_list_row_opens_the_report() {
 
 /// A local drive picked for a panel that shows the sessions list or a host
 /// puts the panel back on files first, even when the drive cannot be read.
+fn assert_drive_reset(temp: &TempDir, target: PathBuf, expected: &str) {
+    let panel = Panel::new(temp.path().to_path_buf()).expect("panel");
+    let mut app = App::with_panels(panel.clone(), panel);
+    crate::test_support::netbox::open_empty_sessions(&mut app, PanelSide::Left);
+    let status = select_drive(&mut app, PanelSide::Left, DriveEntry::Local(target));
+    assert!(format!("{status:?}").contains(expected), "{status:?}");
+    assert_eq!(app.left_panel.kind, crate::models::PanelKind::Files);
+}
+
 #[test]
 fn a_local_drive_turns_a_netbox_panel_back_into_files() {
     let temp = TempDir::new().expect("temp dir");
-    let mut app = App::with_panels(
-        Panel::new(temp.path().to_path_buf()).expect("panel"),
-        Panel::new(temp.path().to_path_buf()).expect("panel"),
-    );
-    crate::test_support::netbox::open_empty_sessions(&mut app, PanelSide::Left);
-    let status = select_drive(
-        &mut app,
-        PanelSide::Left,
-        DriveEntry::Local(temp.path().to_path_buf()),
-    );
-    assert!(matches!(status, Status::ChangedTo(_)), "{status:?}");
-    assert_eq!(app.left_panel.kind, crate::models::PanelKind::Files);
-
-    crate::test_support::netbox::open_empty_sessions(&mut app, PanelSide::Left);
-    let status = select_drive(
-        &mut app,
-        PanelSide::Left,
-        DriveEntry::Local(temp.path().join("missing")),
-    );
-    assert!(
-        matches!(status, Status::OpenDriveFailed { .. }),
-        "{status:?}"
-    );
-    assert_eq!(app.left_panel.kind, crate::models::PanelKind::Files);
+    assert_drive_reset(&temp, temp.path().to_path_buf(), "ChangedTo");
+    assert_drive_reset(&temp, temp.path().join("missing"), "OpenFailed");
     assert_eq!(
         super::super::process_list_status(Err(std::io::Error::other("unavailable"))),
         Status::Error("unavailable".to_owned())

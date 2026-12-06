@@ -3,40 +3,52 @@
 use std::path::{Path, PathBuf};
 
 use super::{Elevation, Manager, UpdatePlan};
-use crate::prompt::Privilege;
+use crate::values::privilege::Privilege;
 
 #[cfg(windows)]
-const PLATFORM_MANAGERS: &[Manager] = &[Manager::Chocolatey];
+const PLATFORM_MANAGERS: &[Manager] = &[Manager::Mise, Manager::Chocolatey];
 #[cfg(target_os = "macos")]
 const PLATFORM_MANAGERS: &[Manager] = &[Manager::Brew];
 #[cfg(not(any(windows, target_os = "macos")))]
 const PLATFORM_MANAGERS: &[Manager] = &[Manager::Apt, Manager::Brew];
 
-pub fn detect() -> Option<UpdatePlan> {
-    let path = std::env::var_os("PATH")?;
+pub fn detect() -> Vec<UpdatePlan> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
     let directories: Vec<_> = std::env::split_paths(&path)
         .filter(|path| path.is_absolute())
         .collect();
-    discover(PLATFORM_MANAGERS, &directories)
+    platform_plans(&directories)
 }
 
-pub(super) fn discover(managers: &[Manager], directories: &[PathBuf]) -> Option<UpdatePlan> {
-    managers.iter().find_map(|&manager| {
-        let name = if manager == Manager::Chocolatey {
-            "choco.exe"
-        } else {
-            manager.label()
-        };
-        directories
-            .iter()
-            .map(|dir| dir.join(name))
-            .find(|path| executable(path))
-            .map(|executable| UpdatePlan {
+pub(super) fn platform_plans(directories: &[PathBuf]) -> Vec<UpdatePlan> {
+    let found = PLATFORM_MANAGERS
+        .iter()
+        .filter_map(|&manager| discover(manager, directories));
+    if cfg!(windows) {
+        found.collect()
+    } else {
+        found.take(1).collect()
+    }
+}
+
+pub(super) fn discover(manager: Manager, directories: &[PathBuf]) -> Option<UpdatePlan> {
+    let name = match manager {
+        Manager::Mise => "mise.exe",
+        Manager::Chocolatey => "choco.exe",
+        other => other.label(),
+    };
+    directories
+        .iter()
+        .map(|dir| dir.join(name))
+        .find(|path| executable(path))
+        .map(|executable| UpdatePlan {
+            manager,
+            executable,
+            elevation: Elevation::for_manager(
                 manager,
-                executable,
-                elevation: Elevation::for_manager(manager, Privilege::current()),
-            })
-    })
+                Privilege::from_root_flag(crate::platform::is_root()),
+            ),
+        })
 }
 
 fn executable(path: &Path) -> bool {

@@ -1,20 +1,25 @@
-//! Purpose: Built-in file viewer state (F3).
-//!
-//! Split out of `models.rs` when the viewer grew a file behind it — a path, a
-//! size and an encoding for Far's status line — and the parent file was
-//! already against the 1000-line cap `tests/file_line_limit_test.rs`
-//! enforces. Wired the way `models/editor.rs` is.
+//! Purpose: Built-in file viewer state (F3): text, hex dump, encodings, images, and >10 MB windows.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use super::{FileSize, Viewport};
-use crate::encoding::TextEncoding;
+use crate::encoding::{is_binary, TextEncoding};
 use crate::scroll::{ScrollLeft, ScrollTop, Scrolled};
 
-/// What an empty file shows, so a blank screen is not mistaken for a failure.
-const EMPTY_FILE: &str = "<empty file>";
+mod backing;
+mod hex;
+mod modes;
+mod window;
 
-/// The file behind a viewer, when there is one — a report has none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ViewerMode {
+    #[default]
+    Text,
+    Hex,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewedFile {
     pub path: PathBuf,
@@ -22,65 +27,86 @@ pub struct ViewedFile {
     pub encoding: TextEncoding,
 }
 
-/// Where a viewer's lines came from: a file on disk, or a report the program
-/// composed (`:mcp`, the Windows diagnostics).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ViewSource {
-    /// A report, named by its title.
     Report(String),
     File(ViewedFile),
 }
 
-/// Built-in file viewer, opened with F3
 #[derive(Debug, Clone)]
 pub struct Viewer {
     pub source: ViewSource,
+    pub mode: ViewerMode,
     pub lines: Vec<String>,
-    /// Anchored at the *top*, unlike the console transcript's offset — see
-    /// [`crate::scroll`].
     pub scroll: ScrollTop,
-    /// Cells scrolled off the left edge — Far's Left and Right.
     pub col: ScrollLeft,
-    /// Lexical cache reused across scroll frames.
-    pub highlights: std::cell::RefCell<crate::highlight::cache::HighlightCache>,
-    /// Image decoding is performed by the background image worker.
+    pub highlights: RefCell<crate::highlight::cache::HighlightCache>,
     pub image: Option<super::ImageState>,
-    /// Integer magnification of the fitted image.
     pub image_zoom: u8,
-    /// Top-left pixel in a zoomed image.
     pub image_pan: (u32, u32),
+    backing: backing::Backing,
 }
 
 impl Viewer {
-    /// Rows the viewer spends on chrome: its status line, and nothing else.
     pub const CHROME_ROWS: u16 = 1;
 
-    /// A viewer over lines that came from nowhere on disk: a status report.
     #[must_use]
     pub fn report(title: impl Into<String>, lines: Vec<String>) -> Self {
-        Self::new(ViewSource::Report(title.into()), lines)
+        Self::new(
+            ViewSource::Report(title.into()),
+            ViewerMode::Text,
+            lines,
+            backing::Backing::Report,
+        )
     }
 
-    /// A viewer over a file's bytes, decoded the way F4 decodes them.
     #[must_use]
     pub fn file(path: PathBuf, bytes: &[u8]) -> Self {
-        let (encoding, text) = TextEncoding::detect_and_decode_lossy(bytes);
-        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
-        if lines.is_empty() {
-            lines.push(EMPTY_FILE.to_owned());
-        }
+        let (encoding, lines) = hex::detect_and_decode_lines(bytes, None);
         let size = FileSize::from_bytes(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+        let back = backing::Backing::Memory {
+            bytes: Arc::from(bytes),
+            tab_size: None,
+        };
         Self::new(
             ViewSource::File(ViewedFile {
                 path,
                 size,
                 encoding,
             }),
+            ViewerMode::Text,
             lines,
+            back,
         )
     }
 
-    /// Open an image immediately while a worker loads its pixels.
+    #[must_use]
+    pub fn file_with_options(path: PathBuf, bytes: &[u8], tab_size: usize) -> Self {
+        let tab = Some(tab_size.max(1));
+        let (encoding, mode, lines) = if is_binary(bytes) {
+            let enc = TextEncoding::detect(bytes);
+            (enc, ViewerMode::Hex, hex::format_hex_lines(bytes, 0, enc))
+        } else {
+            let (enc, decoded) = hex::detect_and_decode_lines(bytes, tab);
+            (enc, ViewerMode::Text, decoded)
+        };
+        let size = FileSize::from_bytes(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+        let back = backing::Backing::Memory {
+            bytes: Arc::from(bytes),
+            tab_size: tab,
+        };
+        Self::new(
+            ViewSource::File(ViewedFile {
+                path,
+                size,
+                encoding,
+            }),
+            mode,
+            lines,
+            back,
+        )
+    }
+
     #[must_use]
     pub fn image(path: PathBuf) -> Self {
         let mut viewer = Self::file(path, &[]);
@@ -88,50 +114,53 @@ impl Viewer {
         viewer
     }
 
-    fn new(source: ViewSource, lines: Vec<String>) -> Self {
+    fn new(
+        source: ViewSource,
+        mode: ViewerMode,
+        lines: Vec<String>,
+        backing: backing::Backing,
+    ) -> Self {
         Self {
             source,
+            mode,
             lines,
             scroll: ScrollTop::TOP,
             col: ScrollLeft::LEFT,
-            highlights: std::cell::RefCell::default(),
+            highlights: RefCell::default(),
             image: None,
             image_zoom: 1,
             image_pan: (0, 0),
+            backing,
         }
     }
 
-    /// The body rows a terminal `viewport` tall gives the file — the distance
-    /// PgUp/PgDn move — never zero, so a one-row terminal still scrolls.
     #[must_use]
     pub fn page_for(viewport: Viewport) -> usize {
         usize::from(viewport.rows().saturating_sub(Self::CHROME_ROWS)).max(1)
     }
 
-    /// Keep the view within a `page`-row body — what a terminal that grew
-    /// taller after End needs, so no blank rows open up under the last line.
-    pub fn clamp(&mut self, page: usize) {
-        self.scroll_down(0, page);
+    #[must_use]
+    pub const fn window_start(&self) -> usize {
+        self.backing.window_start()
     }
 
-    /// The name on the status line's left: a report's title, or a file's name.
+    #[must_use]
+    pub fn total_lines(&self) -> usize {
+        self.backing.total_lines(self.lines.len())
+    }
+
     #[must_use]
     pub fn title(&self) -> &str {
         match &self.source {
-            ViewSource::Report(title) => title,
-            ViewSource::File(file) => file
-                .path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or(""),
+            ViewSource::Report(t) => t,
+            ViewSource::File(f) => f.path.file_name().and_then(|n| n.to_str()).unwrap_or(""),
         }
     }
 
-    /// The file behind this viewer, if it is one.
     #[must_use]
     pub const fn viewed_file(&self) -> Option<&ViewedFile> {
         match &self.source {
-            ViewSource::File(file) => Some(file),
+            ViewSource::File(f) => Some(f),
             ViewSource::Report(_) => None,
         }
     }
@@ -143,19 +172,18 @@ impl Default for Viewer {
     }
 }
 
-/// Up, down, Home, End and the pan, as the quick view scrolls too.
 impl Scrolled for Viewer {
     fn position(&mut self) -> (&mut ScrollTop, &mut ScrollLeft) {
         (&mut self.scroll, &mut self.col)
     }
-
     fn line_count(&self) -> usize {
-        self.lines.len()
+        self.total_lines()
     }
 }
 
 #[cfg(test)]
 mod tests;
-
+#[cfg(test)]
+mod tests_modes;
 #[cfg(test)]
 mod tests_report;

@@ -122,7 +122,10 @@ fn browse_save_keeps_the_vault_open_and_browse_lock_zeroes_and_closes_it() {
     assert!(app.kdbx_session().is_some());
     super::super::browse::browse_command(&mut app, VaultCommand::Lock, now);
     assert!(matches!(app.overlay, Overlay::None));
-    assert!(matches!(app.status, crate::status::Status::VaultLocked));
+    assert!(matches!(
+        app.status,
+        crate::status::Status::Vault(crate::status::VaultStatus::Locked)
+    ));
 }
 
 #[test]

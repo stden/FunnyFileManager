@@ -39,7 +39,9 @@ impl Action {
             | Self::Move
             | Self::DeleteConfirm
             | Self::QuickSearch(_)
-            | Self::QuickSearchBackspace => ActionScope::Entries,
+            | Self::QuickSearchBackspace
+            | Self::BookmarkSet(_)
+            | Self::BookmarkGo(_) => ActionScope::Entries,
             Self::PanelView(_)
             | Self::Panel(_)
             | Self::Tool(_)

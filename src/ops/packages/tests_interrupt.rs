@@ -43,11 +43,14 @@ fn ctrl_c_at_the_prompt_is_reported_as_a_cancelled_update() {
         Panel::new(temp.path().to_owned()).expect("panel"),
         Panel::new(temp.path().to_owned()).expect("panel"),
     );
-    app.package_update = Some(UpdatePlan {
-        manager: Manager::Apt,
-        executable: temp.path().join("fake-apt"),
-        elevation: Elevation::Sudo,
-    });
+    app.package_update = Some(
+        UpdatePlan {
+            manager: Manager::Apt,
+            executable: temp.path().join("fake-apt"),
+            elevation: Elevation::Sudo,
+        }
+        .into(),
+    );
     let mut terminal = Terminal::new(WritableTestBackend::new(80, 24)).expect("terminal");
 
     run_with(&mut terminal, &mut app, &mut NoopTerminalOps, |_, _| {

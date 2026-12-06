@@ -3,8 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::models::{Auth, HostName, Origin, Port, Protocol, Session, SessionName};
 use crate::sessions::import::{Imported, SkipReason, Skipped};
+use crate::values::session::{Auth, HostName, Origin, Port, Protocol, Session, SessionName};
 
 use super::Machine;
 

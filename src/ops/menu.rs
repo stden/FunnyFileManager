@@ -23,7 +23,7 @@ mod workflows;
 pub use dialogs::choices;
 pub use dialogs::choose;
 // The children open their lists and prompts as `super::choices` / `super::prompt`.
-use dialogs::{history, prompt, shortcuts};
+use dialogs::{history, prompt};
 
 /// Run the row under the cursor of `menu`, as Enter, its letter or a click
 /// does.
@@ -69,7 +69,7 @@ pub fn execute(app: &mut App, command: MenuCommand) {
 fn execute_result(app: &mut App, command: MenuCommand) -> io::Result<()> {
     match command {
         MenuCommand::Compare => compare::compare(app),
-        MenuCommand::Shortcuts => shortcuts(app),
+        MenuCommand::Shortcuts => crate::ops::shortcuts::open(app),
         MenuCommand::FindDuplicates => crate::ops::duplicates::open(app),
         MenuCommand::Settings(page) => settings::open(app, page),
         MenuCommand::SaveSetup => settings::save(app)?,

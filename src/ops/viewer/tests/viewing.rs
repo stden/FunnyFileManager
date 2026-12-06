@@ -127,10 +127,9 @@ fn f3_opens_a_utf16_file_with_a_bom_instead_of_refusing_it_as_binary() -> io::Re
     Ok(())
 }
 
-/// The mark only excuses the NULs of text it names: a NUL-bearing file with
-/// no byte-order mark is still refused.
+/// A NUL-bearing file without a UTF-16 BOM opens directly in Hex mode on F3.
 #[test]
-fn f3_still_refuses_a_nul_bearing_file_without_a_bom() -> io::Result<()> {
+fn f3_opens_a_nul_bearing_file_without_a_bom_in_hex_mode() -> io::Result<()> {
     let temp = TempDir::new()?;
     let file = temp.path().join("blob.bin");
     fs::write(&file, b"MZ\x00\x01\x02")?;
@@ -139,8 +138,14 @@ fn f3_still_refuses_a_nul_bearing_file_without_a_bom() -> io::Result<()> {
 
     view_path(&mut app, file.clone())?;
 
-    assert!(app.get_viewer().is_none());
-    assert_eq!(app.status, Status::BinaryFile(file.display().to_string()));
+    let viewer = app.get_viewer().expect("F3 opens binary in hex mode");
+    assert_eq!(viewer.mode, crate::models::ViewerMode::Hex);
+    assert!(
+        viewer.lines[0].starts_with("00000000: 4D 5A 00 01 02"),
+        "{:?}",
+        viewer.lines
+    );
+    assert_eq!(app.status, Status::Viewing(file.display().to_string()));
     Ok(())
 }
 

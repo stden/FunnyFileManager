@@ -119,9 +119,7 @@ fn modal_paste_labels_identify_the_context_without_recording_private_text() {
         ),
         (Overlay::Describe(description), "Describe"),
         (Overlay::FindFile(Box::default()), "FindFile"),
-        (Overlay::FindFolder(Box::default()), "FindFolder"),
         (Overlay::Menu(Menu::open(Heading::Commands)), "Menu"),
-        (Overlay::Settings(Box::default()), "Settings"),
     ] {
         app.set_overlay(overlay);
         assert_eq!(

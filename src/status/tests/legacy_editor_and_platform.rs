@@ -78,13 +78,16 @@ fn platform_statuses_match_legacy_strings() {
         (Status::WipeCancelled, "Wipe cancelled"),
         (Status::NothingToWipe, "Nothing to wipe"),
         (
-            Status::OpenDriveFailed { error: "x".into() },
+            Status::Drive(DriveStatus::OpenFailed { error: "x".into() }),
             "Failed to open drive: x",
         ),
-        (Status::ChangedTo(PathBuf::from("/p")), "Changed to /p"),
         (
-            Status::S3ProfileSelected("dev".into()),
-            "S3 profile 'dev' selected (S3 browser coming soon)",
+            Status::Drive(DriveStatus::ChangedTo(PathBuf::from("/p"))),
+            "Changed to /p",
+        ),
+        (
+            Status::Drive(DriveStatus::S3ProfileSelected("dev".into())),
+            "S3 profile 'dev' — connecting",
         ),
         (Status::Error("x".into()), "Error: x"),
         (
@@ -136,44 +139,48 @@ fn view_limit_message_matches_the_constant() {
 /// cannot leak what went to the clipboard.
 #[test]
 fn copied_status_names_the_label_not_the_secret() {
+    use crate::status::VaultStatus;
     assert_eq!(
-        Status::Copied(Secret::Password).to_string(),
+        Status::Vault(VaultStatus::Copied(Secret::Password)).to_string(),
         "Password copied"
     );
     assert_eq!(
-        Status::Copied(Secret::Username).to_string(),
+        Status::Vault(VaultStatus::Copied(Secret::Username)).to_string(),
         "User name copied"
     );
     assert_eq!(
-        Status::CopiedViaOsc52(Secret::Password).to_string(),
+        Status::Vault(VaultStatus::CopiedViaOsc52(Secret::Password)).to_string(),
         "Password sent to the terminal via OSC 52"
     );
     assert_eq!(
-        Status::CopiedViaOsc52(Secret::Username).to_string(),
+        Status::Vault(VaultStatus::CopiedViaOsc52(Secret::Username)).to_string(),
         "User name sent to the terminal via OSC 52"
     );
 }
 
-/// The vault outcomes carry no key material: the only payloads are the
-/// file name in `VaultOpened` and the pre-redacted error in `CopyFailed`.
-/// `UnlockFailed` is deliberately bare — the reason sits beside the
-/// password field, not on the status bar.
 #[test]
 fn vault_statuses_show_only_the_file_name_and_a_redacted_error() {
+    use crate::status::VaultStatus;
     assert_eq!(
-        Status::VaultOpened("vault.kdbx".to_owned()).to_string(),
+        Status::Vault(VaultStatus::Opened("vault.kdbx".to_owned())).to_string(),
         "Opened vault.kdbx: enter the master password"
     );
-    assert_eq!(Status::VaultLocked.to_string(), "Vault locked");
     assert_eq!(
-        Status::VaultUnlocked { entries: 5 }.to_string(),
+        Status::Vault(VaultStatus::Locked).to_string(),
+        "Vault locked"
+    );
+    assert_eq!(
+        Status::Vault(VaultStatus::Unlocked { entries: 5 }).to_string(),
         "Vault unlocked: 5 entries"
     );
-    assert_eq!(Status::UnlockFailed.to_string(), "Unlock failed");
     assert_eq!(
-        Status::CopyFailed {
+        Status::Vault(VaultStatus::UnlockFailed).to_string(),
+        "Unlock failed"
+    );
+    assert_eq!(
+        Status::Vault(VaultStatus::CopyFailed {
             error: "no clipboard available".to_owned(),
-        }
+        })
         .to_string(),
         "Copy failed: no clipboard available"
     );

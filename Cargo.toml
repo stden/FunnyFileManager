@@ -57,7 +57,7 @@ aws-sdk-s3 = { version = "1.161.0", default-features = false, features = [
     "http-1x", "default-https-client",
     "rt-tokio",
 ], optional = true }
-tokio = { version = "1.54.1", features = ["full"], optional = true }
+tokio = { version = "1.54.1", features = ["full"] }
 
 # NetBox stored sessions: the `.netbox` import is WinSCP's XML. A DOM over a
 # small, size-bounded file is simpler than a streaming parser; its default
@@ -113,8 +113,10 @@ base64 = "0.23.1"
 # compiles SQLite into the binary, so no system library is needed.
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 # The explorer's PostgreSQL driver: the synchronous client, run on the explorer's
-# worker thread only. No TLS feature is enabled, so only plain connections work.
+# worker thread only, with rustls TLS (`disable`/`prefer`/`require`/`verify-full`).
 postgres = "0.19.14"
+tokio-postgres = "0.7.18"
+tokio-rustls = "0.26.6"
 
 [dev-dependencies]
 regex = "1.13.2"
@@ -146,7 +148,7 @@ test-helpers = []
 # `cargo build` never needs ICU, libxml2 or zlib. Install the engine itself with
 # `./ffm.py colorer` or `ffm.cmd colorer`.
 colorer = ["dep:colorer-sys"]
-s3 = ["dep:aws-config", "dep:aws-sdk-s3", "dep:tokio"]
+s3 = ["dep:aws-config", "dep:aws-sdk-s3"]
 keepass = ["dep:keepass"]
 
 # Consolidated integration tests that drive the real event loop and test helpers.
@@ -443,6 +445,8 @@ windows-sys = { version = "0.61.2", features = [
     # The PATH editor reads and writes the registry's Path values, then tells
     # running programs with WM_SETTINGCHANGE.
     "Win32_System_Registry",
+    "Win32_System_Ioctl",
+    "Win32_System_EventLog",
     "Win32_UI_WindowsAndMessaging",
     # "Retry as administrator": ShellExecuteEx's "runas" verb asks UAC.
     "Win32_UI_Shell",

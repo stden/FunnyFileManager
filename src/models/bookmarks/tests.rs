@@ -126,3 +126,18 @@ fn a_path_with_a_line_break_is_not_written() -> io::Result<()> {
     assert_eq!(text, format!("2 {}\n", fixture("/srv/x").display()));
     Ok(())
 }
+
+#[test]
+fn forget_clears_a_slot_and_updates_the_file() -> io::Result<()> {
+    let temp = TempDir::new()?;
+    let _xdg = EnvVarGuard::set("XDG_DATA_HOME", temp.path());
+    let mut bookmarks = Bookmarks::load();
+    bookmarks.remember(slot(1), fixture("/srv/app"))?;
+    bookmarks.remember(slot(2), fixture("/srv/data"))?;
+    bookmarks.forget(slot(1))?;
+    assert!(bookmarks.get(slot(1)).is_none());
+    assert_eq!(bookmarks.get(slot(2)), Some(fixture("/srv/data").as_path()));
+    let text = fs::read_to_string(temp.path().join("ffm/bookmarks"))?;
+    assert_eq!(text, format!("2 {}\n", fixture("/srv/data").display()));
+    Ok(())
+}

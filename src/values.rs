@@ -9,8 +9,15 @@ pub mod entry;
 pub mod image;
 pub mod jira;
 pub mod mcp_remote;
+pub mod path_message;
+pub mod privilege;
+pub mod purpose;
 pub mod remote_path;
 pub mod session;
+pub mod token_usage;
+pub mod unc;
+
+pub use unc::is_unc_path;
 
 /// Return a trimmed non-empty string if `value` has visible characters.
 #[must_use]

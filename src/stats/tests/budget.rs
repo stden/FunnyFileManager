@@ -35,3 +35,13 @@ fn a_generous_time_budget_never_stops_a_short_walk() {
     }
     assert_eq!(budget.stop(), None);
 }
+
+#[test]
+fn cancelled_walk_returns_none_and_does_not_cache_partial_result() {
+    let dir = tree(&[("a.txt", 12), ("sub/b.txt", 30)]);
+    let cancel = Arc::new(AtomicBool::new(true));
+    assert!(analyse_cancellable(dir.path(), &cancel).is_none());
+    let full = analyse(dir.path());
+    assert_eq!(full.total.bytes(), 42);
+    assert_eq!(full.files, 2);
+}

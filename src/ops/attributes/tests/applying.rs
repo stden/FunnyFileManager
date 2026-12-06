@@ -75,11 +75,11 @@ fn a_missing_target_is_counted_and_named() {
 
     apply(&mut app, &dialog);
 
-    let crate::status::Status::AttributesSetWithErrors {
+    let crate::status::Status::Attributes(crate::status::AttributesStatus::WithErrors {
         count: 0,
         error_count: 1,
         first_error,
-    } = &app.status
+    }) = &app.status
     else {
         panic!("one failure, and nothing set: {:?}", app.status);
     };
@@ -116,7 +116,10 @@ fn process_subfolders_stamps_children_before_parent_directory() {
     });
     assert!(matches!(
         outcome.summary(),
-        crate::status::Status::AttributesSetWithErrors { error_count: 1, .. }
+        crate::status::Status::Attributes(crate::status::AttributesStatus::WithErrors {
+            error_count: 1,
+            ..
+        })
     ));
 }
 

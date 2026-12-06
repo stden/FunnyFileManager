@@ -12,6 +12,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 mod listing;
 mod pages;
 mod profiles;
+mod remote_fs;
 mod transfer;
 mod virtual_path;
 
@@ -20,10 +21,18 @@ use pages::{collect_pages, folder_prefix};
 pub use profiles::{list_aws_profiles, AwsProfile};
 pub use virtual_path::VirtualPath;
 
+/// Open an S3 profile as a [`crate::remote::RemoteFs`] rooted at `/` (bucket list).
+pub(crate) fn connect_remote(
+    profile: &str,
+) -> Result<Box<dyn crate::remote::RemoteFs>, crate::remote::RemoteError> {
+    let client = S3Client::new(profile)?;
+    Ok(Box::new(remote_fs::S3RemoteFs::from_client(client)))
+}
+
 /// S3 client wrapper with blocking operations for TUI
 pub struct S3Client {
-    client: Client,
-    runtime: tokio::runtime::Runtime,
+    pub(super) client: Client,
+    pub(super) runtime: tokio::runtime::Runtime,
     pub profile: String,
     pub current_bucket: Option<String>,
     pub current_prefix: String,

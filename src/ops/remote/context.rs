@@ -63,7 +63,7 @@ pub(super) fn current(app: &App, target: &RemoteTarget) -> bool {
     match target {
         RemoteTarget::Connect { side, session } => matches!(&app.panel(*side).kind,
             PanelKind::Sessions(list) if list.selected_name() == Some(session)),
-        RemoteTarget::DirectConnect { .. } => true,
+        RemoteTarget::DirectConnect { .. } | RemoteTarget::S3Connect { .. } => true,
         RemoteTarget::Panel { side, link, path } => matches!(&app.panel(*side).kind,
             PanelKind::Remote(remote) if remote.link() == link && remote.path() == path),
     }

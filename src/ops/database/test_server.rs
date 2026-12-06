@@ -8,7 +8,7 @@ use postgres::config::Host;
 use postgres::{Client, Config, NoTls};
 
 use super::fixtures::name;
-use crate::models::database::{ConnectionSpec, Driver, PostgresEndpoint};
+use crate::models::database::{ConnectionSpec, Driver, PgSslMode, PostgresEndpoint};
 use crate::test_support::EnvVarGuard;
 
 const URL_VARIABLE: &str = "FFM_TEST_POSTGRES_URL";
@@ -43,6 +43,7 @@ pub(super) fn from_url(url: String) -> Server {
         database: config.get_dbname().unwrap_or(user).to_owned(),
         user: user.to_owned(),
         password_env: None,
+        sslmode: PgSslMode::Prefer,
     };
     let password = config
         .get_password()

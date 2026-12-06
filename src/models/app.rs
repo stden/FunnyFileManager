@@ -54,7 +54,7 @@ pub struct App {
     pub console: ConsoleLog,
     /// Input-to-frame timings; saving belongs to production bootstrap.
     pub performance: crate::performance::Performance,
-    pub(crate) package_update: Option<crate::packages::UpdatePlan>,
+    pub(crate) package_update: Option<crate::packages::PackageJob>,
     pub(crate) git_pull_root: Option<std::path::PathBuf>,
     pub(crate) maintenance_request: Option<super::MaintenanceCommand>,
     /// Where the dialog on screen was drawn, and how far it has been dragged.

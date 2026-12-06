@@ -40,9 +40,9 @@ pub(super) fn copy(app: &mut App, what: Secret, now: Instant) {
     };
 
     let status = match fetched {
-        Err(error) => Status::CopyFailed {
+        Err(error) => Status::Vault(crate::status::VaultStatus::CopyFailed {
             error: error.to_string(),
-        },
+        }),
         Ok(secret) => {
             // Wrapped the instant it arrives: `Revealed` overwrites its bytes on
             // drop, so the plaintext is gone when this scope ends instead of
@@ -67,9 +67,9 @@ pub(super) fn copy_edit_password(app: &mut App, now: Instant) {
             session.copy_edit_password(now)
         });
     let status = match fetched {
-        Err(error) => Status::CopyFailed {
+        Err(error) => Status::Vault(crate::status::VaultStatus::CopyFailed {
             error: error.to_string(),
-        },
+        }),
         Ok(secret) => {
             let secret = Revealed::new(secret);
             put_on_clipboard(app, secret.expose(), Secret::Password, now)
@@ -80,24 +80,25 @@ pub(super) fn copy_edit_password(app: &mut App, now: Instant) {
 
 /// Copy `secret` through the installed backend and arm the auto-clear timer.
 fn put_on_clipboard(app: &mut App, secret: &str, what: Secret, now: Instant) -> Status {
+    use crate::status::VaultStatus;
     let Some(backend) = app.clipboard.backend_mut() else {
         // Production installs a backend at startup (see `main_impl`), so this is
         // a test `App` or a session where no clipboard could be opened at all.
-        return Status::CopyFailed {
+        return Status::Vault(VaultStatus::CopyFailed {
             error: "no clipboard available".to_owned(),
-        };
+        });
     };
-    match crate::clipboard::copy_secret(backend, secret) {
+    Status::Vault(match crate::clipboard::copy_secret(backend, secret) {
         Ok(route) => {
             app.clipboard.arm(now);
             match route {
-                CopyRoute::Native => Status::Copied(what),
+                CopyRoute::Native => VaultStatus::Copied(what),
                 // Said out loud, because OSC 52 is silently dropped by terminals
                 // that disable it: the write succeeds and nothing arrives.
-                CopyRoute::Osc52 => Status::CopiedViaOsc52(what),
+                CopyRoute::Osc52 => VaultStatus::CopiedViaOsc52(what),
             }
         }
         // `copy_secret` redacts the value out of its own error text.
-        Err(error) => Status::CopyFailed { error },
-    }
+        Err(error) => VaultStatus::CopyFailed { error },
+    })
 }

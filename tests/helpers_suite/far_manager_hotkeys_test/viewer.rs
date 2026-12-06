@@ -82,10 +82,9 @@ fn overlay_viewer_up_decrements_scroll() {
     let temp = TempDir::new().unwrap();
     let mut app = setup(&temp).unwrap();
     let lines: Vec<String> = (0..20).map(|i| format!("line {i}")).collect();
-    app.set_overlay(Overlay::Viewer(Viewer {
-        scroll: ScrollTop::TOP.down(5, usize::MAX),
-        ..Viewer::report("t", lines)
-    }));
+    let mut viewer = Viewer::report("t", lines);
+    viewer.scroll = ScrollTop::TOP.down(5, usize::MAX);
+    app.set_overlay(Overlay::Viewer(viewer));
     process_popup_input(&mut app, press(KeyCode::Up));
     assert_eq!(app.get_viewer().unwrap().scroll.lines(), 4);
 }

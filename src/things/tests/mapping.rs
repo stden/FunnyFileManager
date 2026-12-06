@@ -3,9 +3,9 @@
 //! skipped with its reason; a repeated name is a duplicate.
 
 use super::machine;
-use crate::models::{Auth, Field, InvalidField, Origin, Port, Problem, Protocol, Session};
 use crate::sessions::import::{Imported, SkipReason};
 use crate::things::{sessions_from, Machine};
+use crate::values::session::{Auth, Field, InvalidField, Origin, Port, Problem, Protocol, Session};
 
 fn import(machines: &[Machine]) -> Imported {
     sessions_from(machines)

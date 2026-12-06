@@ -75,12 +75,12 @@ fn histories_screens_and_shortcuts_offer_real_targets() {
         temp.path().to_owned(),
     );
     execute_result(&mut app, MenuCommand::Shortcuts).unwrap();
-    assert!(rows(&app)[0].label.starts_with("2:"));
-    choose(&mut app, ChoiceTarget::Close).unwrap();
+    assert!(matches!(app.overlay, Overlay::FolderShortcuts(_)));
+    app.close_overlay();
     assert!(!app.overlay.is_active());
     choose(&mut app, ChoiceTarget::Menu(MenuCommand::Shortcuts)).unwrap();
     assert!(
-        rows(&app)[0].label.starts_with("2:"),
+        matches!(app.overlay, Overlay::FolderShortcuts(_)),
         "a choice can run a menu row"
     );
 }

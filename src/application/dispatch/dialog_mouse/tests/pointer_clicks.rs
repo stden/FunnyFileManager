@@ -162,10 +162,10 @@ fn archive_row_click_dispatches_enter_and_existing_file_button_maps() {
 }
 
 #[test]
-fn settings_and_retry_failure_buttons_map_to_enter_retry_and_esc() {
+fn filter_and_retry_failure_buttons_map_to_enter_retry_and_esc() {
     let dir = TempDir::new().expect("temp");
     let mut app = app_at(&dir);
-    app.set_overlay(Overlay::Settings(Box::default()));
+    app.set_overlay(Overlay::Filter(crate::models::FilterPrompt::default()));
     assert_eq!(code(&mut app, 0), KeyCode::Enter);
     assert_eq!(failed_button_key(true, 0), KeyCode::Char('a'));
     assert_eq!(failed_button_key(true, 1), KeyCode::Esc);

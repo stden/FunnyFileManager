@@ -516,7 +516,7 @@ Ctrl+F3	fallback	nothing
 Ctrl+Shift+F3	fallback	nothing
 Ctrl+Alt+F3	fallback	nothing
 Ctrl+Alt+Shift+F3	fallback	nothing
-F4	fallback	nothing
+F4	bound	ToggleHex
 Shift+F4	fallback	nothing
 Alt+F4	fallback	nothing
 Alt+Shift+F4	fallback	nothing
@@ -548,8 +548,8 @@ Ctrl+F7	fallback	nothing
 Ctrl+Shift+F7	fallback	nothing
 Ctrl+Alt+F7	fallback	nothing
 Ctrl+Alt+Shift+F7	fallback	nothing
-F8	fallback	nothing
-Shift+F8	fallback	nothing
+F8	bound	ToggleOemAnsi
+Shift+F8	bound	CycleEncoding
 Alt+F8	fallback	nothing
 Alt+Shift+F8	fallback	nothing
 Ctrl+F8	fallback	nothing

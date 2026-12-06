@@ -45,7 +45,7 @@ fn models_rule_rejects_the_process_table_but_not_platform() {
 }
 
 #[test]
-fn models_rule_tolerates_only_the_reported_inversion() {
+fn models_rule_rejects_any_application_reference() {
     let sources = sources(&[
         ("src/lib.rs", "mod application;\npub use application::{run_app, CLIPBOARD_CLEAR};\n"),
         (
@@ -55,6 +55,9 @@ fn models_rule_tolerates_only_the_reported_inversion() {
     ]);
     assert_eq!(
         models_violations(&sources),
-        ["src/models/clipboard.rs:6: `crate::application::run_app` (forbidden: `crate::application`)"]
+        [
+            "src/models/clipboard.rs:2: `crate::application::CLIPBOARD_CLEAR` (forbidden: `crate::application`)",
+            "src/models/clipboard.rs:6: `crate::application::run_app` (forbidden: `crate::application`)",
+        ]
     );
 }

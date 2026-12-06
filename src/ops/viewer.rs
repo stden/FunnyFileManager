@@ -3,14 +3,14 @@
 use crate::command::language::SettingsPage;
 use std::{io, path::PathBuf};
 
+mod dir_size;
 mod image;
 mod mcp_status;
 
-use crate::fileload::{read_for_text_ui, Loaded};
-use crate::models::{App, FileSize, Overlay, Viewer};
+use crate::fileload::{open_regular_with_metadata, read_for_text_ui, Loaded};
+use crate::models::{App, Overlay, Viewer};
 use crate::status::Status;
-use crate::utils::MAX_FILE_SIZE;
-use mcp_status::mcp_client_lines;
+use mcp_status::{mcp_client_lines, remote_http_lines};
 
 // The tool list comes from the MCP server crate verbatim.
 //
@@ -53,14 +53,9 @@ pub fn open_mcp_status(app: &mut App) -> io::Result<()> {
         "  F9 Commands > Install MCP server   Register ffm-mcp with these clients".to_owned(),
         "  :mcp                               Show this screen".to_owned(),
         String::new(),
-        "Remote HTTP (ChatGPT, Claude.ai, Grok):".to_owned(),
-        "  ffm-mcp --http 127.0.0.1:8765 --token <secret>".to_owned(),
-        "  Endpoint: http://127.0.0.1:8765/mcp  (expose via HTTPS tunnel for cloud clients)"
-            .to_owned(),
-        "  Options:  --stateless  --allow-host <domain>  --allow-origin <origin>".to_owned(),
-        String::new(),
-        "Tools:".to_owned(),
     ]);
+    lines.extend(remote_http_lines());
+    lines.push("Tools:".to_owned());
     lines.extend(tool_list_lines());
 
     app.set_overlay(Overlay::Viewer(Viewer::report("MCP Server Status", lines)));
@@ -80,28 +75,13 @@ pub fn handle_view(app: &mut App) -> io::Result<()> {
         return Ok(());
     }
     if app.get_active_panel().selected_is_parent_dir() {
-        measure_panel_directories(app.get_active_panel());
+        dir_size::measure_panel(app);
         return Ok(());
     }
     let Some(selected) = app.get_active_panel().selected_path() else {
         return Ok(());
     };
     view_path(app, selected)
-}
-
-fn measure_panel_directories(panel: &mut crate::models::Panel) {
-    let targets = panel.directory_targets();
-    let sizes: Vec<_> = std::thread::scope(|scope| {
-        let mut handles = Vec::with_capacity(targets.len());
-        for (name, path) in targets {
-            handles.push(scope.spawn(move || (name, crate::stats::analyse(&path).total)));
-        }
-        handles
-            .into_iter()
-            .filter_map(|handle| handle.join().ok())
-            .collect()
-    });
-    panel.set_directory_sizes(&sizes);
 }
 
 pub fn view_path(app: &mut App, selected: PathBuf) -> io::Result<()> {
@@ -116,9 +96,7 @@ fn view_path_with(
     // Far measures a directory in-place in the panel's Size column rather than
     // opening a viewer or modal dialog.
     if selected.is_dir() {
-        let stats = crate::stats::analyse(&selected);
-        app.get_active_panel()
-            .set_directory_size_at(&selected, stats.total);
+        dir_size::measure_one(app, &selected);
         return Ok(());
     }
     if crate::images::is_supported_path(&selected) {
@@ -135,50 +113,30 @@ fn view_path_with(
         Loaded::NotRegular => {
             app.set_status(Status::NotRegularFile(selected.display().to_string()));
         }
-        Loaded::TooLarge(size) => {
-            app.set_status(Status::FileTooLarge {
-                megabytes: FileSize::from_bytes(size).megabytes(),
-                limit_megabytes: MAX_FILE_SIZE.megabytes(),
-            });
-        }
+        Loaded::TooLarge(_) => open_large_file(app, &selected)?,
     }
     Ok(())
 }
 
-fn show_file_bytes(app: &mut App, selected: PathBuf, bytes: &[u8]) {
-    // The line-oriented viewer can only render garbage for a binary file.
-    if crate::encoding::is_binary(bytes) {
-        app.set_status(Status::BinaryFile(selected.display().to_string()));
-        return;
-    }
-    app.set_status(Status::Viewing(selected.display().to_string()));
-    // The one history Alt+F11 lists; F4 and Alt+F4 record into it too.
-    app.view_history.touch(&selected);
-    let mut viewer = Viewer::file(selected, bytes);
+fn open_large_file(app: &mut App, selected: &std::path::Path) -> io::Result<()> {
     let tab_size = app.settings.number(SettingsPage::Viewer).max(1);
-    for line in &mut viewer.lines {
-        if memchr::memchr(b'\t', line.as_bytes()).is_some() {
-            *line = expand_viewer_tabs(line, tab_size);
-        }
-    }
+    let (file, meta) = open_regular_with_metadata(selected, std::fs::OpenOptions::new().read(true))
+        .map_err(crate::utils::FailedAt::for_path(selected))?;
+    let viewer = Viewer::windowed(selected.to_path_buf(), file, meta.len(), tab_size)
+        .map_err(crate::utils::FailedAt::for_path(selected))?;
+    app.set_status(Status::Viewing(selected.display().to_string()));
+    app.view_history.touch(selected);
     app.set_overlay(Overlay::Viewer(viewer));
+    Ok(())
 }
 
-fn expand_viewer_tabs(line: &str, tab_size: usize) -> String {
-    use unicode_width::UnicodeWidthChar;
-    let mut out = String::with_capacity(line.len() + tab_size);
-    let mut col = 0;
-    for ch in line.chars() {
-        if ch == '\t' {
-            let next = (col / tab_size + 1) * tab_size;
-            out.extend(std::iter::repeat_n(' ', next - col));
-            col = next;
-        } else {
-            out.push(ch);
-            col += UnicodeWidthChar::width(ch).unwrap_or(0);
-        }
-    }
-    out
+fn show_file_bytes(app: &mut App, selected: PathBuf, bytes: &[u8]) {
+    app.set_status(Status::Viewing(selected.display().to_string()));
+    app.view_history.touch(&selected);
+    let tab_size = app.settings.number(SettingsPage::Viewer).max(1);
+    app.set_overlay(Overlay::Viewer(Viewer::file_with_options(
+        selected, bytes, tab_size,
+    )));
 }
 
 // FIFOs and device nodes are the inputs these tests need; neither exists on

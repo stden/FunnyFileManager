@@ -55,3 +55,22 @@ fn remote_parent_has_no_permissions_target_and_refresh_queues_its_listing() {
         crate::models::remote_work::RemoteTask::Refresh(_)
     ));
 }
+
+#[test]
+fn backspace_in_remote_panel_requests_parent_directory() {
+    let dir = tempfile::TempDir::new().expect("temp dir");
+    let mut app = crate::test_support::netbox::app_on_host(
+        dir.path(),
+        &[("/var/www/index.html", 5)],
+        Some("/var/www"),
+    );
+    assert!(super::handle(
+        &mut app,
+        crate::action::Action::QuickSearchBackspace
+    ));
+    let req = app.remote_requests.take().expect("list parent queued");
+    assert!(matches!(
+        req.task,
+        crate::models::remote_work::RemoteTask::List { path, .. } if path.as_str() == "/var"
+    ));
+}

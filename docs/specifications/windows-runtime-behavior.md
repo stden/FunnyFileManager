@@ -23,13 +23,9 @@ Define the Windows-specific runtime behavior that `ffm` must preserve for comman
 - Piped `:` shell commands must pass `CREATE_NO_WINDOW` and run without opening an extra console window, attached to a kill-on-close job object ([process_tree.rs](../../src/windows/process_tree.rs)) for bounded cancellation.
 - Interactive console commands (such as `Shift+Enter` or Windows CLI tools launched directly via [console.rs](../../src/ops/shell/console.rs)) intentionally open a visible console window.
 
-### 🪟 Python Reports
+### 🪟 Native Diagnostics
 
-- Windows report collectors ([system_messages.py](../../src/windows/system_messages.py), [performance.py](../../src/windows/performance.py)) must remain compatible with Python 3.9+ syntax (checked by [test_python_version.py](../../scripts/tests/test_python_version.py)) and invoke `"python.exe"` on `PATH` from [report.rs](../../src/windows/report.rs) without requiring an extra runtime version probe.
-- Report commands pass `-I` to isolate imports from the current directory and Python environment settings.
-- Report commands pass `-X utf8` for text that the Rust viewer can decode.
-- Embedded Python collectors use native Windows APIs (`wevtapi`, `kernel32`) and perform read-only operations.
-- Report commands pass `CREATE_NO_WINDOW`, running hidden without a separate console window.
+- `:winperf` and `:winmsg` collect system performance metrics and Event Log warnings/errors directly via Win32 APIs (`GetSystemTimes`, `GlobalMemoryStatusEx`, `GetComputerNameW`, and `wevtapi` `EvtQuery`/`EvtNext`/`EvtRender`/`EvtFormatMessage`) without spawning `python.exe`.
 
 ### ⬆️ Chocolatey Package Elevation
 

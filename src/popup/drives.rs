@@ -58,20 +58,21 @@ fn finish_selection(app: &mut App, side: PanelSide, entry: DriveEntry) {
 }
 
 /// Apply the drive picked in the Alt+F1 / Alt+F2 menu to `side`'s panel and
-/// describe the outcome. An S3 profile is only acknowledged — the S3 browser is
-/// not implemented yet, so the panel keeps showing its local directory.
+/// describe the outcome. An S3 profile queues an asynchronous S3 connection so
+/// the local panel stays untouched until the bucket listing arrives.
 /// `NetBox` turns the panel into the stored-sessions list; the process list
 /// opens the task list, as Ctrl+W does, and says only why when it cannot.
 fn select_drive(app: &mut App, side: PanelSide, drive: DriveEntry) -> Status {
+    use crate::status::DriveStatus;
     match drive {
         DriveEntry::Local(root) => {
             let path = drive_current_dir(app, root);
-            match open_drive(app, side, path) {
-                Ok(path) => Status::ChangedTo(path),
-                Err(error) => Status::OpenDriveFailed { error },
-            }
+            Status::Drive(match open_drive(app, side, path) {
+                Ok(path) => DriveStatus::ChangedTo(path),
+                Err(error) => DriveStatus::OpenFailed { error },
+            })
         }
-        DriveEntry::S3Profile(profile) => Status::S3ProfileSelected(profile),
+        DriveEntry::S3Profile(profile) => connect_s3_profile(app, side, profile),
         DriveEntry::NetBox => crate::ops::sessions::open_on(app, side),
         DriveEntry::FtpConnect => {
             crate::ops::remote::quick::prompt_ftp(app, side);
@@ -93,6 +94,20 @@ fn select_drive(app: &mut App, side: PanelSide, drive: DriveEntry) -> Status {
 fn open_then_clear(app: &mut App, open: fn(&mut App)) -> Status {
     open(app);
     Status::Cleared
+}
+
+fn connect_s3_profile(app: &mut App, side: PanelSide, profile: String) -> Status {
+    let target = crate::models::remote_work::RemoteTarget::S3Connect {
+        side,
+        profile: profile.clone(),
+    };
+    let task = crate::models::remote_work::RemoteTask::ConnectS3 {
+        profile: profile.clone(),
+    };
+    match app.remote_requests.queue(target, task) {
+        Ok(()) => Status::Drive(crate::status::DriveStatus::S3ProfileSelected(profile)),
+        Err(error) => Status::Error(error.to_string()),
+    }
 }
 
 fn process_list_status(result: std::io::Result<()>) -> Status {

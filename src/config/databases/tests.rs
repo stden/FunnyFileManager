@@ -5,7 +5,9 @@
 use std::path::Path;
 
 use super::{load, parse, LoadError, MAX_BYTES};
-use crate::models::database::Driver;
+use crate::models::database::{Driver, PgSslMode};
+
+mod tls;
 
 const VALID: &str = "\
 - name: scratch

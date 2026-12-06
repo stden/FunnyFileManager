@@ -1,5 +1,5 @@
 //! Purpose: Read provider usage reports over bounded authenticated HTTP requests.
-use crate::models::token_usage::{Provider, ProviderUsage, UsageError, UsageTotals};
+use crate::values::token_usage::{Provider, ProviderUsage, UsageError, UsageTotals};
 mod codec;
 mod http;
 #[cfg(test)]

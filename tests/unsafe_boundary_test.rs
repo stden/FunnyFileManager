@@ -13,100 +13,14 @@ use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 
+#[path = "unsafe_boundary_test/boundaries.rs"]
+mod boundaries;
 #[path = "unsafe_boundary_test/finder.rs"]
 mod finder;
 #[path = "unsafe_boundary_test/fixtures.rs"]
 mod fixtures;
+use boundaries::BOUNDARIES;
 use finder::{scan, sites_in, Site};
-
-/// Files reviewed as unsafe boundaries, relative to the repository root.
-const BOUNDARIES: &[(&str, &str)] = &[
-    ("colorer-sys/src/lib.rs", "the Colorer C API and its stubs"),
-    (
-        "src/diskfree.rs",
-        "Windows free-space and drive-type queries",
-    ),
-    (
-        "src/directory/owner.rs",
-        "reentrant passwd/group name lookups",
-    ),
-    (
-        "src/highlight/colorer.rs",
-        "the safe wrapper over colorer-sys",
-    ),
-    (
-        "src/kdbx/secret.rs",
-        "volatile zeroization of vault secrets",
-    ),
-    (
-        "src/kdbx/tests_edit.rs",
-        "reads a live form's buffer to prove the wipe",
-    ),
-    (
-        "src/kdbx/tests_secrets.rs",
-        "reads secret buffers to prove the wipe",
-    ),
-    ("src/ops/apply/context.rs", "Windows 8.3 short paths"),
-    ("src/ops/apply/lists.rs", "Windows code-page conversion"),
-    (
-        "src/ops/panel_details/windows.rs",
-        "Windows hard-link count",
-    ),
-    (
-        "src/ops/shell/console.rs",
-        "Windows new-console process creation",
-    ),
-    (
-        "src/ops/shell/console/tests.rs",
-        "waits on the console probe's process",
-    ),
-    (
-        "src/platform/windows.rs",
-        "Win32 drive mask, file attributes and the environment broadcast",
-    ),
-    (
-        "src/platform/windows/elevation.rs",
-        "Win32 token elevation and running a program as administrator",
-    ),
-    (
-        "src/platform/windows/network.rs",
-        "Win32 NDIS interface counters and unprivileged ICMP echo probes",
-    ),
-    (
-        "src/platform/windows/network_addrs.rs",
-        "Win32 GetAdaptersAddresses IPv4, gateway and DNS discovery",
-    ),
-    (
-        "src/platform/windows/pipe.rs",
-        "Win32 named pipe to the administrator helper",
-    ),
-    (
-        "src/platform/windows/process_control.rs",
-        "Win32 process owner SID lookup, verified terminate and priority",
-    ),
-    (
-        "src/platform/windows/processes.rs",
-        "Win32 Toolhelp32 process enumeration and per-process counters",
-    ),
-    (
-        "src/platform/windows/registry/key.rs",
-        "Win32 registry key handles and string values",
-    ),
-    (
-        "src/platform/windows/system_info.rs",
-        "Win32 system CPU times, memory/pagefile status and uptime",
-    ),
-    (
-        "src/platform/windows/volumes.rs",
-        "Win32 mount identity, system directory and OEM report decoding",
-    ),
-    ("src/recording/tty.rs", "poll(2) on the terminal descriptor"),
-    (
-        "src/windows/process_tree.rs",
-        "job objects that own LSP process trees",
-    ),
-    ("src/wsl/process/launch.rs", "the Windows directory lookup"),
-];
 
 /// State, rendering, key handling and parsing: never a place for unsafe code.
 const FORBIDDEN_LAYERS: &[&str] = &[

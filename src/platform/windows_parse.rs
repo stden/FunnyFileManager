@@ -163,3 +163,38 @@ pub const fn oper_status_state(status: i32) -> InterfaceState {
         _ => InterfaceState::Unknown,
     }
 }
+
+const IO_REPARSE_TAG_APPEXECLINK: u32 = 0x8000_001B;
+const APPEXECLINK_HEADER_BYTES: usize = 12;
+
+/// Returns `true` when raw Win32 `REPARSE_DATA_BUFFER` bytes represent
+/// Microsoft Store's uninstalled `AppInstallerPythonRedirector.exe` stub.
+#[must_use]
+pub fn is_uninstalled_appexeclink(reparse_data: &[u8]) -> bool {
+    let Some(Ok(tag_bytes)) = reparse_data.get(..4).map(<[u8; 4]>::try_from) else {
+        return false;
+    };
+    if u32::from_le_bytes(tag_bytes) != IO_REPARSE_TAG_APPEXECLINK {
+        return false;
+    }
+    let Some(payload) = reparse_data.get(APPEXECLINK_HEADER_BYTES..) else {
+        return false;
+    };
+    let units: Vec<u16> = payload
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&pair| u16::from_le_bytes(pair))
+        .collect();
+    units
+        .split(|&unit| unit == 0)
+        .filter(|part| !part.is_empty())
+        .any(|part| is_python_redirector_segment(&String::from_utf16_lossy(part)))
+}
+
+fn is_python_redirector_segment(segment: &str) -> bool {
+    let lower = segment.to_ascii_lowercase();
+    lower.starts_with("microsoft.desktopappinstaller_")
+        || lower.ends_with("!pythonredirector")
+        || lower.ends_with("appinstallerpythonredirector.exe")
+}

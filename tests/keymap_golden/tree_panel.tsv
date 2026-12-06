@@ -91,62 +91,62 @@ Ctrl+Alt+Shift+/	fallback	-> QuickSearchClear
 0	fallback	Search('0')
 Alt+0	fallback	Search('0')
 Ctrl+0	fallback	-> PanelView(Alternative)
-Ctrl+Shift+0	fallback	-> QuickSearchClear
-Ctrl+Alt+0	fallback	-> QuickSearchClear
+Ctrl+Shift+0	fallback	-> BookmarkSet(BookmarkSlot(0))
+Ctrl+Alt+0	fallback	-> BookmarkGo(BookmarkSlot(0))
 Ctrl+Alt+Shift+0	fallback	-> QuickSearchClear
 1	fallback	Search('1')
 Alt+1	fallback	Search('1')
 Ctrl+1	fallback	-> PanelView(Brief)
-Ctrl+Shift+1	fallback	-> QuickSearchClear
-Ctrl+Alt+1	fallback	-> QuickSearchClear
+Ctrl+Shift+1	fallback	-> BookmarkSet(BookmarkSlot(1))
+Ctrl+Alt+1	fallback	-> BookmarkGo(BookmarkSlot(1))
 Ctrl+Alt+Shift+1	fallback	-> QuickSearchClear
 2	fallback	Search('2')
 Alt+2	fallback	Search('2')
 Ctrl+2	fallback	-> PanelView(Medium)
-Ctrl+Shift+2	fallback	-> QuickSearchClear
-Ctrl+Alt+2	fallback	-> QuickSearchClear
+Ctrl+Shift+2	fallback	-> BookmarkSet(BookmarkSlot(2))
+Ctrl+Alt+2	fallback	-> BookmarkGo(BookmarkSlot(2))
 Ctrl+Alt+Shift+2	fallback	-> QuickSearchClear
 3	fallback	Search('3')
 Alt+3	fallback	Search('3')
 Ctrl+3	fallback	-> PanelView(Full)
-Ctrl+Shift+3	fallback	-> QuickSearchClear
-Ctrl+Alt+3	fallback	-> QuickSearchClear
+Ctrl+Shift+3	fallback	-> BookmarkSet(BookmarkSlot(3))
+Ctrl+Alt+3	fallback	-> BookmarkGo(BookmarkSlot(3))
 Ctrl+Alt+Shift+3	fallback	-> QuickSearchClear
 4	fallback	Search('4')
 Alt+4	fallback	Search('4')
 Ctrl+4	fallback	-> PanelView(Wide)
-Ctrl+Shift+4	fallback	-> QuickSearchClear
-Ctrl+Alt+4	fallback	-> QuickSearchClear
+Ctrl+Shift+4	fallback	-> BookmarkSet(BookmarkSlot(4))
+Ctrl+Alt+4	fallback	-> BookmarkGo(BookmarkSlot(4))
 Ctrl+Alt+Shift+4	fallback	-> QuickSearchClear
 5	fallback	Search('5')
 Alt+5	fallback	Search('5')
 Ctrl+5	fallback	-> PanelView(Detailed)
-Ctrl+Shift+5	fallback	-> QuickSearchClear
-Ctrl+Alt+5	fallback	-> QuickSearchClear
+Ctrl+Shift+5	fallback	-> BookmarkSet(BookmarkSlot(5))
+Ctrl+Alt+5	fallback	-> BookmarkGo(BookmarkSlot(5))
 Ctrl+Alt+Shift+5	fallback	-> QuickSearchClear
 6	fallback	Search('6')
 Alt+6	fallback	Search('6')
 Ctrl+6	fallback	-> PanelView(Descriptions)
-Ctrl+Shift+6	fallback	-> QuickSearchClear
-Ctrl+Alt+6	fallback	-> QuickSearchClear
+Ctrl+Shift+6	fallback	-> BookmarkSet(BookmarkSlot(6))
+Ctrl+Alt+6	fallback	-> BookmarkGo(BookmarkSlot(6))
 Ctrl+Alt+Shift+6	fallback	-> QuickSearchClear
 7	fallback	Search('7')
 Alt+7	fallback	Search('7')
 Ctrl+7	fallback	-> PanelView(LongDescriptions)
-Ctrl+Shift+7	fallback	-> QuickSearchClear
-Ctrl+Alt+7	fallback	-> QuickSearchClear
+Ctrl+Shift+7	fallback	-> BookmarkSet(BookmarkSlot(7))
+Ctrl+Alt+7	fallback	-> BookmarkGo(BookmarkSlot(7))
 Ctrl+Alt+Shift+7	fallback	-> QuickSearchClear
 8	fallback	Search('8')
 Alt+8	fallback	Search('8')
 Ctrl+8	fallback	-> PanelView(Owners)
-Ctrl+Shift+8	fallback	-> QuickSearchClear
-Ctrl+Alt+8	fallback	-> QuickSearchClear
+Ctrl+Shift+8	fallback	-> BookmarkSet(BookmarkSlot(8))
+Ctrl+Alt+8	fallback	-> BookmarkGo(BookmarkSlot(8))
 Ctrl+Alt+Shift+8	fallback	-> QuickSearchClear
 9	fallback	Search('9')
 Alt+9	fallback	Search('9')
 Ctrl+9	fallback	-> PanelView(Links)
-Ctrl+Shift+9	fallback	-> QuickSearchClear
-Ctrl+Alt+9	fallback	-> QuickSearchClear
+Ctrl+Shift+9	fallback	-> BookmarkSet(BookmarkSlot(9))
+Ctrl+Alt+9	fallback	-> BookmarkGo(BookmarkSlot(9))
 Ctrl+Alt+Shift+9	fallback	-> QuickSearchClear
 :	fallback	-> CommandLine
 Alt+:	fallback	-> QuickSearch(':')

@@ -49,8 +49,9 @@ Feature: The viewer displays file contents and responds to navigation
     When I dispatch the keys "Left"
     Then the viewer horizontal offset is 39
 
-  Scenario: F3 refuses a file exceeding the 10 MB viewer limit without opening an overlay
+  Scenario: F3 opens a file exceeding 10 MB in windowed viewer mode
     Given an oversized left file named "huge.log" of 11 megabytes
     When I dispatch the keys "F3"
-    Then the overlay is closed
-    And the rendered screen contains "File too large to view"
+    Then the overlay is the viewer
+    And the rendered screen contains "huge.log"
+    And the rendered screen contains "00000000:"

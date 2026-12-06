@@ -36,9 +36,6 @@ pub fn render_overlays(f: &mut Frame<'_>, app: &mut App) {
     clear_closed_dialog(app);
     let noun = single_target_noun(app);
     match &mut app.overlay {
-        // Nothing to draw on top. The command line is part of the main
-        // layout, and the menu hangs from the top row rather than floating in
-        // the middle of the screen — both are drawn by whoever owns that row.
         Overlay::None | Overlay::CommandLine(_) | Overlay::Menu(_) => {}
         Overlay::Wsl(dialog) => super::wsl::render(f, dialog),
         Overlay::PathEditor(dialog) => super::path_env::render(f, dialog),
@@ -46,25 +43,39 @@ pub fn render_overlays(f: &mut Frame<'_>, app: &mut App) {
         Overlay::Database(dialog) => super::database::render(f, dialog),
         Overlay::MenuDialog(dialog) => super::menu_dialog::render(f, dialog, &mut app.dialog_mouse),
         Overlay::Help => render_help(f, app.help_top),
-        Overlay::Filter(dialog) => {
-            super::filter::render(f, &mut app.dialog_mouse, dialog, &app.filter_input);
-        }
+        Overlay::Filter(d) => super::filter::render(f, &mut app.dialog_mouse, d, &app.filter_input),
         Overlay::Viewer(viewer) => super::viewer::render_viewer(f, viewer),
         Overlay::Editor(editor) => render_editor(f, editor, &mut app.dialog_mouse),
         Overlay::Tasks(list) => super::tasks::render(f, &mut app.dialog_mouse, list),
         Overlay::DriveSelection {
-            side: target_panel,
+            side,
             selected_index,
             rows,
-        } => super::drives::render(f, *target_panel, rows, *selected_index),
-        Overlay::NamePrompt(prompt) => render_name_prompt(f, &mut app.dialog_mouse, prompt),
-        Overlay::MaskPrompt(prompt) => render_mask_prompt(f, &mut app.dialog_mouse, prompt),
-        Overlay::CopyPrompt(prompt) => render_copy_prompt(f, &mut app.dialog_mouse, prompt),
-        Overlay::QuitConfirm(answer) => render_quit_confirm(f, &mut app.dialog_mouse, *answer),
-        Overlay::NewFileInput(input) => render_new_file_input(f, &mut app.dialog_mouse, input),
+        } => {
+            super::drives::render(f, *side, rows, *selected_index);
+        }
         #[cfg(feature = "keepass")]
         Overlay::Kdbx(overlay) => super::kdbx::render_kdbx(f, &overlay.0, &mut app.dialog_mouse),
-        other => render_menu_dialog(f, other, &mut app.dialog_mouse, noun),
+        Overlay::FolderShortcuts(d) => {
+            super::shortcuts::render(f, &mut app.dialog_mouse, d, &app.bookmarks);
+        }
+        other => render_prompt_or_menu(f, other, &mut app.dialog_mouse, noun),
+    }
+}
+
+fn render_prompt_or_menu(
+    f: &mut Frame<'_>,
+    overlay: &mut Overlay,
+    tracker: &mut crate::mouse::DialogMouse,
+    noun: &str,
+) {
+    match overlay {
+        Overlay::NamePrompt(prompt) => render_name_prompt(f, tracker, prompt),
+        Overlay::MaskPrompt(prompt) => render_mask_prompt(f, tracker, prompt),
+        Overlay::CopyPrompt(prompt) => render_copy_prompt(f, tracker, prompt),
+        Overlay::QuitConfirm(answer) => render_quit_confirm(f, tracker, *answer),
+        Overlay::NewFileInput(input) => render_new_file_input(f, tracker, input),
+        other => render_menu_dialog(f, other, tracker, noun),
     }
 }
 
@@ -113,20 +124,10 @@ fn render_commands_dialog(
         Overlay::TempCleanup(dialog) => super::system_temp_cleanup::render(f, tracker, dialog),
         Overlay::FindFile(dialog) => super::findfile::render(f, tracker, dialog),
         Overlay::Duplicates(dialog) => super::duplicates::render(f, tracker, dialog),
-        Overlay::CommandHistory(dialog) => super::history_list::render(f, tracker, dialog),
-        Overlay::FindFolder(dialog) => super::findfolder::render(f, tracker, dialog),
-        Overlay::ViewHistory(dialog) => super::view_history::render(f, tracker, dialog),
-        Overlay::FolderHistory(dialog) => super::folder_history::render(f, tracker, dialog),
-        Overlay::UserMenu(dialog) => super::usermenu::render(f, tracker, dialog),
-        Overlay::Associations(dialog) => super::associations::render(f, tracker, dialog),
-        Overlay::FolderShortcuts(dialog) => super::shortcuts::render(f, tracker, dialog),
-        Overlay::Screens(dialog) => super::screens::render(f, tracker, dialog),
-        Overlay::Hotplug(dialog) => super::hotplug::render(f, tracker, dialog),
         Overlay::McpInstall(dialog) => super::mcp_install::render(f, tracker, dialog),
         Overlay::SpaceAnalysis(dialog) => super::space_analysis::render(f, tracker, dialog),
         Overlay::Things(dialog) => super::things::render(f, tracker, dialog),
         Overlay::SortModes(dialog) => super::sortmenu::render(f, tracker, dialog),
-        Overlay::Settings(dialog) => super::settings::render(f, tracker, dialog),
         Overlay::DiskCleanup(dialog) => super::disk_cleanup::render(f, tracker, dialog),
         Overlay::WinOpt(dialog) => super::win_opt::render(f, tracker, dialog),
         Overlay::SessionEdit(dialog) => super::session_edit::render(f, tracker, dialog),

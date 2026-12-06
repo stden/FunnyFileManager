@@ -39,6 +39,9 @@ thread_local! {
 /// detached. `None` when this is not a repository.
 #[must_use]
 pub fn branch(directory: &Path) -> Option<String> {
+    if crate::values::is_unc_path(directory) {
+        return None;
+    }
     let now = Instant::now();
     if let Some(cached) = LAST_BRANCH.with(|slot| {
         let borrow = slot.borrow();

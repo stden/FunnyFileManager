@@ -22,10 +22,9 @@ pub use operation_failed::{Denial, ElevatedRetry, OperationFailed};
 use std::path::PathBuf;
 
 use super::{
-    ApplyPrompt, ArchiveMenu, ArchivePrompt, AssociationList, AttributesDialog, CommandLine,
-    DescribePrompt, DeviceList, DriveRow, Duplicates, Editor, ExtractPrompt, FilterPrompt,
-    FindFile, FolderTree, HistoryList, InputPrompt, PanelSide, PluginCommands, Question,
-    ScreenList, SessionEdit, SettingsDialog, ShortcutList, SortMenu, TaskList, UserMenu, Viewer,
+    ApplyPrompt, ArchiveMenu, ArchivePrompt, AttributesDialog, CommandLine, DescribePrompt,
+    DriveRow, Duplicates, Editor, ExtractPrompt, FilterPrompt, FindFile, InputPrompt, PanelSide,
+    PluginCommands, Question, SessionEdit, ShortcutList, SortMenu, TaskList, Viewer,
 };
 
 /// Represents the currently active overlay / modal dialog.
@@ -125,29 +124,13 @@ pub enum Overlay {
     FindFile(Box<FindFile>),
     /// Commands menu: Find duplicate blocks, asked before it runs.
     Duplicates(Box<Duplicates>),
-    /// Alt+F8: the command history as a list.
-    CommandHistory(HistoryList),
-    /// Alt+F10: Find folder — the tree as a dialog.
-    FindFolder(Box<FolderTree>),
-    /// Alt+F11: File view history.
-    ViewHistory(HistoryList),
-    /// Alt+F12: Folders history.
-    FolderHistory(HistoryList),
-    /// F2: the user menu.
-    UserMenu(Box<UserMenu>),
-    /// Commands menu: File associations.
-    Associations(Box<AssociationList>),
     /// Commands menu: Folder shortcuts.
     FolderShortcuts(ShortcutList),
     /// Ctrl+I: File panel filter.
     Filter(FilterPrompt),
-    /// F12: Screens list.
-    Screens(ScreenList),
     /// Ctrl+W: the task list, a full-screen live view of every process with
     /// its own bars, menus and dialogs nested inside it.
     Tasks(Box<TaskList>),
-    /// Commands menu: Hotplug devices list.
-    Hotplug(Box<DeviceList>),
     /// Commands menu: Install MCP server.
     McpInstall(Box<super::McpInstallDialog>),
     /// Commands menu: Space analysis of the active folder.
@@ -159,8 +142,6 @@ pub enum Overlay {
     Ai(Box<super::services::ai::AiDialog>),
     /// Ctrl+F12: Sort modes.
     SortModes(SortMenu),
-    /// Options menu: one settings page.
-    Settings(Box<SettingsDialog>),
     /// F4 / Shift+F4 on the sessions panel: one stored session's fields.
     SessionEdit(Box<SessionEdit>),
     /// A remote connection or file operation, including transient credentials.

@@ -21,10 +21,9 @@ fn test_popup_viewer_scroll_down() -> io::Result<()> {
 #[test]
 fn test_popup_viewer_scroll_up() -> io::Result<()> {
     let mut app = App::new()?;
-    app.set_overlay(Overlay::Viewer(Viewer {
-        scroll: ScrollTop::TOP.down(5, usize::MAX),
-        ..Viewer::report("Test", (0..30).map(|i| format!("line {i}")).collect())
-    }));
+    let mut viewer = Viewer::report("Test", (0..30).map(|i| format!("line {i}")).collect());
+    viewer.scroll = ScrollTop::TOP.down(5, usize::MAX);
+    app.set_overlay(Overlay::Viewer(viewer));
     process_popup_input(&mut app, key_event(KeyCode::Up));
     assert_eq!(app.get_viewer().unwrap().scroll.lines(), 4);
     Ok(())

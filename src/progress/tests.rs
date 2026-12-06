@@ -119,6 +119,12 @@ fn an_uninstalled_painter_draws_nothing_more() {
 
 #[test]
 fn the_operation_of_a_dialog_is_its_purpose() {
-    assert_eq!(Operation::of(crate::copy::Purpose::Copy), Operation::Copy);
-    assert_eq!(Operation::of(crate::copy::Purpose::Move), Operation::Move);
+    assert_eq!(
+        Operation::of(crate::values::purpose::Purpose::Copy),
+        Operation::Copy
+    );
+    assert_eq!(
+        Operation::of(crate::values::purpose::Purpose::Move),
+        Operation::Move
+    );
 }

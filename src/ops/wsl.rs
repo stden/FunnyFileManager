@@ -43,19 +43,34 @@ fn selected_operation(
 }
 
 fn enqueue(app: &mut App, operation: WslOperation) {
+    let descriptions = app
+        .get_active_panel_ref()
+        .active_description_names()
+        .to_vec();
     let Overlay::Wsl(dialog) = &mut app.overlay else {
         return;
     };
     if matches!(dialog.activity, WslActivity::Busy { .. }) {
         return;
     }
-    let id = app.wsl_requests.enqueue(operation.clone());
+    let id = match &operation {
+        WslOperation::Open(_) => app
+            .wsl_requests
+            .enqueue_with_descriptions(operation.clone(), descriptions),
+        WslOperation::Refresh | WslOperation::Update | WslOperation::UpdatePackages(_) => {
+            app.wsl_requests.enqueue(operation.clone())
+        }
+    };
     dialog.activity = WslActivity::Busy { id, operation };
 }
 
 enum WslEffect {
     Background(Result<WslOutput, String>),
     Root(PathBuf),
+    Opened {
+        path: PathBuf,
+        listing: Box<crate::models::DirectoryListing>,
+    },
     Notice(String),
     Error(String),
 }
@@ -68,6 +83,7 @@ pub(crate) fn complete(app: &mut App, id: WslRequestId, result: Result<WslOutput
     match effect {
         WslEffect::Background(background) => report_background_result(app, background),
         WslEffect::Root(path) => open_root(app, path),
+        WslEffect::Opened { path, listing } => apply_opened_root(app, path, *listing),
         WslEffect::Notice(output) => show(
             app,
             WslActivity::Notice(output.clone()),
@@ -95,11 +111,20 @@ fn apply_dialog_result(
             None
         }
         Ok(WslOutput::Root(path)) => Some(WslEffect::Root(path)),
+        Ok(WslOutput::Opened { path, listing }) => Some(WslEffect::Opened { path, listing }),
         Ok(WslOutput::Updated(output) | WslOutput::PackagesUpdated(output)) => {
             Some(WslEffect::Notice(output))
         }
         Err(error) => Some(WslEffect::Error(error)),
     }
+}
+
+fn apply_opened_root(app: &mut App, path: PathBuf, listing: crate::models::DirectoryListing) {
+    let panel = app.get_active_panel();
+    panel.details = crate::models::PanelDetails::default();
+    panel.apply_navigation(path.clone(), listing);
+    app.close_overlay();
+    app.set_status(Status::Opened(path));
 }
 
 fn open_root(app: &mut App, path: PathBuf) {

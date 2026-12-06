@@ -67,10 +67,8 @@ fn test_viewer_default_has_empty_state() {
 
 #[test]
 fn test_viewer_clone_is_independent() {
-    let viewer = Viewer {
-        scroll: ScrollTop::TOP.down(5, usize::MAX),
-        ..Viewer::report("test", vec!["line1".to_owned(), "line2".to_owned()])
-    };
+    let mut viewer = Viewer::report("test", vec!["line1".to_owned(), "line2".to_owned()]);
+    viewer.scroll = ScrollTop::TOP.down(5, usize::MAX);
     let mut cloned = viewer.clone();
     cloned.scroll = ScrollTop::TOP.down(10, usize::MAX);
     cloned.lines.push("line3".to_owned());

@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use super::{ClientId, ConfigState, ProjectDir, Scope, ServerState, SERVER_NAME};
-use crate::status::PathMessage;
+use crate::values::path_message::PathMessage;
 
 /// Whether the client looks installed on this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

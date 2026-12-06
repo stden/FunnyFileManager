@@ -66,10 +66,8 @@ const MODELS_FORBIDDEN: [&str; 14] = [
     "crate::process_table",
 ];
 
-/// Existing inversion, reported with the hardening work rather than fixed here:
-/// the clipboard auto-clear delay is owned by `application` (re-exported at the
-/// crate root) and read by `models::clipboard`.
-const MODELS_KNOWN_INVERSIONS: [&str; 1] = ["crate::application::CLIPBOARD_CLEAR"];
+/// Existing inversions of `models -> application` have all been removed.
+const MODELS_KNOWN_INVERSIONS: [&str; 0] = [];
 
 #[test]
 fn ui_renders_without_executing_operations() {

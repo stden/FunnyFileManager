@@ -32,6 +32,7 @@ impl Walk {
         directory: fs::ReadDir,
         description_names: &[String],
         header: Option<PanelHeader>,
+        unc: bool,
         mut cancel: impl FnMut(bool) -> bool,
     ) -> bool {
         let mut progress = begin_directory_read(header);
@@ -50,7 +51,7 @@ impl Walk {
             record_if_hidden(&attributes, &row.name, &mut self.metadata);
             self.entries.push(row);
             let shown = progress.step();
-            if cancel(shown) {
+            if cancel(shown || unc) {
                 return true;
             }
         }
@@ -68,15 +69,21 @@ pub fn read_for_panel(
     // Open the directory before starting progress or querying optional facts.
     // Failure must not publish a partial listing or paint a banner.
     let directory = fs::read_dir(path)?;
+    let unc = crate::values::is_unc_path(path);
     let mut walk = Walk::default();
-    let interrupted = walk.collect(directory, description_names, header, cancel);
+    let interrupted = walk.collect(directory, description_names, header, unc, cancel);
     if !interrupted {
         apply_descriptions(path, description_names, &walk.sidecars, &mut walk.entries);
-        crate::git::load_repo_facts(path, &walk.entries, &mut walk.metadata);
+        if !unc {
+            crate::git::load_repo_facts(path, &walk.entries, &mut walk.metadata);
+        }
     }
     let parent = read_parent(path, &mut walk.metadata);
-    walk.metadata.available_space =
-        crate::diskfree::available_bytes(path).map(FileSize::from_bytes);
+    walk.metadata.available_space = if interrupted {
+        None
+    } else {
+        crate::diskfree::available_bytes(path).map(FileSize::from_bytes)
+    };
     Ok(ReadOutcome {
         listing: DirectoryListing {
             entries: walk.entries,

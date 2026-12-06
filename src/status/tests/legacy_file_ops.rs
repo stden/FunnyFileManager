@@ -90,30 +90,34 @@ fn a_transfer_names_one_destination_and_counts_several() {
 
 #[test]
 fn archive_statuses_match_legacy_strings() {
-    let extracted = |count| Status::Extracted {
-        count,
-        destination: "/d".into(),
+    use crate::status::ArchiveStatus as A;
+    let ext = |count| {
+        Status::Archive(A::Extracted {
+            count,
+            destination: "/d".into(),
+        })
     };
-    let failed = |done, total| Status::ExtractedWithErrors {
-        done,
-        total,
-        first_error: "bad".into(),
+    let err = |done, total| {
+        Status::Archive(A::ExtractedWithErrors {
+            done,
+            total,
+            first_error: "bad".into(),
+        })
     };
-    let added = |kept| Status::AddedToArchive {
-        count: 2,
-        archive: "/a.tar".into(),
-        kept,
+    let add = |kept| {
+        Status::Archive(A::Added {
+            count: 2,
+            archive: "/a.tar".into(),
+            kept,
+        })
     };
     assert_status_text(&[
-        (extracted(1), "Extracted 1 archive to /d"),
-        (extracted(2), "Extracted 2 archives to /d"),
-        (failed(0, 1), "Extracted 0 of 1 archive, first error: bad"),
-        (failed(1, 2), "Extracted 1 of 2 archives, first error: bad"),
-        (added(0), "Added 2 item(s) to /a.tar"),
-        (
-            added(1),
-            "Added 2 item(s) to /a.tar; 1 could not be deleted",
-        ),
+        (ext(1), "Extracted 1 archive to /d"),
+        (ext(2), "Extracted 2 archives to /d"),
+        (err(0, 1), "Extracted 0 of 1 archive, first error: bad"),
+        (err(1, 2), "Extracted 1 of 2 archives, first error: bad"),
+        (add(0), "Added 2 item(s) to /a.tar"),
+        (add(1), "Added 2 item(s) to /a.tar; 1 could not be deleted"),
     ]);
 }
 

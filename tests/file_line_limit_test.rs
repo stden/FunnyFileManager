@@ -17,12 +17,8 @@ use sources::{collect_rs_files, read_sources, repository_sources};
 /// Hard cap enforced by this test.
 const MAX_LINES: usize = 200;
 
-/// The files allowed past [`MAX_LINES`], and why.
-const EXEMPT: [(&str, &str); 1] = [(
-    "src/status.rs",
-    "one `pub enum Status` of 76 documented variants; an enum cannot span files, and \
-     grouping it into nested enums would change 448 call sites",
-)];
+/// No source files are exempt from [`MAX_LINES`].
+const EXEMPT: &[(&str, &str)] = &[];
 
 /// Handlers that once existed twice: `src/ops.rs` held a byte-identical fork of
 /// `handlers::mcp::open_mcp_status` and a stale copy of

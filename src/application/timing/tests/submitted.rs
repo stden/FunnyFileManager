@@ -63,11 +63,14 @@ fn submitted_package_update_excludes_paths_and_dialog_text() {
         selected: 0,
         rows: vec![MenuChoice {
             label: "private text".to_owned(),
-            target: ChoiceTarget::UpdatePackages(UpdatePlan {
-                manager: Manager::Apt,
-                executable: temp.path().join("private-path"),
-                elevation: Elevation::Sudo,
-            }),
+            target: ChoiceTarget::UpdatePackages(
+                UpdatePlan {
+                    manager: Manager::Apt,
+                    executable: temp.path().join("private-path"),
+                    elevation: Elevation::Sudo,
+                }
+                .into(),
+            ),
         }],
     })));
     assert_eq!(

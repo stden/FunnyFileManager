@@ -171,7 +171,6 @@ jobs:
         run: |
           "$PYTHON" -m pip install --quiet mypy 2>&1 | tail -1
           "$PYTHON" -m mypy scripts/ \
-            src/windows/performance.py src/windows/system_messages.py \
             src/ops/packages/elevated_upgrade.py \
             --ignore-missing-imports --no-strict-optional 2>&1 || true
 

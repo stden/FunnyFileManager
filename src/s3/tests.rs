@@ -16,6 +16,7 @@ mod list_buckets;
 mod list_objects;
 mod list_objects_prefix;
 mod profiles;
+mod remote_fs;
 mod transfers;
 mod value_types;
 mod virtual_path_display;
