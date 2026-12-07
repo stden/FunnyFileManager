@@ -16,6 +16,8 @@ pub struct DialogMouse {
     pub area: Option<Rect>,
     /// The body's rows: where they start, and how many there are.
     pub body: Option<Rect>,
+    /// The index of the first displayed row in a scrolled dialog body.
+    pub first_body_row: usize,
     /// Each button's index and the columns it covers, left inclusive, right
     /// exclusive.
     pub buttons: Vec<(usize, u16, u16)>,
@@ -38,7 +40,7 @@ pub struct DialogMouse {
 pub enum DialogTarget {
     /// A button, by its position in the dialog's button list.
     Button(usize),
-    /// A body row, by its offset from the top of the body.
+    /// A body row, by its index in the dialog's full list of rows.
     Row(usize),
     /// The dialog, but nothing in it — its frame, margin or a blank line.
     /// This is what a drag takes hold of.
@@ -55,6 +57,7 @@ impl DialogMouse {
     pub fn clear(&mut self) {
         self.area = None;
         self.body = None;
+        self.first_body_row = 0;
         self.buttons.clear();
         self.covered = None;
     }
@@ -105,7 +108,7 @@ impl DialogMouse {
         let offset = row.checked_sub(body.y).filter(|offset| *offset < rows);
         if (body.x..body.x + body.width).contains(&column) {
             return offset.map_or(DialogTarget::Chrome, |offset| {
-                DialogTarget::Row(usize::from(offset))
+                DialogTarget::Row(self.first_body_row.saturating_add(usize::from(offset)))
             });
         }
         DialogTarget::Chrome

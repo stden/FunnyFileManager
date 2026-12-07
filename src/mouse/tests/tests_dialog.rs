@@ -7,6 +7,7 @@ fn dialog() -> DialogMouse {
     DialogMouse {
         area: Some(Rect::new(10, 5, 20, 8)),
         body: Some(Rect::new(13, 7, 14, 4)),
+        first_body_row: 0,
         buttons: vec![(0, 14, 21), (1, 22, 28)],
         buttons_y: 10,
         offset: (0, 0),

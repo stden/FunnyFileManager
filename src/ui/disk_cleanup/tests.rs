@@ -83,6 +83,22 @@ fn button_focus_moves_without_highlighting_the_checklist() {
     }
 }
 
+#[test]
+fn a_screen_too_short_for_the_checklist_clears_its_mouse_geometry() {
+    let dialog = DiskCleanupDialog::default();
+    let mut tracker = crate::mouse::DialogMouse {
+        area: Some(ratatui::layout::Rect::new(0, 0, 7, 5)),
+        first_body_row: 3,
+        ..Default::default()
+    };
+    let mut terminal = Terminal::new(WritableTestBackend::new(100, 4)).unwrap();
+    terminal
+        .draw(|frame| super::render(frame, &mut tracker, &dialog))
+        .unwrap();
+    assert!(tracker.area.is_none());
+    assert_eq!(tracker.first_body_row, 0);
+}
+
 /// Each row names the folder it measures and deletes, so a label can never
 /// promise `~/.cache/pip` while the dialog scans somewhere else.
 #[test]
@@ -90,7 +106,7 @@ fn every_default_row_shows_the_path_it_scans() {
     let temp = TempDir::new().unwrap();
     let rows = DiskCleanupDialog::new().candidates;
     let mut app = app(temp.path(), rows.clone());
-    // Tall enough for every default row: a shorter screen leaves the last rows undrawn.
+    // Fit all default rows in one frame.
     let mut terminal = Terminal::new(WritableTestBackend::new(100, 60)).unwrap();
     terminal
         .draw(|frame| crate::ui::ui(frame, &mut app))

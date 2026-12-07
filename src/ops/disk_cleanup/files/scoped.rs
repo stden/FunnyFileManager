@@ -8,7 +8,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::{remove_path, size_of, CleanupOutcome};
+use file_id::FileId;
+
+use super::{project, remove_path, size_of, CleanupOutcome};
 use crate::models::TempScope;
 
 impl CleanupOutcome {
@@ -32,8 +34,13 @@ fn remove_match(path: &Path, scope: TempScope) -> io::Result<u64> {
     if scope.names_folders() {
         return remove_path(path);
     }
-    let size = size_of(path)?;
-    fs::remove_file(path).map(|()| size)
+    let metadata = fs::symlink_metadata(path)?;
+    if matches!(scope, TempScope::CoverageProfiles(_)) && !project::regular_file(&metadata) {
+        return Err(io::Error::other(
+            "Cleanup match is no longer a regular file",
+        ));
+    }
+    fs::remove_file(path).map(|()| metadata.len())
 }
 
 /// The bytes the matches of `scope` under `root` hold; `None` when there are none.
@@ -56,7 +63,18 @@ fn matches(root: &Path, scope: TempScope) -> io::Result<Vec<PathBuf>> {
         TempScope::MavenPartialDownloads => maven_markers(root),
         TempScope::GradleDaemonLogs => gradle_daemon_logs(root),
         TempScope::GradleTransforms => folders_named(root, |name| name.starts_with("transforms-")),
+        TempScope::CoverageProfiles(id) => coverage_profiles(root, id),
     }
+}
+
+fn coverage_profiles(root: &Path, id: FileId) -> io::Result<Vec<PathBuf>> {
+    if !project::same_directory(root, id) {
+        return Err(io::Error::other("Coverage profile folder has changed"));
+    }
+    Ok(files_named(root, |name| name.ends_with(".profraw"))?
+        .into_iter()
+        .filter(|path| fs::symlink_metadata(path).is_ok_and(|meta| project::regular_file(&meta)))
+        .collect())
 }
 
 /// The partial-download markers in `dir` and in every folder below it. A

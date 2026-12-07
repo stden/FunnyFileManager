@@ -9,6 +9,7 @@ use crate::test_support::disk_cleanup::{app, candidate, dialog, heap_dumps, run}
 
 mod deletion;
 mod measurement;
+mod project;
 mod temp_folder;
 mod tool_rows;
 

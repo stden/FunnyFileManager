@@ -3,7 +3,7 @@
 //! Each candidate is a checkbox row. Rows that do not exist on disk are dimmed
 //! and non-interactive, matching Far's own pattern for disabled controls.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ratatui::Frame;
 
@@ -11,10 +11,12 @@ use super::dialog::{self, Button, Ground, Row};
 use crate::models::{
     CandidateState, CleanupCandidate, CleanupField, CleanupKind, DiskCleanupDialog,
 };
+use crate::mouse::DialogMouse;
+use crate::scroll::visible_window;
 
 pub(super) fn render(
     f: &mut Frame<'_>,
-    tracker: &mut crate::mouse::DialogMouse,
+    tracker: &mut DialogMouse,
     dialog_state: &DiskCleanupDialog,
 ) {
     // Build one label string per candidate, owning the String so Row can
@@ -42,7 +44,42 @@ pub(super) fn render(
         Button::new("&Cancel").focused(dialog_state.field == CleanupField::Cancel),
     ];
 
-    dialog::render_tracked(f, tracker, "Disk Cleanup", Ground::Prompt, &rows, &buttons);
+    render_checklist(f, tracker, dialog_state, &rows, &buttons);
+}
+
+fn render_checklist(
+    f: &mut Frame<'_>,
+    tracker: &mut DialogMouse,
+    dialog_state: &DiskCleanupDialog,
+    rows: &[Row<'_>],
+    buttons: &[Button<'_>],
+) {
+    let title = "Disk Cleanup";
+    let Some(placement) = dialog::place(f.area(), title, rows, buttons, tracker.offset) else {
+        tracker.clear();
+        return;
+    };
+    let selected = match dialog_state.field {
+        CleanupField::Item(index) => Some(index),
+        CleanupField::Run | CleanupField::Cancel => None,
+    };
+    let viewport = visible_window(
+        dialog_state.candidates.len(),
+        usize::from(placement.body.height.saturating_sub(2)),
+        tracker.first_body_row,
+        selected,
+    );
+    let visible = rows.get(viewport.start..).unwrap_or_default();
+    dialog::render_tracked_at(
+        f,
+        tracker,
+        title,
+        Ground::Prompt,
+        visible,
+        buttons,
+        placement,
+    );
+    tracker.first_body_row = viewport.start;
 }
 
 /// A row names what it cleans, where it looks, and how much it holds.
@@ -55,7 +92,13 @@ fn row_text(candidate: &CleanupCandidate) -> String {
         CandidateState::Absent => "not found".to_owned(),
     };
     let scanned = scanned_location(candidate);
-    let location = crate::path_display::label(&scanned);
+    let shown = if matches!(candidate.kind, CleanupKind::TaggedCache(_)) {
+        scanned.file_name().map_or(scanned.as_path(), Path::new)
+    } else {
+        &scanned
+    };
+    // The checkbox renderer treats the first ampersand as a mnemonic marker.
+    let location = crate::path_display::label(shown).replacen('&', "&&", 1);
     format!("{} ({location})  [{size}]", candidate.label)
 }
 
@@ -64,7 +107,9 @@ pub(super) fn scanned_location(candidate: &CleanupCandidate) -> PathBuf {
     match candidate.kind {
         CleanupKind::HeapDumps => candidate.path.join("*.hprof"),
         CleanupKind::Temp(scope) => candidate.path.join(scope.pattern()),
-        CleanupKind::Path | CleanupKind::Contents => candidate.path.clone(),
+        CleanupKind::Path | CleanupKind::Contents | CleanupKind::TaggedCache(_) => {
+            candidate.path.clone()
+        }
     }
 }
 

@@ -33,7 +33,7 @@ use body::{render_body, render_rule};
 pub(super) use button::Button;
 use button::{button_line, button_spans};
 pub(super) use controls::field_caret;
-use placement::frame_area;
+use placement::{frame_area, Placement};
 pub(super) use placement::{place, title_width};
 pub(super) use row::Row;
 pub(super) use shadow::render_shadow;
@@ -67,12 +67,7 @@ impl Ground {
     }
 }
 
-/// Draw a dialog and record where its parts landed, for the next click.
-///
-/// The recording is the point: a dialog is sized to its own content, so unlike
-/// the panels its geometry cannot be recomputed from the screen size alone.
-/// The loop draws immediately before it reads an event, so what is recorded
-/// here is exactly the frame the user was looking at.
+/// Draw a dialog and record its geometry for the next click.
 pub(super) fn render_tracked(
     f: &mut Frame<'_>,
     tracker: &mut crate::mouse::DialogMouse,
@@ -81,23 +76,34 @@ pub(super) fn render_tracked(
     rows: &[Row<'_>],
     buttons: &[Button<'_>],
 ) -> Option<(u16, u16)> {
-    let offset = tracker.offset;
-    let caret = render_at(f, title, ground, rows, buttons, offset);
-    if let Some(placement) = place(f.area(), title, rows, buttons, offset) {
-        tracker.area = Some(placement.area);
-        tracker.body = Some(placement.body);
-        tracker.buttons_y = placement.buttons_y;
-        tracker.buttons = button_spans(&placement, buttons);
-        // Nothing is drawn over a dialog yet; one that hangs a popup over
-        // itself records it after this.
-        tracker.covered = None;
-    } else {
+    let Some(placement) = place(f.area(), title, rows, buttons, tracker.offset) else {
         tracker.clear();
-    }
-    caret
+        return None;
+    };
+    render_tracked_at(f, tracker, title, ground, rows, buttons, placement)
+}
+
+/// Draw the rows in a placement that can be sized from a longer list.
+pub(super) fn render_tracked_at(
+    f: &mut Frame<'_>,
+    tracker: &mut crate::mouse::DialogMouse,
+    title: &str,
+    ground: Ground,
+    rows: &[Row<'_>],
+    buttons: &[Button<'_>],
+    placement: Placement,
+) -> Option<(u16, u16)> {
+    tracker.area = Some(placement.area);
+    tracker.body = Some(placement.body);
+    tracker.buttons_y = placement.buttons_y;
+    tracker.buttons = button_spans(&placement, buttons);
+    tracker.covered = None;
+    tracker.first_body_row = 0;
+    render_placed(f, title, ground, rows, buttons, placement)
 }
 
 /// The same dialog, shifted by however far it has been dragged.
+#[cfg(any(test, feature = "keepass"))]
 pub(super) fn render_at(
     f: &mut Frame<'_>,
     title: &str,
@@ -106,10 +112,20 @@ pub(super) fn render_at(
     buttons: &[Button<'_>],
     offset: (i32, i32),
 ) -> Option<(u16, u16)> {
-    let screen = f.area();
-    let placement = place(screen, title, rows, buttons, offset)?;
-    let area = placement.area;
+    let placement = place(f.area(), title, rows, buttons, offset)?;
+    render_placed(f, title, ground, rows, buttons, placement)
+}
 
+fn render_placed(
+    f: &mut Frame<'_>,
+    title: &str,
+    ground: Ground,
+    rows: &[Row<'_>],
+    buttons: &[Button<'_>],
+    placement: Placement,
+) -> Option<(u16, u16)> {
+    let area = placement.area;
+    let screen = f.area();
     render_shadow(f, area, screen);
 
     let style = ground.style();

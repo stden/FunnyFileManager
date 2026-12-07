@@ -10,6 +10,8 @@ pub enum CleanupKind {
     Contents,
     /// `*.hprof` files directly inside the folder.
     HeapDumps,
+    /// One project cache whose `CACHEDIR.TAG` identifies it as regenerable.
+    TaggedCache(file_id::FileId),
     /// The files or folders one [`TempScope`] names under the folder.
     Temp(TempScope),
 }
@@ -22,7 +24,7 @@ impl CleanupKind {
     pub const fn starts_checked(self) -> bool {
         match self {
             Self::Contents | Self::HeapDumps => true,
-            Self::Path => false,
+            Self::Path | Self::TaggedCache(_) => false,
             Self::Temp(scope) => scope.is_temporary(),
         }
     }
@@ -42,6 +44,8 @@ pub enum TempScope {
     /// `transforms-*` folders directly under Gradle's caches, which Gradle
     /// rebuilds on the next build.
     GradleTransforms,
+    /// Raw LLVM coverage profiles directly inside the active folder.
+    CoverageProfiles(file_id::FileId),
 }
 
 impl TempScope {
@@ -52,13 +56,14 @@ impl TempScope {
             Self::MavenPartialDownloads => "**/*.lastUpdated, **/resolver-status.properties",
             Self::GradleDaemonLogs => "*/*.log",
             Self::GradleTransforms => "transforms-*",
+            Self::CoverageProfiles(_) => "*.profraw",
         }
     }
 
-    /// Temporary output starts ticked; a folder Gradle rebuilds does not.
+    /// Temporary output starts ticked. Caches and coverage data require opt-in.
     #[must_use]
     pub const fn is_temporary(self) -> bool {
-        !matches!(self, Self::GradleTransforms)
+        matches!(self, Self::MavenPartialDownloads | Self::GradleDaemonLogs)
     }
 
     /// Whether the scope matches folders, which go whole. The others match

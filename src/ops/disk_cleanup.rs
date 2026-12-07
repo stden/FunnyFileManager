@@ -14,6 +14,9 @@ mod files;
 
 /// `:cleanup` — measure the default candidates and open the checklist dialog.
 pub fn open(app: &mut App) -> io::Result<()> {
+    if app.get_active_panel_ref().kind.is_netbox() {
+        return Err(io::Error::other("Disk cleanup needs a local folder"));
+    }
     open_dialog(app, DiskCleanupDialog::new());
     Ok(())
 }
@@ -21,6 +24,12 @@ pub fn open(app: &mut App) -> io::Result<()> {
 fn open_dialog(app: &mut App, mut dialog: DiskCleanupDialog) {
     // Resolve relative paths (the Rust `target` dir) against the active panel.
     let panel_path = app.get_active_panel_ref().path.clone();
+    match files::project::candidates(&panel_path, &dialog.candidates) {
+        Ok(candidates) => dialog.candidates.extend(candidates),
+        Err(error) => {
+            crate::diagnostics::log_error(&format!("Project cleanup scan failed: {error}"));
+        }
+    }
     measure(&mut dialog, &panel_path);
     app.set_overlay(Overlay::DiskCleanup(Box::new(dialog)));
 }

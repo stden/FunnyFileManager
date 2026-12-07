@@ -5,6 +5,7 @@ use std::{fs, io};
 
 use crate::models::{CleanupCandidate, CleanupKind, FileSize};
 
+pub(super) mod project;
 mod scoped;
 
 #[derive(Default)]
@@ -14,7 +15,6 @@ pub(super) struct CleanupOutcome {
 }
 
 impl CleanupOutcome {
-    /// Count one removal; returns whether it succeeded.
     fn record(&mut self, result: io::Result<u64>) -> bool {
         match result {
             Ok(bytes) => {
@@ -40,8 +40,7 @@ impl CleanupOutcome {
         }
     }
 
-    /// Empty `directory` of what the current user owns, keeping `directory`
-    /// itself. Returns whether nothing is left in it.
+    /// Empty the current user's contents and report whether the directory is empty.
     fn clear_contents(&mut self, directory: &Path) -> bool {
         if fs::symlink_metadata(directory).is_ok_and(|m| m.file_type().is_symlink()) {
             return false;
@@ -95,6 +94,9 @@ pub(super) fn cleanup(candidates: &[CleanupCandidate]) -> CleanupOutcome {
             CleanupKind::Path => _ = outcome.record(remove_path(&candidate.path)),
             CleanupKind::Contents => _ = outcome.clear_contents(&candidate.path),
             CleanupKind::HeapDumps => outcome.remove_heap_dumps(&candidate.path),
+            CleanupKind::TaggedCache(id) => {
+                _ = outcome.record(project::remove_cache(&candidate.path, id));
+            }
             CleanupKind::Temp(scope) => outcome.remove_scope(&candidate.path, scope),
         }
     }
@@ -110,8 +112,6 @@ fn owned_by_current_user(metadata: &fs::Metadata) -> bool {
     metadata.uid() == rustix::process::geteuid().as_raw()
 }
 
-/// Windows gives each user a temporary folder of their own, and its access
-/// control already refuses to delete another user's files.
 #[cfg(not(unix))]
 const fn owned_by_current_user(_metadata: &fs::Metadata) -> bool {
     true
@@ -121,6 +121,7 @@ pub(super) fn measure(candidate: &CleanupCandidate) -> io::Result<Option<FileSiz
     let measured = match candidate.kind {
         CleanupKind::Path => size_of(&candidate.path).map(Some),
         CleanupKind::Contents => owned_size(&candidate.path).map(Some),
+        CleanupKind::TaggedCache(id) => project::measure_cache(&candidate.path, id),
         CleanupKind::HeapDumps => heap_dumps(&candidate.path).map(|dumps| {
             let bytes = dumps.iter().map(|dump| dump.size.bytes()).sum();
             (!dumps.is_empty()).then_some(bytes)
@@ -173,8 +174,7 @@ fn remove_path(path: &Path) -> io::Result<u64> {
     Ok(size)
 }
 
-/// What emptying `directory` can free: the size of each entry the current
-/// user owns in it.
+/// Sum the sizes of the current user's entries in the directory.
 fn owned_size(directory: &Path) -> io::Result<u64> {
     if fs::symlink_metadata(directory)?.file_type().is_symlink() {
         return Ok(0);

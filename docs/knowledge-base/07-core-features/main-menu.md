@@ -61,8 +61,16 @@ removes a symbolic link, and it enters a folder only where its pattern says so.
 The **Temp files** row still empties the whole temporary folder, which also
 holds other tools' scratch folders; it never removes the folder itself or
 another user's files. The row that measures `target` resolves it against the
-active panel's folder, so the menu row is refused over a NetBox panel like the
-other rows that act on entries.
+active panel's folder. Open Disk cleanup from a local panel.
+
+For the active folder, the checklist offers a separate **Tagged project cache**
+row for each immediate subdirectory with a valid `CACHEDIR.TAG`. Selecting a
+row removes that cache directory. [Cache Directory Tagging Specification](https://bford.info/cachedir/)
+
+**Coverage profiles** removes raw LLVM
+`*.profraw` files directly in the active folder. Both options start unchecked.
+Use the arrow keys to reach rows that extend below the checklist. The buttons
+stay visible as you move through the list.
 
 ## Panels
 

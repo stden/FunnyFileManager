@@ -18,6 +18,7 @@ use crate::WritableTestBackend;
 
 mod apply;
 mod buttons;
+mod disk_cleanup;
 mod duplicates;
 mod editor_body;
 mod editor_dialogs;

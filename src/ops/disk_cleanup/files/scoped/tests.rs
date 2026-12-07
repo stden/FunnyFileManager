@@ -44,3 +44,16 @@ fn a_missing_root_has_nothing_to_measure_or_remove() {
         assert_eq!(outcome.failures, 0, "{scope:?}");
     }
 }
+
+#[test]
+fn a_profile_replaced_by_a_directory_is_refused() {
+    let temp = tempfile::TempDir::new().unwrap();
+    let replacement = temp.path().join("replaced.profraw");
+    fs::create_dir(&replacement).unwrap();
+    let scope = TempScope::CoverageProfiles(file_id::get_file_id(temp.path()).unwrap());
+
+    let error = remove_match(&replacement, scope).unwrap_err();
+
+    assert_eq!(error.kind(), io::ErrorKind::Other);
+    assert!(replacement.is_dir());
+}
