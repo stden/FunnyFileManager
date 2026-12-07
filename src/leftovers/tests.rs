@@ -4,8 +4,9 @@
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
-use super::{arguments, parse, run_in, Mode, Options, FLAG};
+use super::{arguments, parse, run_cli, run_in, Mode, Options, FLAG};
 
 mod find_and_remove;
 mod sizes;
@@ -51,6 +52,22 @@ fn parse_rejects_an_unknown_option_by_name() {
     let error = parse(&os(&["--nope"])).expect_err("unknown option");
 
     assert!(error.contains("--nope"), "{error}");
+}
+
+#[test]
+fn run_cli_reports_a_usage_error_on_stderr_with_status_two() {
+    let mut out = Vec::<u8>::new();
+    let mut err = Vec::<u8>::new();
+
+    let status = run_cli(&os(&["--bogus"]), &mut out, &mut err);
+
+    assert_eq!(status, ExitCode::from(2));
+    assert_eq!(out, Vec::<u8>::new());
+    let text = String::from_utf8(err).expect("utf8");
+    assert!(
+        text.contains("--bogus") && text.contains("usage:"),
+        "{text}"
+    );
 }
 
 #[test]
