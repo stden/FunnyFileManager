@@ -44,6 +44,7 @@ pub const LAYERS: [(&str, &[&str]); 7] = [
             "images",
             "jira",
             "keepass",
+            "leftovers",
             "lsp",
             "mcp_clients",
             "mcp_remote",

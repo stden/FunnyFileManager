@@ -30,7 +30,7 @@ marked `#[cfg(test)]` inside `impl` blocks are still read.
    disk. Modules: `ai`, `associations`, `clipboard`, `clock`, `cloudflare_dns`,
    `config`, `description`, `diagnostics`, `directory`, `diskfree`, `fileload`,
    `file_write`, `git`, `highlight`, `history`, `i18n`, `images`, `jira`,
-   `keepass`, `lsp`, `mcp_clients`, `mcp_remote`, `packages`, `panel_session`,
+   `keepass`, `leftovers`, `lsp`, `mcp_clients`, `mcp_remote`, `packages`, `panel_session`,
    `performance`, `platform`, `process_table`, `progress`, `recording`,
    `remote`, `s3`, `sessions`, `stats`, `terminal`, `things`, `token_usage`,
    `usermenu`, `utils`, `windows`, `wsl`.

@@ -111,6 +111,7 @@ pub mod kdbx;
 #[cfg(feature = "keepass")]
 pub mod keepass;
 pub mod keymap;
+pub mod leftovers;
 pub mod lineedit;
 pub(crate) mod lsp;
 pub mod mask;
