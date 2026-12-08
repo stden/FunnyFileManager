@@ -54,6 +54,18 @@ fn package_cancellation_identifies_the_selected_operation() {
     );
 }
 
+#[test]
+fn windows_update_cancellation_reports_status() {
+    assert_eq!(
+        outcome_status(
+            &crate::packages::PackageJob::WindowsUpdate,
+            Err(io::Error::other("aborted")),
+            true
+        ),
+        Status::CommandOutput("Windows Update cancelled".to_owned())
+    );
+}
+
 #[cfg(windows)]
 #[test]
 fn execute_runs_current_user_fixture_script_on_windows() {
@@ -116,4 +128,23 @@ fn cache_fixture() -> io::Result<(tempfile::TempDir, App, Vec<UpdatePlan>)> {
         )?;
     }
     Ok((root, app, vec![mise, choco]))
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_menu_offers_upgrade_caches_windows_update_and_combined() -> io::Result<()> {
+    let (_root, mut app, plans) = cache_fixture()?;
+    super::open_with(&mut app, plans);
+    let crate::models::Overlay::MenuDialog(dialog) = &app.overlay else {
+        panic!("dialog")
+    };
+    let crate::models::MenuDialog::Choices { rows, .. } = dialog.as_ref() else {
+        panic!("choices")
+    };
+    assert_eq!(rows.len(), 5);
+    assert!(rows[3].label.contains("Windows Update"));
+    assert!(rows[4]
+        .label
+        .contains("Windows Update (scan, download, install) &&"));
+    Ok(())
 }

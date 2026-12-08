@@ -7,14 +7,17 @@ use std::{io, path::Path};
 
 mod discovery;
 mod job;
-pub use job::PackageJob;
+pub(crate) use job::PackageStep;
+pub use job::{PackageJob, CHOCO_NOTHING_TO_DO};
 
 pub(crate) use discovery::detect;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Manager {
-    Chocolatey,
+    Winget,
     Mise,
+    Chocolatey,
+    Scoop,
     Apt,
     Brew,
 }
@@ -63,11 +66,6 @@ impl From<ExitStatus> for StepExit {
     }
 }
 
-/// `choco upgrade` exit codes (with enhanced exit codes) that are not errors.
-const CHOCO_NOTHING_TO_DO: i32 = 2;
-const CHOCO_REBOOT_INITIATED: i32 = 1641;
-const CHOCO_REBOOT_REQUIRED: i32 = 3010;
-
 /// sudo's own failures (no password, not in sudoers, no terminal) exit 1,
 /// while apt-get reports its errors as 100 — so a 1 through sudo is sudo's.
 const SUDO_REFUSED: i32 = 1;
@@ -77,12 +75,19 @@ impl Manager {
     ///
     /// Everything that prompts is answered up front: the menu suspends the TUI
     /// and hands the terminal to the package manager, so a confirmation prompt
-    /// would sit there with nobody to type into it. `apt-get` and `choco` both
-    /// take `-y`; `brew` has no such flag and never asks.
+    /// would sit there with nobody to type into it.
     pub const fn commands(self) -> &'static [&'static [&'static str]] {
         match self {
+            Self::Winget => &[&[
+                "upgrade",
+                "--all",
+                "--include-unknown",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+            ]],
             Self::Mise => &[&["upgrade", "--inactive", "--yes"]],
             Self::Chocolatey => &[&["upgrade", "all", "-y"]],
+            Self::Scoop => &[&["update"], &["update", "*"]],
             Self::Apt => &[&["update"], &["upgrade", "-y"]],
             Self::Brew => &[&["update"], &["upgrade"]],
         }
@@ -90,8 +95,10 @@ impl Manager {
 
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Winget => "winget",
             Self::Mise => "mise",
             Self::Chocolatey => "choco",
+            Self::Scoop => "scoop",
             Self::Apt => "apt-get",
             Self::Brew => "brew",
         }
@@ -148,7 +155,10 @@ impl UpdatePlan {
         &self,
         mut run: impl FnMut(&Path, &[&str]) -> io::Result<StepOutcome>,
     ) -> io::Result<String> {
-        PackageJob::Upgrade(vec![self.clone()]).run(|plan, args| run(&plan.executable, args))
+        PackageJob::Upgrade(vec![self.clone()]).run(|step| match step {
+            PackageStep::Manager { plan, args } => run(&plan.executable, args),
+            PackageStep::WindowsUpdate => Err(io::Error::other("unexpected Windows Update step")),
+        })
     }
 
     /// What a failed step reads as: sudo's refusal named as sudo's, not

@@ -46,25 +46,24 @@ waiting, not CPU time, and is separate from opt-in raw event recordings.
 
 ## Package updates
 
-**F9 → Commands → Update packages** detects mise and Chocolatey on Windows, Homebrew on macOS, and
+**F9 → Commands → Update packages** detects winget, mise, Chocolatey, and Scoop on Windows, Homebrew on macOS, and
 apt-get (then Homebrew) on Linux. It shows the commands and defaults to Cancel:
 
-| Manager    | Commands                                    |
-| ---------- | ------------------------------------------- |
-| mise       | `mise upgrade --inactive --yes`             |
-| Chocolatey | `choco upgrade all -y`                      |
-| apt-get    | `apt-get update`, then `apt-get upgrade -y` |
-| Homebrew   | `brew update`, then `brew upgrade`          |
+| Manager        | Commands                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| winget         | `winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements`           |
+| mise           | `mise upgrade --inactive --yes`                                                                           |
+| Chocolatey     | `choco upgrade all -y`                                                                                    |
+| Scoop          | `scoop update && scoop update *`                                                                          |
+| Windows Update | Windows Update COM API scan, download, and install (`UsoClient StartInteractiveScan` + `UpdateInstaller`) |
+| apt-get        | `apt-get update`, then `apt-get upgrade -y`                                                               |
+| Homebrew       | `brew update`, then `brew upgrade`                                                                        |
 
-On Windows, select the upgrade row to run each detected manager in order. mise
-upgrades configured tools and includes inactive installed tools.
-Configured version ranges still apply. Chocolatey upgrades its installed packages.
-For packages that require administrator privileges, start FFM as administrator.
-
-Select the separate cache row to run `mise cache clear` and
-`choco cache remove -y` for the managers on PATH. mise clears cached downloads
-and task artifacts. Chocolatey CLI 2.1 or later clears its HTTP cache, including
-the system cache when elevated. Windows OS updates use Windows Update.
+On Windows, the dialog offers:
+1. Upgrading all discovered package managers in order (`winget`, `mise`, `choco`, `scoop`).
+2. Clearing package caches (`mise cache clear`, `choco cache remove -y`, `scoop cache rm *`).
+3. Running **Windows Update** alone (installs pending OS updates when elevated; never auto-reboots).
+4. Running **Windows Update && package upgrades** together.
 
 Select the Run row to start the displayed commands. The terminal
 is handed to the package manager for progress and prompts, then restored.

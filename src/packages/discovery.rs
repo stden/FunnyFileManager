@@ -6,7 +6,12 @@ use super::{Elevation, Manager, UpdatePlan};
 use crate::values::privilege::Privilege;
 
 #[cfg(windows)]
-const PLATFORM_MANAGERS: &[Manager] = &[Manager::Mise, Manager::Chocolatey];
+const PLATFORM_MANAGERS: &[Manager] = &[
+    Manager::Winget,
+    Manager::Mise,
+    Manager::Chocolatey,
+    Manager::Scoop,
+];
 #[cfg(target_os = "macos")]
 const PLATFORM_MANAGERS: &[Manager] = &[Manager::Brew];
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -30,14 +35,16 @@ pub(super) fn platform_plans(directories: &[PathBuf]) -> Vec<UpdatePlan> {
 }
 
 pub(super) fn discover(manager: Manager, directories: &[PathBuf]) -> Option<UpdatePlan> {
-    let name = match manager {
-        Manager::Mise => "mise.exe",
-        Manager::Chocolatey => "choco.exe",
-        other => other.label(),
+    let names: &[&str] = match manager {
+        Manager::Winget => &["winget.exe"],
+        Manager::Mise => &["mise.exe"],
+        Manager::Chocolatey => &["choco.exe"],
+        Manager::Scoop => &["scoop.cmd", "scoop.exe"],
+        other => &[other.label()],
     };
     directories
         .iter()
-        .map(|dir| dir.join(name))
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
         .find(|path| executable(path))
         .map(|executable| UpdatePlan {
             manager,
@@ -50,17 +57,17 @@ pub(super) fn discover(manager: Manager, directories: &[PathBuf]) -> Option<Upda
 }
 
 fn executable(path: &Path) -> bool {
-    let Ok(metadata) = path.metadata() else {
-        return false;
-    };
-    #[cfg(unix)]
+    #[cfg(windows)]
+    {
+        crate::platform::is_runnable_executable(path)
+    }
+    #[cfg(not(windows))]
     {
         use std::os::unix::fs::PermissionsExt;
+        let Ok(metadata) = path.metadata() else {
+            return false;
+        };
         let mode = metadata.permissions().mode();
         metadata.is_file() && (mode & 0o111 != 0) && (mode & 0o002 == 0)
-    }
-    #[cfg(not(unix))]
-    {
-        metadata.is_file()
     }
 }

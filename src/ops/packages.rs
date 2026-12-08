@@ -12,7 +12,11 @@ use std::{
 
 use super::shell::{collect_until, drain_echoing, DRAIN_GRACE};
 
+mod command;
 mod headless;
+
+#[cfg(test)]
+use command::{command, elevated_command, windows_update_command};
 
 pub fn open(app: &mut App) {
     open_with(app, crate::packages::detect());
@@ -21,7 +25,7 @@ pub fn open(app: &mut App) {
 fn open_with(app: &mut App, plans: Vec<UpdatePlan>) {
     if plans.is_empty() {
         #[cfg(windows)]
-        let managers = "mise, choco";
+        let managers = "winget, mise, choco, scoop";
         #[cfg(not(windows))]
         let managers = "apt-get, brew";
         app.set_status(Status::Error(format!(
@@ -29,6 +33,15 @@ fn open_with(app: &mut App, plans: Vec<UpdatePlan>) {
         )));
         return;
     }
+    let rows = build_choices(plans);
+    app.set_overlay(Overlay::MenuDialog(Box::new(MenuDialog::Choices {
+        title: "Package maintenance".to_owned(),
+        rows,
+        selected: 0,
+    })));
+}
+
+fn build_choices(plans: Vec<UpdatePlan>) -> Vec<MenuChoice> {
     let mut rows = vec![MenuChoice {
         label: "Cancel".to_owned(),
         target: ChoiceTarget::Close,
@@ -36,15 +49,16 @@ fn open_with(app: &mut App, plans: Vec<UpdatePlan>) {
     #[cfg(windows)]
     {
         rows.push(choice(PackageJob::Upgrade(plans.clone())));
-        rows.push(choice(PackageJob::ClearCaches(plans)));
+        let clear = PackageJob::ClearCaches(plans.clone());
+        if clear.has_steps() {
+            rows.push(choice(clear));
+        }
+        rows.push(choice(PackageJob::WindowsUpdate));
+        rows.push(choice(PackageJob::UpgradeWithWindowsUpdate(plans)));
     }
     #[cfg(not(windows))]
     rows.push(choice(PackageJob::Upgrade(plans)));
-    app.set_overlay(Overlay::MenuDialog(Box::new(MenuDialog::Choices {
-        title: "Package maintenance".to_owned(),
-        rows,
-        selected: 0,
-    })));
+    rows
 }
 
 fn choice(job: PackageJob) -> MenuChoice {
@@ -68,9 +82,10 @@ pub(crate) fn run_pending<B: Backend + Write>(
 /// to stderr, as a `:` command would be.
 fn execute(job: &PackageJob, app: &mut App) -> io::Result<String> {
     let cwd = app.get_active_panel_ref().path.clone();
-    job.run(|plan, args| {
-        app.console.record_command(&cwd, &plan.command_line(args));
-        let (status, stderr) = run_step(command(plan, &plan.executable, args))?;
+    job.run(|step| {
+        let (cmd, label) = command::step_command(step)?;
+        app.console.record_command(&cwd, &label);
+        let (status, stderr) = run_step(cmd)?;
         app.console.record_error(&stderr);
         Ok(StepOutcome {
             exit: status.into(),
@@ -122,7 +137,12 @@ fn outcome_status(job: &PackageJob, result: io::Result<String>, interrupted: boo
             PackageJob::ClearCaches(_) => {
                 Status::CommandOutput("Package cache cleanup cancelled".to_owned())
             }
-            PackageJob::Upgrade(_) => Status::PackageUpdateCancelled,
+            PackageJob::WindowsUpdate => {
+                Status::CommandOutput("Windows Update cancelled".to_owned())
+            }
+            PackageJob::Upgrade(_) | PackageJob::UpgradeWithWindowsUpdate(_) => {
+                Status::PackageUpdateCancelled
+            }
         },
         Ok(message) => Status::CommandOutput(message),
         Err(error) => Status::Error(error.to_string()),
@@ -137,42 +157,6 @@ mod tests_interrupt;
 
 #[cfg(all(test, unix))]
 mod tests_sudo;
-
-#[cfg(unix)]
-fn command(plan: &UpdatePlan, path: &std::path::Path, args: &[&str]) -> Command {
-    let mut command = match plan.elevation {
-        crate::packages::Elevation::Sudo => {
-            let mut command = Command::new("sudo");
-            command.arg("--").arg(path);
-            command
-        }
-        crate::packages::Elevation::CurrentUser => Command::new(path),
-    };
-    command.args(args);
-    command
-}
-
-/// Keep the native UAC adapter as an embedded Python source file.
-#[cfg(any(windows, test))]
-const ELEVATED_UPGRADE_SCRIPT: &str = include_str!("packages/elevated_upgrade.py");
-
-#[cfg(any(windows, test))]
-fn elevated_command(path: &std::path::Path, args: &[&str]) -> Command {
-    let mut command = Command::new("python.exe");
-    command.args(["-I", "-X", "utf8", "-c", ELEVATED_UPGRADE_SCRIPT]);
-    command.arg(path).args(args);
-    command
-}
-
-#[cfg(windows)]
-fn command(plan: &UpdatePlan, path: &std::path::Path, args: &[&str]) -> Command {
-    if plan.elevation == crate::packages::Elevation::CurrentUser {
-        let mut command = Command::new(path);
-        command.args(args);
-        return command;
-    }
-    elevated_command(path, args)
-}
 
 #[cfg(test)]
 mod tests_steps;

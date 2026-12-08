@@ -39,16 +39,24 @@ fn every_upgrade_runs_unattended() {
     }
 }
 
+fn plan_for(manager: Manager) -> UpdatePlan {
+    UpdatePlan {
+        manager,
+        ..apt(Elevation::CurrentUser)
+    }
+}
+
+fn run_mgr(step: PackageStep<'_>, calls: &mut Vec<String>) -> io::Result<StepOutcome> {
+    let PackageStep::Manager { plan, args } = step else {
+        return Err(io::Error::other("unexpected step"));
+    };
+    calls.push(plan.command_line(args));
+    Ok(exited(0, None))
+}
+
 #[test]
 fn windows_plans_offer_independent_update_and_cache_jobs_for_every_manager_found() {
-    use crate::packages::PackageJob;
-    let plans: Vec<_> = [Manager::Mise, Manager::Chocolatey]
-        .into_iter()
-        .map(|manager| UpdatePlan {
-            manager,
-            ..apt(Elevation::CurrentUser)
-        })
-        .collect();
+    let plans = vec![plan_for(Manager::Mise), plan_for(Manager::Chocolatey)];
     let update = PackageJob::Upgrade(plans.clone());
     let clean = PackageJob::ClearCaches(plans);
     assert_eq!(
@@ -60,22 +68,72 @@ fn windows_plans_offer_independent_update_and_cache_jobs_for_every_manager_found
         "mise cache clear && choco cache remove -y"
     );
     let mut calls = Vec::new();
-    let message = clean
-        .run(|plan, args| {
-            calls.push(plan.command_line(args));
-            Ok(exited(0, None))
-        })
-        .expect("clean");
+    let message = clean.run(|step| run_mgr(step, &mut calls)).expect("clean");
     assert_eq!(calls, ["mise cache clear", "choco cache remove -y"]);
     assert_eq!(message, "Package caches cleared");
-    assert!(clean.run(|_, _| Ok(exited(2, None))).is_err());
+    assert!(clean.run(|_| Ok(exited(2, None))).is_err());
 }
 
 #[test]
 fn package_job_timing_label_names_operation_and_managers() {
-    use crate::packages::PackageJob;
     let update = PackageJob::Upgrade(vec![apt(Elevation::CurrentUser)]);
     let clean = PackageJob::ClearCaches(vec![apt(Elevation::CurrentUser)]);
     assert_eq!(update.timing_label(), "PackageUpdate/apt-get");
     assert_eq!(clean.timing_label(), "PackageCacheClear/apt-get");
+    assert_eq!(PackageJob::WindowsUpdate.timing_label(), "WindowsUpdate");
+}
+
+#[test]
+fn winget_scoop_and_windows_update_handle_empty_and_reboot_codes() {
+    let (winget, scoop) = (plan_for(Manager::Winget), plan_for(Manager::Scoop));
+    assert!(!PackageJob::ClearCaches(vec![winget.clone()]).has_steps());
+    let combo = PackageJob::UpgradeWithWindowsUpdate(vec![winget, scoop]);
+    assert!(combo.has_steps());
+    assert_eq!(combo.timing_label(), "WindowsAndPackageUpdate/winget+scoop");
+    let mut ran = Vec::new();
+    let out = combo
+        .run(|step| match step {
+            PackageStep::WindowsUpdate => {
+                ran.push("wu".to_owned());
+                Ok(exited(3010, None))
+            }
+            PackageStep::Manager { plan, args } => {
+                ran.push(plan.command_line(args));
+                let empty = -1_978_335_189;
+                Ok(exited(
+                    if plan.manager == Manager::Winget {
+                        empty
+                    } else {
+                        0
+                    },
+                    None,
+                ))
+            }
+        })
+        .expect("resilient multi-manager run");
+    assert_eq!(ran.len(), 4);
+    assert!(out.contains("restart required"), "{out}");
+}
+
+#[test]
+fn windows_update_job_reports_success_reboot_and_failure() {
+    let job = PackageJob::WindowsUpdate;
+    assert_eq!(
+        job.description(),
+        "Windows Update (scan, download, install)"
+    );
+    assert_eq!(
+        job.run(|_| Ok(exited(0, None))).expect("ok"),
+        "Windows Update completed"
+    );
+    assert!(job
+        .run(|_| Ok(exited(3010, None)))
+        .expect("reboot")
+        .contains("restart"));
+    let err = job
+        .run(|_| Ok(exited(5, Some("Access denied"))))
+        .expect_err("denied");
+    assert!(err
+        .to_string()
+        .contains("Windows Update exited with code 5"));
 }

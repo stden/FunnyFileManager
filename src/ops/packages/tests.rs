@@ -98,6 +98,11 @@ fn native_command_construction_does_not_execute_the_manager() {
             .count()
             > 0
     );
+    let win_cmd = windows_update_command();
+    assert_eq!(win_cmd.get_program(), "powershell.exe");
+    assert!(win_cmd
+        .get_args()
+        .any(|arg| arg.to_string_lossy().contains("Microsoft.Update.Session")));
 }
 
 #[test]

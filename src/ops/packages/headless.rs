@@ -6,7 +6,7 @@
 
 use crate::{
     models::App,
-    packages::{StepExit, StepOutcome, UpdatePlan},
+    packages::{PackageStep, StepExit, StepOutcome, UpdatePlan},
     terminal::headless,
 };
 use std::{io, path::Path, process::Command};
@@ -16,9 +16,10 @@ pub(super) fn run(app: &mut App) -> io::Result<()> {
         return Ok(());
     };
     let cwd = app.get_active_panel_ref().path.clone();
-    let result = job.run(|plan, args| {
-        app.console.record_command(&cwd, &plan.command_line(args));
-        let outcome = headless::run(command(plan, &plan.executable, args).current_dir(&cwd))?;
+    let result = job.run(|step| {
+        let (mut cmd, label) = headless_step(step)?;
+        app.console.record_command(&cwd, &label);
+        let outcome = headless::run(cmd.current_dir(&cwd))?;
         let output = String::from_utf8_lossy(&outcome.output);
         app.console.record_output(&output);
         Ok(StepOutcome {
@@ -29,6 +30,16 @@ pub(super) fn run(app: &mut App) -> io::Result<()> {
     let status = super::outcome_status(&job, result, headless::cancelled() == Some(true));
     app.record_run_outcome(status);
     Ok(())
+}
+
+fn headless_step(step: PackageStep<'_>) -> io::Result<(Command, String)> {
+    match step {
+        PackageStep::Manager { plan, args } => Ok((
+            command(plan, &plan.executable, args),
+            plan.command_line(args),
+        )),
+        PackageStep::WindowsUpdate => super::command::step_command(step),
+    }
 }
 
 #[cfg(unix)]

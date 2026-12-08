@@ -81,11 +81,21 @@ fn windows_discovers_the_installed_subset_without_running_it() -> io::Result<()>
     assert!(platform_plans(&dirs).is_empty());
     std::fs::write(temp.path().join("choco.exe"), b"fixture")?;
     assert_eq!(platform_plans(&dirs)[0].manager, Manager::Chocolatey);
+    std::fs::write(temp.path().join("winget.exe"), b"fixture")?;
     std::fs::write(temp.path().join("mise.exe"), b"fixture")?;
+    std::fs::write(temp.path().join("scoop.cmd"), b"fixture")?;
     let managers = platform_plans(&dirs)
         .into_iter()
         .map(|plan| plan.manager)
         .collect::<Vec<_>>();
-    assert_eq!(managers, [Manager::Mise, Manager::Chocolatey]);
+    assert_eq!(
+        managers,
+        [
+            Manager::Winget,
+            Manager::Mise,
+            Manager::Chocolatey,
+            Manager::Scoop
+        ]
+    );
     Ok(())
 }
