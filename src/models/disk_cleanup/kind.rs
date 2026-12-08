@@ -14,6 +14,9 @@ pub enum CleanupKind {
     TaggedCache(file_id::FileId),
     /// The files or folders one [`TempScope`] names under the folder.
     Temp(TempScope),
+    /// The file manager's own logs. Trimming keeps the newest tail of each
+    /// file; the file stays so a running session can keep appending.
+    Logs,
 }
 
 impl CleanupKind {
@@ -23,7 +26,7 @@ impl CleanupKind {
     #[must_use]
     pub const fn starts_checked(self) -> bool {
         match self {
-            Self::Contents | Self::HeapDumps => true,
+            Self::Contents | Self::HeapDumps | Self::Logs => true,
             Self::Path | Self::TaggedCache(_) => false,
             Self::Temp(scope) => scope.is_temporary(),
         }

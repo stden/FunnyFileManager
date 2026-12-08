@@ -125,6 +125,10 @@ ffm.pdf
 # BEGIN AI-DLC:gitignore
 # Logs
 logs
+# `logs` above matches a directory of that name anywhere. The diagnostics
+# module is source (`logs.rs` + `logs/tests.rs`), not log output.
+!src/diagnostics/logs/
+!src/diagnostics/logs/**
 *.log
 npm-debug.log*
 yarn-debug.log*

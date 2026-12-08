@@ -3,7 +3,10 @@
 use ratatui::{buffer::Buffer, Terminal};
 use tempfile::TempDir;
 
-use crate::models::{App, CandidateState, CleanupField, DiskCleanupDialog, FileSize, Overlay};
+use crate::models::{
+    App, CandidateState, CleanupCandidate, CleanupField, CleanupKind, DiskCleanupDialog, FileSize,
+    Overlay, TempScope,
+};
 use crate::test_support::disk_cleanup::{app, candidate};
 use crate::test_support::{buffer_text, WritableTestBackend};
 use crate::ui::{palette, Cells};
@@ -97,6 +100,31 @@ fn a_screen_too_short_for_the_checklist_clears_its_mouse_geometry() {
         .unwrap();
     assert!(tracker.area.is_none());
     assert_eq!(tracker.first_body_row, 0);
+}
+
+#[test]
+fn project_cleanup_rows_show_the_cache_name_and_profile_pattern() {
+    let temp = TempDir::new().unwrap();
+    let cache = temp.path().join("project".repeat(15)).join(".build&test");
+    std::fs::create_dir_all(&cache).unwrap();
+    let mut tagged = CleanupCandidate {
+        kind: CleanupKind::TaggedCache(file_id::get_file_id(&cache).unwrap()),
+        ..candidate("Tagged project cache", &cache)
+    };
+    let mut profiles = CleanupCandidate {
+        kind: CleanupKind::Temp(TempScope::CoverageProfiles(
+            file_id::get_file_id(temp.path()).unwrap(),
+        )),
+        ..candidate("Coverage profiles", temp.path())
+    };
+    tagged.toggle_checked();
+    profiles.toggle_checked();
+    let mut app = app(temp.path(), vec![tagged, profiles]);
+
+    let text = buffer_text(&draw(&mut app));
+
+    assert!(text.contains("[ ] Tagged project cache (.build&test)"));
+    assert!(text.contains("*.profraw"));
 }
 
 /// Each row names the folder it measures and deletes, so a label can never

@@ -1,10 +1,11 @@
 //! Purpose: Scoped cleanup filesystem access and accounting for successful deletions.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::{fs, io};
 
 use crate::models::{CleanupCandidate, CleanupKind, FileSize};
 
+mod heaps;
 pub(super) mod project;
 mod scoped;
 
@@ -30,7 +31,7 @@ impl CleanupOutcome {
     }
 
     fn remove_heap_dumps(&mut self, path: &Path) {
-        match heap_dumps(path) {
+        match heaps::list(path) {
             Ok(dumps) => {
                 for dump in dumps {
                     self.record(fs::remove_file(dump.path).map(|()| dump.size.bytes()));
@@ -98,6 +99,9 @@ pub(super) fn cleanup(candidates: &[CleanupCandidate]) -> CleanupOutcome {
                 _ = outcome.record(project::remove_cache(&candidate.path, id));
             }
             CleanupKind::Temp(scope) => outcome.remove_scope(&candidate.path, scope),
+            CleanupKind::Logs => {
+                _ = outcome.record(crate::diagnostics::compact_logs(&candidate.path));
+            }
         }
     }
     outcome
@@ -122,43 +126,18 @@ pub(super) fn measure(candidate: &CleanupCandidate) -> io::Result<Option<FileSiz
         CleanupKind::Path => size_of(&candidate.path).map(Some),
         CleanupKind::Contents => owned_size(&candidate.path).map(Some),
         CleanupKind::TaggedCache(id) => project::measure_cache(&candidate.path, id),
-        CleanupKind::HeapDumps => heap_dumps(&candidate.path).map(|dumps| {
+        CleanupKind::HeapDumps => heaps::list(&candidate.path).map(|dumps| {
             let bytes = dumps.iter().map(|dump| dump.size.bytes()).sum();
             (!dumps.is_empty()).then_some(bytes)
         }),
         CleanupKind::Temp(scope) => scoped::measure(&candidate.path, scope),
+        CleanupKind::Logs => crate::diagnostics::reclaimable(&candidate.path),
     };
     match measured {
         Ok(bytes) => Ok(bytes.map(FileSize::from_bytes)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
-}
-
-struct HeapDump {
-    path: PathBuf,
-    size: FileSize,
-}
-
-fn heap_dumps(path: &Path) -> io::Result<Vec<HeapDump>> {
-    fs::read_dir(path)?
-        .map(|entry| heap_dump(&entry?))
-        .filter_map(Result::transpose)
-        .collect()
-}
-
-#[expect(
-    clippy::filetype_is_file,
-    reason = "a heap dump is a regular file; a pipe or device named `.hprof` is not one"
-)]
-fn heap_dump(entry: &fs::DirEntry) -> io::Result<Option<HeapDump>> {
-    if !entry.file_name().to_string_lossy().ends_with(".hprof") || !entry.file_type()?.is_file() {
-        return Ok(None);
-    }
-    Ok(Some(HeapDump {
-        path: entry.path(),
-        size: FileSize::from_bytes(entry.metadata()?.len()),
-    }))
 }
 
 fn remove_path(path: &Path) -> io::Result<u64> {
