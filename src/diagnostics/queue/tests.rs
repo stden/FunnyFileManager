@@ -57,6 +57,7 @@ fn flush_reports_queue_overflow_without_losing_accepted_records() {
     let logger = LogQueue {
         sender,
         dropped: Arc::default(),
+        directory: std::path::PathBuf::new(),
     };
     logger.record(Destination::Action, "first");
     logger.record(Destination::Action, "second");
@@ -126,6 +127,7 @@ fn a_stopped_writer_does_not_make_logging_or_flush_fail() {
     let logger = LogQueue {
         sender,
         dropped: Arc::default(),
+        directory: std::path::PathBuf::new(),
     };
     logger.record(Destination::Action, "after shutdown");
     logger.flush();
@@ -144,4 +146,19 @@ fn record_in_ignores_missing_queue_and_forwards_when_present() {
     let records = written.lock().unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].line, "delivered");
+}
+
+#[test]
+fn compact_trims_the_open_log_and_later_lines_still_append() {
+    let dir = tempfile::TempDir::new().expect("temp dir");
+    let logger = LogQueue::start(dir.path()).expect("logger");
+    logger.record(Destination::Action, &"y".repeat(80_000));
+    logger.flush();
+    let freed = logger.compact().expect("trim");
+    assert!(freed > 0, "an oversized log has to shrink");
+    logger.record(Destination::Action, "after-trim");
+    logger.flush();
+    let text = std::fs::read_to_string(dir.path().join("ffm_actions.log")).expect("log");
+    assert!(text.contains("after-trim"));
+    assert!(text.len() < 80_000);
 }

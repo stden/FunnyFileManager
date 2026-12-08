@@ -12,10 +12,7 @@ use super::{CandidateState, CleanupCandidate, CleanupKind, TempScope};
 pub(super) fn build_candidates() -> Vec<CleanupCandidate> {
     let home = crate::config::user_home();
     let home = home.as_deref();
-    let mut rows = vec![CleanupCandidate {
-        kind: CleanupKind::Contents,
-        ..candidate("Temp files", std::env::temp_dir())
-    }];
+    let mut rows = temporary_rows();
     if let Some(gradle) = gradle_home(home) {
         rows.push(candidate("Gradle caches", gradle.join("caches")));
     }
@@ -37,6 +34,21 @@ pub(super) fn build_candidates() -> Vec<CleanupCandidate> {
         });
     }
     rows
+}
+
+/// The temporary folder and the file manager's logs there. Both are absolute
+/// on every machine, so they do not depend on a home directory.
+fn temporary_rows() -> Vec<CleanupCandidate> {
+    vec![
+        CleanupCandidate {
+            kind: CleanupKind::Contents,
+            ..candidate("Temp files", std::env::temp_dir())
+        },
+        CleanupCandidate {
+            kind: CleanupKind::Logs,
+            ..candidate("FFM logs", std::env::temp_dir())
+        },
+    ]
 }
 
 #[cfg(windows)]

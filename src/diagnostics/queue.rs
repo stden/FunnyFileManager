@@ -1,7 +1,7 @@
 //! Bounded background log delivery; the input thread never waits on the sink.
 
 use std::{
-    io::{self, Write},
+    io,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -12,8 +12,12 @@ use std::{
     time::SystemTime,
 };
 
+mod file_sink;
+
 const CAPACITY: usize = 1_024;
 static LOGGER: OnceLock<Option<LogQueue>> = OnceLock::new();
+
+use file_sink::FileSink;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Destination {
@@ -42,11 +46,17 @@ impl Record {
 enum Message {
     Record(Record),
     Flush(mpsc::Sender<()>),
+    Compact(mpsc::Sender<io::Result<u64>>),
 }
 
 trait LogSink {
     fn write(&mut self, record: Record);
     fn flush(&mut self);
+
+    /// Close any open log and trim it. The default keeps a test sink unchanged.
+    fn compact(&mut self) -> io::Result<u64> {
+        Ok(0)
+    }
 }
 
 impl<F: FnMut(Record)> LogSink for F {
@@ -57,56 +67,17 @@ impl<F: FnMut(Record)> LogSink for F {
     fn flush(&mut self) {}
 }
 
-struct FileSink {
-    actions_path: PathBuf,
-    errors_path: PathBuf,
-    actions: Option<io::BufWriter<std::fs::File>>,
-    errors: Option<io::BufWriter<std::fs::File>>,
-}
-
-impl FileSink {
-    fn new(directory: &Path) -> Self {
-        Self {
-            actions_path: directory.join("ffm_actions.log"),
-            errors_path: directory.join("ffm_errors.log"),
-            actions: None,
-            errors: None,
-        }
-    }
-}
-
-impl LogSink for FileSink {
-    fn write(&mut self, record: Record) {
-        let (path, slot) = match record.destination {
-            Destination::Action => (&self.actions_path, &mut self.actions),
-            Destination::Error => (&self.errors_path, &mut self.errors),
-        };
-        if slot.is_none() {
-            *slot = super::open_log_file(path).map(io::BufWriter::new);
-        }
-        if let Some(writer) = slot.as_mut() {
-            super::write_log_line(writer, &record.line, record.captured);
-        }
-    }
-
-    fn flush(&mut self) {
-        if let Some(writer) = self.actions.as_mut() {
-            drop(writer.flush());
-        }
-        if let Some(writer) = self.errors.as_mut() {
-            drop(writer.flush());
-        }
-    }
-}
-
 struct LogQueue {
     sender: SyncSender<Message>,
     dropped: Arc<AtomicU64>,
+    directory: PathBuf,
 }
 
 impl LogQueue {
     fn start(directory: &Path) -> io::Result<Self> {
-        Self::with_sink(FileSink::new(directory))
+        let mut queue = Self::with_sink(FileSink::new(directory))?;
+        queue.directory = directory.to_path_buf();
+        Ok(queue)
     }
 
     fn with_sink(sink: impl LogSink + Send + 'static) -> io::Result<Self> {
@@ -118,7 +89,21 @@ impl LogQueue {
             .spawn(move || write_messages(&receiver, &losses, sink))?;
         // One process-lifetime writer; flush waits for its accepted records at exit.
         drop(worker);
-        Ok(Self { sender, dropped })
+        Ok(Self {
+            sender,
+            dropped,
+            directory: PathBuf::new(),
+        })
+    }
+
+    fn compact(&self) -> io::Result<u64> {
+        let (done, received) = mpsc::channel();
+        if self.sender.send(Message::Compact(done)).is_err() {
+            return Err(io::Error::other("Diagnostic log writer has stopped"));
+        }
+        received
+            .recv()
+            .unwrap_or_else(|_| Err(io::Error::other("Diagnostic log writer has stopped")))
     }
 
     fn record(&self, destination: Destination, line: &str) {
@@ -152,6 +137,10 @@ fn write_messages(receiver: &Receiver<Message>, dropped: &AtomicU64, mut sink: i
 fn handle_message(message: Message, dropped: &AtomicU64, sink: &mut impl LogSink) {
     match message {
         Message::Record(record) => sink.write(record),
+        Message::Compact(done) => {
+            // The caller may have stopped waiting; logging remains best effort.
+            done.send(sink.compact()).unwrap_or(());
+        }
         Message::Flush(done) => {
             let omitted = dropped.swap(0, Ordering::Relaxed);
             if omitted > 0 {
@@ -188,6 +177,13 @@ pub(super) fn flush() {
     if let Some(Some(logger)) = LOGGER.get() {
         logger.flush();
     }
+}
+
+/// Trim the logs when this process's writer owns `directory`. `None` leaves
+/// the caller to trim files the writer does not have open.
+pub(super) fn compact_owned(directory: &Path) -> Option<io::Result<u64>> {
+    let logger = LOGGER.get().and_then(Option::as_ref)?;
+    (logger.directory == directory).then(|| logger.compact())
 }
 
 #[cfg(test)]

@@ -168,9 +168,18 @@ fn a_tool_variable_that_is_not_absolute_falls_back_to_the_default_folder() {
 }
 
 #[test]
+fn the_ffm_logs_row_names_the_logs_in_the_temporary_folder() {
+    let dialog = DiskCleanupDialog::new();
+    let logs = row(&dialog, "FFM logs");
+    assert_eq!(logs.kind, CleanupKind::Logs);
+    assert_eq!(logs.path, std::env::temp_dir());
+}
+
+#[test]
 fn a_row_starts_ticked_only_when_what_it_removes_is_temporary() {
     assert!(CleanupKind::Contents.starts_checked());
     assert!(CleanupKind::HeapDumps.starts_checked());
+    assert!(CleanupKind::Logs.starts_checked());
     assert!(!CleanupKind::Path.starts_checked());
     assert!(CleanupKind::Temp(TempScope::MavenPartialDownloads).starts_checked());
     assert!(CleanupKind::Temp(TempScope::GradleDaemonLogs).starts_checked());

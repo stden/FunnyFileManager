@@ -11,8 +11,10 @@ use std::sync::OnceLock;
 use crossterm::event::KeyCode;
 
 mod interaction;
+mod logs;
 mod queue;
 pub use interaction::Interaction;
+pub use logs::{compact_logs, reclaimable};
 
 /// Whether a run with no `FFM_LOG` logs: the file manager itself does (see
 /// [`log_by_default`]); a test or a tool built on the library does not.

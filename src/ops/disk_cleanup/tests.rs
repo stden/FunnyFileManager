@@ -8,6 +8,7 @@ use crate::models::{CleanupField, FileSize, Overlay};
 use crate::test_support::disk_cleanup::{app, candidate, dialog, heap_dumps, run};
 
 mod deletion;
+mod logs;
 mod measurement;
 mod project;
 mod temp_folder;

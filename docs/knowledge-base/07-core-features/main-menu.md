@@ -60,8 +60,13 @@ under `daemon/` (the registry and the running daemon's state stay); and
 removes a symbolic link, and it enters a folder only where its pattern says so.
 The **Temp files** row still empties the whole temporary folder, which also
 holds other tools' scratch folders; it never removes the folder itself or
-another user's files. The row that measures `target` resolves it against the
-active panel's folder. Open Disk cleanup from a local panel.
+another user's files. **FFM logs** trims `ffm_actions.log` and `ffm_errors.log`
+in that same folder: each file keeps its newest 64 KiB, starting on a line
+boundary, and the file stays so the running session can keep appending. A log
+that is already that small adds nothing, and the row is absent until trimming
+would free space. A symbolic link or a file with another hard link is skipped.
+The row that measures `target` resolves it against the active panel's folder.
+Open Disk cleanup from a local panel.
 
 For the active folder, the checklist offers a separate **Tagged project cache**
 row for each immediate subdirectory with a valid `CACHEDIR.TAG`. Selecting a
