@@ -25,6 +25,27 @@ impl RawHttpOptions {
     }
 }
 
+enum ValueFlag {
+    Http,
+    Path,
+    Token,
+    AllowHost,
+    AllowOrigin,
+}
+
+impl ValueFlag {
+    fn parse(key: &str) -> Option<Self> {
+        match key {
+            "--http" => Some(Self::Http),
+            "--path" => Some(Self::Path),
+            "--token" => Some(Self::Token),
+            "--allow-host" => Some(Self::AllowHost),
+            "--allow-origin" => Some(Self::AllowOrigin),
+            _ => None,
+        }
+    }
+}
+
 pub(super) fn apply_value_flag(
     arg: &str,
     args: &[String],
@@ -34,21 +55,22 @@ pub(super) fn apply_value_flag(
     let (key, inline) = arg
         .split_once('=')
         .map_or((arg, None), |(k, v)| (k, Some(v)));
-    match key {
-        "--http" => opts.http = Some(take_optional_addr(inline, args, index)?),
-        "--path" => opts.path = take_value(key, inline, args, index)?,
-        "--token" => opts.token = non_empty(Some(take_value(key, inline, args, index)?)),
-        "--allow-host" => push_list_item(
+    let flag = ValueFlag::parse(key)
+        .ok_or_else(|| format!("unknown argument `{arg}`; pass --help for usage"))?;
+    match flag {
+        ValueFlag::Http => opts.http = Some(take_optional_addr(inline, args, index)?),
+        ValueFlag::Path => opts.path = take_value(key, inline, args, index)?,
+        ValueFlag::Token => opts.token = non_empty(Some(take_value(key, inline, args, index)?)),
+        ValueFlag::AllowHost => push_list_item(
             &mut opts.allowed_hosts,
             key,
             &take_value(key, inline, args, index)?,
         )?,
-        "--allow-origin" => push_list_item(
+        ValueFlag::AllowOrigin => push_list_item(
             &mut opts.allowed_origins,
             key,
             &take_value(key, inline, args, index)?,
         )?,
-        _ => return Err(format!("unknown argument `{arg}`; pass --help for usage")),
     }
     Ok(())
 }

@@ -164,7 +164,10 @@ fn protocol(fs_protocol: Option<String>, ftps: Option<String>) -> Result<Protoco
     let encrypted = ftps.is_some_and(|mode| !matches!(mode.trim(), "" | "0"));
     Ok(match protocol {
         Protocol::Ftp if encrypted => Protocol::Ftps,
-        other => other,
+        Protocol::Ftp => Protocol::Ftp,
+        Protocol::Ftps => Protocol::Ftps,
+        Protocol::Sftp => Protocol::Sftp,
+        Protocol::Scp => Protocol::Scp,
     })
 }
 

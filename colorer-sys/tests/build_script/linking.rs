@@ -8,7 +8,7 @@
 //! Unix names were the default on every target — and either mistake is
 //! LNK1181 on the first machine that actually links the engine.
 
-use super::super::build_logic::{default_link_libs, vcpkg_lib_dir};
+use super::super::build_logic::{default_link_libs, vcpkg_lib_dir, LinkPlatform};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -137,9 +137,13 @@ fn default_library_names_follow_the_target() {
     // `ffm.cmd colorer` builds with vcpkg on, so these defaults must match
     // what that build installs or the link dies with LNK1181.
     assert_eq!(
-        default_link_libs("windows"),
+        default_link_libs(LinkPlatform::from_target_os("windows")),
         "icuuc,icuin,icudt,libxml2,zlib"
     );
-    assert_eq!(default_link_libs("linux"), "icuuc,icui18n,icudata,xml2,z");
-    assert_eq!(default_link_libs("macos"), "icuuc,icui18n,icudata,xml2,z");
+    for target_os in ["linux", "macos", ""] {
+        assert_eq!(
+            default_link_libs(LinkPlatform::from_target_os(target_os)),
+            "icuuc,icui18n,icudata,xml2,z"
+        );
+    }
 }

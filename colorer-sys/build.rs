@@ -28,7 +28,7 @@ mod build_logic;
 #[path = "tests/build_script/tests.rs"]
 mod tests;
 
-use build_logic::locate_in;
+use build_logic::{locate_in, LinkPlatform};
 
 /// A Colorer-library that can actually be linked: headers, the generated
 /// `Features.h`, and the archive itself.
@@ -140,7 +140,8 @@ fn link_dependencies(found: &Found) {
     // on; the link must follow the target, which cargo hands over in the
     // CARGO_CFG_TARGET_* variables.
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if target_os == "windows" {
+    let platform = LinkPlatform::from_target_os(&target_os);
+    if platform == LinkPlatform::Windows {
         if let Some(dir) = build_logic::vcpkg_lib_dir(&found.lib_dir) {
             println!("cargo:rustc-link-search=native={}", dir.display());
         }
@@ -151,7 +152,7 @@ fn link_dependencies(found: &Found) {
     // forcing a patch to this file.
     println!("cargo:rerun-if-env-changed=COLORER_LINK_LIBS");
     let libs = env::var("COLORER_LINK_LIBS")
-        .unwrap_or_else(|_| build_logic::default_link_libs(&target_os).to_owned());
+        .unwrap_or_else(|_| build_logic::default_link_libs(platform).to_owned());
     // `dylib`, not `static`: on Unix these are the distribution's shared
     // libraries, and vcpkg's default triplets build DLLs, so the `.lib` files
     // in the directory added above are import libraries. Only `colorer` itself

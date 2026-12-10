@@ -37,6 +37,21 @@ pub fn locate_in(
     None
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum LinkPlatform {
+    Windows,
+    Other,
+}
+
+impl LinkPlatform {
+    pub(super) fn from_target_os(target_os: &str) -> Self {
+        match target_os {
+            "windows" => Self::Windows,
+            _ => Self::Other,
+        }
+    }
+}
+
 /// The libraries Colorer needs, named as the target's usual packager names
 /// them. Colorer uses ICU for strings and regexes, libxml2 to read HRC and
 /// HRD, and zlib for packed catalogs. A Unix system install calls them
@@ -44,11 +59,10 @@ pub fn locate_in(
 /// against, Windows having no system copies — calls them
 /// `icuin`/`icudt`/`libxml2`/`zlib`. The wrong set fails the link with
 /// LNK1181 or `cannot find -l`, so the default has to follow the target.
-pub fn default_link_libs(target_os: &str) -> &'static str {
-    if target_os == "windows" {
-        "icuuc,icuin,icudt,libxml2,zlib"
-    } else {
-        "icuuc,icui18n,icudata,xml2,z"
+pub(super) fn default_link_libs(platform: LinkPlatform) -> &'static str {
+    match platform {
+        LinkPlatform::Windows => "icuuc,icuin,icudt,libxml2,zlib",
+        LinkPlatform::Other => "icuuc,icui18n,icudata,xml2,z",
     }
 }
 
