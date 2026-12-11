@@ -32,11 +32,16 @@ fn a_finished_program_waits_for_a_key_before_the_panels_resume() {
     assert!(contains(&ffm.screen, b"program-completed"));
     assert!(contains(&ffm.screen, b"exit status: 7"));
     resume_panels(&mut ffm);
-    ffm.type_keys(b":mkdir resumed\r");
+    ffm.screen.clear();
+    // Quoting keeps the directory name out of the command echo. It appears
+    // uninterrupted only when the panels have refreshed after mkdir exits.
+    ffm.type_keys(b":mkdir resume'd'\r");
     assert!(
-        ffm.wait_for(PATIENCE, |ffm| ffm.work().join("resumed").is_dir())
-            .is_some(),
-        "the pause must consume the key before the next command"
+        ffm.wait_for(PATIENCE, |ffm| {
+            ffm.work().join("resumed").is_dir() && contains(&ffm.screen, b"resumed")
+        })
+        .is_some(),
+        "the panels must show the directory created after the pause"
     );
     assert!(ffm.quit().expect("normal exit").success());
 }

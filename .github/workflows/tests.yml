@@ -795,9 +795,8 @@ jobs:
       - name: Install Rust (rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
 
-      # cargo-mutants builds in a copy of the tree, without its target/; the
-      # CARGO_TARGET_DIR of each step below puts the build where this cache
-      # saves it, one target dir per crate.
+      # Each mutation run puts its build artifacts in the cached target
+      # directory for its crate.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: mutants
@@ -865,7 +864,9 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           status=0
-          cargo mutants --in-diff "$RUNNER_TEMP/pr-mcp.diff" --jobs 1 --shard "$SHARD" \
+          # MCP tests include shared fixtures from ../tests/support. Each shard
+          # has its own checkout of the complete repository.
+          cargo mutants --in-place --in-diff "$RUNNER_TEMP/pr-mcp.diff" --shard "$SHARD" \
             --output "$RUNNER_TEMP/mutants-mcp" || status=$?
           python3 ../scripts/mutants_verdict.py "$status" "$RUNNER_TEMP/mutants-mcp/mutants.out"
 
