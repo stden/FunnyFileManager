@@ -38,7 +38,7 @@ pub fn locate_in(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum LinkPlatform {
+pub enum LinkPlatform {
     Windows,
     Other,
 }
@@ -59,7 +59,7 @@ impl LinkPlatform {
 /// against, Windows having no system copies — calls them
 /// `icuin`/`icudt`/`libxml2`/`zlib`. The wrong set fails the link with
 /// LNK1181 or `cannot find -l`, so the default has to follow the target.
-pub(super) fn default_link_libs(platform: LinkPlatform) -> &'static str {
+pub const fn default_link_libs(platform: LinkPlatform) -> &'static str {
     match platform {
         LinkPlatform::Windows => "icuuc,icuin,icudt,libxml2,zlib",
         LinkPlatform::Other => "icuuc,icui18n,icudata,xml2,z",

@@ -195,3 +195,5 @@ fn transfer_and_connect_protocol_guard_execute_through_jobs() {
     };
     assert!(jobs::execute(&connect).is_err());
 }
+
+mod s3;

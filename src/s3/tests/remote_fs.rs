@@ -98,3 +98,5 @@ fn mkdir_rmdir_rename_replace_and_chmod_behave_for_s3() {
         .chmod(&rp("/alpha/b.txt"), UnixMode::from_mode(0o644))
         .is_ok());
 }
+
+mod errors;

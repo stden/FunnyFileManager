@@ -182,3 +182,9 @@ fn a_failed_step_keeps_its_reason_in_the_status_and_the_transcript() {
         "{transcript:?}"
     );
 }
+
+#[test]
+fn apt_cache_cleanup_offers_no_command() {
+    let (_temp, _app, plan) = fixture();
+    assert_eq!(PackageJob::ClearCaches(vec![plan]).description(), "");
+}

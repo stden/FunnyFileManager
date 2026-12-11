@@ -31,13 +31,10 @@ impl DriveStatus {
 
 impl fmt::Display for DriveStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(msg) = self.path_message() {
-            return write!(f, "{msg}");
-        }
         match self {
             Self::OpenFailed { error } => write!(f, "Failed to open drive: {error}"),
             Self::S3ProfileSelected(profile) => write!(f, "S3 profile '{profile}' — connecting"),
-            Self::ChangedTo(_) => Ok(()),
+            Self::ChangedTo(_) => self.path_message().ok_or(fmt::Error)?.fmt(f),
         }
     }
 }

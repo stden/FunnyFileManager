@@ -102,9 +102,7 @@ fn listed(
     path: crate::models::RemotePath,
     entries: Vec<crate::models::DirEntry>,
 ) {
-    let Some(side) = connect_target_panel(app, target, link) else {
-        return;
-    };
+    let side = connect_target_panel(app, target, link);
     if let PanelKind::Remote(panel) = &mut app.panel_mut(side).kind {
         let shown = panel.show(path, entries);
         let prefix = if matches!(target, RemoteTarget::S3Connect { .. })
@@ -123,40 +121,21 @@ fn connect_target_panel(
     app: &mut App,
     target: &RemoteTarget,
     link: crate::remote::RemoteLink,
-) -> Option<PanelSide> {
+) -> PanelSide {
     match target {
         RemoteTarget::Connect { side, session } | RemoteTarget::DirectConnect { side, session } => {
             app.panel_mut(*side).kind =
                 PanelKind::Remote(Box::new(RemotePanel::new(session.clone(), link)));
-            Some(*side)
+            *side
         }
         RemoteTarget::S3Connect { side, profile } => {
-            let Ok(session) = s3_session_name(profile) else {
-                super::fail(app, "Invalid S3 profile name");
-                return None;
-            };
+            let session = crate::models::SessionName::for_s3_profile(profile);
             app.panel_mut(*side).kind =
                 PanelKind::Remote(Box::new(RemotePanel::new(session, link)));
-            Some(*side)
+            *side
         }
-        RemoteTarget::Panel { side, .. } => Some(*side),
+        RemoteTarget::Panel { side, .. } => *side,
     }
-}
-
-fn s3_session_name(
-    profile: &str,
-) -> Result<crate::models::SessionName, crate::models::InvalidField> {
-    let sanitized: String = profile
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(200)
-        .collect();
-    let label = if sanitized.trim().is_empty() {
-        "s3".to_owned()
-    } else {
-        format!("s3:{sanitized}")
-    };
-    crate::models::SessionName::new(&label)
 }
 
 #[cfg(test)]

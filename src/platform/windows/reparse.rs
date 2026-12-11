@@ -22,15 +22,16 @@ const MAX_REPARSE_BUFFER: usize = 16 * 1024;
 /// Returns `true` when `path` is a file that can be launched without opening
 /// Microsoft Store's uninstalled Python redirector placeholder.
 pub fn is_runnable_executable(path: &Path) -> bool {
-    if !path.is_file() {
-        return false;
-    }
     let Ok(metadata) = fs::symlink_metadata(path) else {
         return false;
     };
     if (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) == 0 {
-        return true;
+        return metadata.is_file();
     }
+    path.is_file() && supported_link(path)
+}
+
+fn supported_link(path: &Path) -> bool {
     read_reparse_buffer(path).is_none_or(|buffer| !is_uninstalled_appexeclink(&buffer))
 }
 

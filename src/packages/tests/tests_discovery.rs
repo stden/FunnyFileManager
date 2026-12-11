@@ -19,7 +19,15 @@ fn discovery_requires_an_executable_for_the_requested_manager() {
     let plan = discover(Manager::Brew, &[temp.path().to_owned()]).expect("brew");
     assert_eq!(plan.manager, Manager::Brew);
     assert_eq!(plan.description(), "brew update && brew upgrade");
+    #[cfg(unix)]
+    assert_eq!(
+        discovery::platform_plans(&[temp.path().into()])
+            .first()
+            .map(|plan| plan.manager),
+        Some(Manager::Brew)
+    );
     assert!(discover(Manager::Chocolatey, &[temp.path().to_owned()]).is_none());
+    assert!(discover(Manager::Mise, &[temp.path().to_owned()]).is_none());
 }
 
 /// Discovery decides the elevation, so the dialog can show it before anything

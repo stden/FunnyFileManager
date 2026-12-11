@@ -74,3 +74,15 @@ fn backspace_in_remote_panel_requests_parent_directory() {
         crate::models::remote_work::RemoteTask::List { path, .. } if path.as_str() == "/var"
     ));
 }
+
+#[test]
+fn backspace_shortens_the_query_without_queuing_a_listing() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_in(dir.path());
+    app.quick_search.push('x');
+    app.quick_search.push('y');
+    super::backspace(&mut app);
+    assert!(app.remote_requests.take().is_none());
+    super::backspace(&mut app);
+    assert!(app.remote_requests.take().is_none());
+}

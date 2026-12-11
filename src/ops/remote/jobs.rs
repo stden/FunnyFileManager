@@ -41,25 +41,14 @@ pub fn execute(task: &RemoteTask) -> Result<RemoteOutcome, RemoteError> {
 fn connect(session: &Session, credentials: &Credentials) -> Result<RemoteOutcome, RemoteError> {
     let link = RemoteLink::new(crate::remote::connect_with(session, credentials)?);
     let path = session.remote_dir.clone().unwrap_or_else(RemotePath::root);
-    let entries = link.lock().list(&path)?;
-    Ok(RemoteOutcome::Listed {
-        link,
-        path,
-        entries,
-    })
+    list(&link, &path)
 }
 
 fn connect_s3(profile: &str) -> Result<RemoteOutcome, RemoteError> {
     #[cfg(feature = "s3")]
     {
         let link = RemoteLink::new(crate::s3::connect_remote(profile)?);
-        let path = RemotePath::root();
-        let entries = link.lock().list(&path)?;
-        Ok(RemoteOutcome::Listed {
-            link,
-            path,
-            entries,
-        })
+        list(&link, &RemotePath::root())
     }
     #[cfg(not(feature = "s3"))]
     {

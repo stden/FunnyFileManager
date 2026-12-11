@@ -70,3 +70,20 @@ fn read_parent_handles_missing_parent_metadata() -> io::Result<()> {
     assert_eq!(parent.modified, Modified::UNKNOWN);
     Ok(())
 }
+
+#[test]
+fn a_network_directory_is_listed_without_queueing_git_probes() -> io::Result<()> {
+    let dir = TempDir::new()?;
+    fs::create_dir_all(dir.path().join("repo").join(".git"))?;
+    let outcome = reading::read_location(dir.path(), &[], None, |_| false, true)?;
+    assert!(outcome
+        .listing
+        .entries
+        .iter()
+        .any(|entry| entry.name == "repo"));
+    assert_eq!(
+        outcome.listing.metadata.dirty_probe,
+        crate::models::DirtyProbe::Complete
+    );
+    Ok(())
+}

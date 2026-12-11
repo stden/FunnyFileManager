@@ -63,9 +63,6 @@ impl ArchiveStatus {
 
 impl fmt::Display for ArchiveStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(msg) = self.path_message() {
-            return write!(f, "{msg}");
-        }
         match self {
             Self::ExtractedWithErrors {
                 done,
@@ -76,7 +73,9 @@ impl fmt::Display for ArchiveStatus {
                 "Extracted {done} of {total} {}, first error: {first_error}",
                 archive_noun(*total)
             ),
-            Self::Extracted { .. } | Self::Added { .. } => Ok(()),
+            Self::Extracted { .. } | Self::Added { .. } => {
+                self.path_message().ok_or(fmt::Error)?.fmt(f)
+            }
         }
     }
 }

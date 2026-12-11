@@ -32,3 +32,22 @@ fn a_worker_whose_results_are_dropped_stops_taking_requests() {
         thread::sleep(Duration::from_millis(1));
     }
 }
+
+#[test]
+fn missing_distribution_root_reports_which_path_could_not_be_opened() {
+    struct Missing(std::path::PathBuf);
+    impl WslBackend for Missing {
+        fn execute(&self, _: &WslOperation) -> Result<WslOutput, String> {
+            Ok(WslOutput::Root(self.0.clone()))
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let request = WslRequest {
+        id: WslRequestId::new(1),
+        operation: WslOperation::Refresh,
+        description_names: Vec::new(),
+    };
+    let path = dir.path().join("missing-root");
+    let result = execute_request(&Missing(path.clone()), &request);
+    assert!(matches!(result, Err(error) if error.contains(path.to_str().unwrap())));
+}

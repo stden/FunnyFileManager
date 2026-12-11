@@ -44,9 +44,10 @@ pub(super) fn measure_one_with_cancel(
         app.set_status(Status::CommandOutput(
             "Directory size scan cancelled".to_owned(),
         ));
-    } else if let Some((_, size)) = sizes.first() {
-        app.get_active_panel()
-            .set_directory_size_at(selected, *size);
+    } else {
+        for (_, size) in sizes {
+            app.get_active_panel().set_directory_size_at(selected, size);
+        }
     }
 }
 
@@ -90,10 +91,8 @@ fn spawn_worker<'scope, 'env>(
             let Some((name, path)) = targets.get(index) else {
                 break;
             };
-            let Some(stats) = crate::stats::analyse_cancellable(path, cancelled) else {
-                break;
-            };
-            if tx.send((name.clone(), stats.total)).is_err() {
+            let stats = crate::stats::analyse_cancellable(path, cancelled);
+            if stats.is_none_or(|stats| tx.send((name.clone(), stats.total)).is_err()) {
                 break;
             }
         }
@@ -117,3 +116,6 @@ fn collect_results(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

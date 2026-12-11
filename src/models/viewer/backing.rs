@@ -145,3 +145,6 @@ pub(super) const fn next_encoding(current: TextEncoding) -> TextEncoding {
         TextEncoding::Windows1252 => TextEncoding::Utf8,
     }
 }
+
+#[cfg(test)]
+mod tests;

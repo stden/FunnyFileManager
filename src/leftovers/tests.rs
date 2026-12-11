@@ -117,3 +117,11 @@ fn target_is_only_touched_with_the_target_option() {
     run_in(root, options(Mode::Apply, true), &mut Vec::<u8>::new()).expect("run");
     assert!(!root.join("target").exists());
 }
+
+#[test]
+fn the_cli_reports_a_listing_it_cannot_write() {
+    let mut err = Vec::new();
+    let mut full = &mut [][..];
+    assert_eq!(run_cli(&[], &mut full, &mut err), ExitCode::FAILURE);
+    assert!(err.starts_with(b"ffm: "));
+}

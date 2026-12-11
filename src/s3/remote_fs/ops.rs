@@ -69,13 +69,8 @@ async fn fetch_object_bytes(
         .send()
         .await
         .map_err(|_err| RemoteError::Failed("S3 download failed"))?;
-    if resp
-        .content_length()
-        .is_some_and(|len| u64::try_from(len).unwrap_or(u64::MAX) > MAX_S3_OBJECT_BYTES)
-    {
-        return Err(RemoteError::InvalidInput(
-            "S3 object exceeds 100 MiB download limit",
-        ));
+    if let Some(len) = resp.content_length() {
+        check_download_size(u64::try_from(len).unwrap_or(u64::MAX))?;
     }
     let data = resp
         .body
@@ -83,12 +78,17 @@ async fn fetch_object_bytes(
         .await
         .map_err(|_err| RemoteError::Failed("S3 response stream failed"))?;
     let bytes = data.into_bytes().to_vec();
-    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_S3_OBJECT_BYTES {
+    check_download_size(u64::try_from(bytes.len()).unwrap_or(u64::MAX))?;
+    Ok(bytes)
+}
+
+fn check_download_size(len: u64) -> Result<(), RemoteError> {
+    if len > MAX_S3_OBJECT_BYTES {
         return Err(RemoteError::InvalidInput(
             "S3 object exceeds 100 MiB download limit",
         ));
     }
-    Ok(bytes)
+    Ok(())
 }
 
 pub(super) fn upload_stream(
@@ -177,3 +177,6 @@ pub(super) fn move_object(
     client.delete_object(src_bucket, src_key)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

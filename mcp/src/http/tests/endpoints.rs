@@ -1,4 +1,5 @@
 use serde_json::json;
+use tracing::instrument::WithSubscriber as _;
 
 use super::*;
 
@@ -145,9 +146,10 @@ async fn serve_binds_ephemeral_port_and_cancels() {
     };
     let cancel = CancellationToken::new();
     let server = FfmServer::with_config(dir.path().to_path_buf(), false, false);
+    let subscriber = tracing_subscriber::fmt().with_test_writer().finish();
     let task = tokio::spawn({
         let cancel = cancel.clone();
-        async move { serve(server, config, cancel).await }
+        async move { serve(server, config, cancel).await }.with_subscriber(subscriber)
     });
     tokio::task::yield_now().await;
     cancel.cancel();

@@ -33,10 +33,18 @@ impl Drop for EventHandle {
 }
 
 /// Queries up to `limit` newest Critical, Error, and Warning events from the `System` channel.
-#[allow(unsafe_code, reason = "Windows Event Log has no Rust std API")]
 pub fn query_system_events(limit: usize) -> io::Result<Vec<RawEvent>> {
-    let channel = nul_terminated("System".as_ref())?;
-    let query_text = nul_terminated("*[System[(Level=1 or Level=2 or Level=3)]]".as_ref())?;
+    query_events(
+        "System",
+        "*[System[(Level=1 or Level=2 or Level=3)]]",
+        limit,
+    )
+}
+
+#[allow(unsafe_code, reason = "Windows Event Log has no Rust std API")]
+fn query_events(channel: &str, filter: &str, limit: usize) -> io::Result<Vec<RawEvent>> {
+    let channel = nul_terminated(channel.as_ref())?;
+    let query_text = nul_terminated(filter.as_ref())?;
     let flags = EvtQueryChannelPath | EvtQueryReverseDirection;
     // SAFETY: Both pointers are NUL-terminated UTF-16 buffers.
     let raw_query = unsafe { EvtQuery(0, channel.as_ptr(), query_text.as_ptr(), flags) };
@@ -103,17 +111,9 @@ fn render_xml_call(event: EVT_HANDLE, bytes: u32, ptr: *mut u16, size: &mut u32)
 }
 
 fn render_xml(event: EVT_HANDLE) -> io::Result<String> {
-    let mut size: u32 = 0;
-    let _ = render_xml_call(event, 0, null_mut(), &mut size);
-    if size == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    let mut buffer = vec![0_u16; usize::try_from(size).unwrap_or(0).div_ceil(2)];
-    let bytes = u32::try_from(buffer.len() * 2).map_err(io::Error::other)?;
-    if !render_xml_call(event, bytes, buffer.as_mut_ptr(), &mut size) {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(decode_nul_wide(&buffer))
+    read_wide_output(2, |bytes, buffer, size| {
+        render_xml_call(event, bytes, buffer, size)
+    })
 }
 
 #[allow(
@@ -161,19 +161,28 @@ fn format_msg_call(
 }
 
 fn read_formatted_message(meta: EVT_HANDLE, event: EVT_HANDLE) -> String {
-    let mut size: u32 = 0;
-    let _ = format_msg_call(meta, event, 0, null_mut(), &mut size);
-    let Ok(capacity) = usize::try_from(size) else {
-        return String::new();
-    };
-    if capacity == 0 {
-        return String::new();
+    read_wide_output(1, |chars, buffer, size| {
+        format_msg_call(meta, event, chars, buffer, size)
+    })
+    .unwrap_or_default()
+}
+
+// EvtRender reports bytes, and EvtFormatMessage reports UTF-16 code units.
+fn read_wide_output(
+    units_per_word: u32,
+    mut read: impl FnMut(u32, *mut u16, &mut u32) -> bool,
+) -> io::Result<String> {
+    let mut size = 0;
+    read(0, null_mut(), &mut size);
+    if size == 0 {
+        return Err(io::Error::last_os_error());
     }
-    let mut buffer = vec![0_u16; capacity];
-    if !format_msg_call(meta, event, size, buffer.as_mut_ptr(), &mut size) {
-        return String::new();
+    let words = usize::try_from(size.div_ceil(units_per_word)).map_err(io::Error::other)?;
+    let mut buffer = vec![0_u16; words];
+    if !read(size, buffer.as_mut_ptr(), &mut size) {
+        return Err(io::Error::last_os_error());
     }
-    decode_nul_wide(&buffer)
+    Ok(decode_nul_wide(&buffer))
 }
 
 #[cfg(test)]

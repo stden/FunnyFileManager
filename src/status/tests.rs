@@ -6,6 +6,7 @@ mod legacy_commands;
 mod legacy_editor_and_platform;
 mod legacy_file_ops;
 mod path_message;
+mod typed;
 
 #[test]
 fn console_start_status_reports_launch_without_claiming_completion() {

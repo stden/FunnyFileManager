@@ -19,3 +19,10 @@ fn computer_name_and_cpu_load_percent_return_valid_values() -> io::Result<()> {
     assert!((0.0..=100.0).contains(&pct));
     Ok(())
 }
+
+#[test]
+fn unchanged_counters_are_idle_and_a_short_name_buffer_reports_the_os_error() {
+    assert_eq!(load_between((7, 10, 5), (7, 10, 5)), 0.0);
+    assert_eq!(load_between((7, 10, 5), (9, 14, 9)), 75.0);
+    assert!(read_computer_name(&mut [0]).is_err());
+}

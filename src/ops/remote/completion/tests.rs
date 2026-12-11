@@ -21,3 +21,19 @@ fn listed_ignores_panel_target_when_panel_is_no_longer_remote() {
 
     assert_eq!(app.left_panel.kind, PanelKind::Files);
 }
+
+#[test]
+fn empty_s3_profile_uses_a_printable_default_title() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let mut app = app_in(dir.path());
+    let link = RemoteLink::new(Box::new(FakeRemoteFs::with_files(&[])));
+    let target = RemoteTarget::S3Connect {
+        side: PanelSide::Left,
+        profile: "\n ".into(),
+    };
+    super::listed(&mut app, &target, link, RemotePath::root(), Vec::new());
+    let PanelKind::Remote(panel) = &app.left_panel.kind else {
+        panic!("remote panel");
+    };
+    assert_eq!(panel.session().as_str(), "s3");
+}

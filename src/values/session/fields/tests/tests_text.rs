@@ -117,3 +117,13 @@ fn a_user_is_any_printable_text_but_a_leading_dash() {
         Err(invalid(Field::User, Problem::LeadingDash))
     );
 }
+
+#[test]
+fn labels_for_s3_profiles_are_printable_and_bounded() {
+    assert_eq!(SessionName::for_s3_profile("\n\t").as_str(), "s3");
+    assert_eq!(SessionName::for_s3_profile("de\tmo ").as_str(), "s3:demo");
+    assert_eq!(
+        SessionName::for_s3_profile(&"a".repeat(300)).as_str().len(),
+        203
+    );
+}

@@ -169,11 +169,11 @@ impl WindowedFile {
         encoding: TextEncoding,
         tab_size: usize,
     ) -> io::Result<Vec<String>> {
-        if self.text_index.is_none() {
-            self.text_index = Some(LineIndex::build(&mut self.file, self.size)?);
-        }
-        let Some(index) = &self.text_index else {
-            return Ok(Vec::new());
+        let index = match self.text_index {
+            Some(ref index) => index,
+            None => self
+                .text_index
+                .insert(LineIndex::build(&mut self.file, self.size)?),
         };
         let (cp_line, cp_offset) = index.checkpoint_before(start_line);
         let end_line = start_line.saturating_add(count);

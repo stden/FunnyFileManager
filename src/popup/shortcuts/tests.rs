@@ -50,3 +50,20 @@ fn shortcuts_dialog_navigates_sets_jumps_and_forgets_slots() {
     process_popup_input(&mut app, key(KeyCode::Enter));
     assert!(matches!(app.overlay, Overlay::FolderShortcuts(_)));
 }
+
+#[test]
+fn navigation_keys_move_to_both_ends_and_back_up_one_slot() {
+    let mut app = App::new().expect("app");
+    assert!(!super::process(
+        &mut app,
+        KeyCode::Home,
+        crossterm::event::KeyModifiers::NONE
+    ));
+    crate::ops::shortcuts::open(&mut app);
+    for (keycode, index) in [(KeyCode::End, 9), (KeyCode::Up, 8), (KeyCode::Home, 0)] {
+        process_popup_input(&mut app, key(keycode));
+        assert!(
+            matches!(app.overlay, Overlay::FolderShortcuts(ref dialog) if dialog.cursor == index)
+        );
+    }
+}

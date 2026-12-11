@@ -26,7 +26,6 @@ pub(super) fn more_button_key(overlay: &mut Overlay, index: usize) -> Option<Key
             2 => KeyCode::Delete,
             _ => KeyCode::Esc,
         })),
-        Overlay::Filter(_) => Some(plain(KeyCode::Enter)),
         _ => None,
     }
 }

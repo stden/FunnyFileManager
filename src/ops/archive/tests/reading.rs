@@ -86,3 +86,21 @@ fn a_plain_file_is_not_an_archive_to_list_or_test() {
     );
     assert!(test_archive(&plain).is_err());
 }
+
+#[test]
+fn zip_tools_use_the_corresponding_infozip_flags() {
+    let archive = Path::new("example.zip");
+    let tool = super::super::tool::Tool::for_archive(archive).unwrap();
+    for (run, flags) in [
+        (tool.names(archive), "-Z1"),
+        (tool.details(archive), "-Z"),
+        (tool.listing(archive), "-l"),
+        (tool.check(archive), "-tq"),
+    ] {
+        assert_eq!(run.command_line(), format!("unzip {flags} example.zip"));
+    }
+    assert_eq!(
+        tool.unpack(archive, Path::new("out")).command_line(),
+        "unzip -oq example.zip -d out"
+    );
+}

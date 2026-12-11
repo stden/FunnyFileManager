@@ -17,6 +17,7 @@ use crate::search::{SearchField, SearchPrompt};
 use crate::WritableTestBackend;
 
 mod apply;
+mod bookmarks;
 mod buttons;
 mod disk_cleanup;
 mod duplicates;

@@ -97,3 +97,14 @@ fn viewer_commands_do_not_close_an_unrelated_overlay() {
     apply(&mut app, ViewerCommand::Close);
     assert!(matches!(app.overlay, Overlay::Help));
 }
+
+#[test]
+fn shift_f8_cycles_the_viewed_file_encoding() {
+    let mut app = App::new().unwrap();
+    app.set_overlay(Overlay::Viewer(Viewer::file("message".into(), b"hello")));
+    assert!(process(&mut app, KeyCode::F(8), KeyModifiers::SHIFT));
+    assert_eq!(
+        app.get_viewer().unwrap().viewed_file().unwrap().encoding,
+        crate::encoding::TextEncoding::Utf8Bom
+    );
+}

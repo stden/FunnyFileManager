@@ -125,3 +125,18 @@ fn reclaimable_is_none_when_nothing_would_be_freed() {
 
     assert_eq!(reclaimable(dir.path()).expect("size"), None);
 }
+
+#[test]
+fn log_path_errors_leave_the_original_bytes_alone() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join(ACTION_LOG);
+    fs::write(&path, "original").unwrap();
+    assert!(reclaimable(&dir.path().join("invalid\0path")).is_err());
+    assert!(super::write_tail(&path, 4, b"tail").is_err());
+    assert_eq!(fs::read(path).unwrap(), b"original");
+    #[cfg(unix)]
+    assert_eq!(
+        super::open_read(dir.path()).unwrap_err().kind(),
+        std::io::ErrorKind::InvalidInput
+    );
+}

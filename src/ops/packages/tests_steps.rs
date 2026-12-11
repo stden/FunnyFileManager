@@ -32,6 +32,10 @@ fn run_step_captures_stderr_and_reports_spawn_failure() {
     let missing = Command::new("definitely-missing-ffm-binary-xyz");
     let err = run_step(missing).expect_err("missing binary");
     assert!(err.to_string().contains("cannot start"));
+}
+
+#[test]
+fn package_cancellation_identifies_the_selected_operation() {
     assert_eq!(
         outcome_status(
             &crate::packages::PackageJob::Upgrade(vec![]),
@@ -39,6 +43,14 @@ fn run_step_captures_stderr_and_reports_spawn_failure() {
             true
         ),
         Status::PackageUpdateCancelled
+    );
+    assert_eq!(
+        outcome_status(
+            &crate::packages::PackageJob::ClearCaches(vec![]),
+            Err(io::Error::other("aborted")),
+            true
+        ),
+        Status::CommandOutput("Package cache cleanup cancelled".into())
     );
 }
 

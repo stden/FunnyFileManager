@@ -72,6 +72,7 @@ fn a_relative_gitdir_pointer_is_resolved_against_its_own_directory() {
 
 #[test]
 fn a_directory_outside_any_repository_has_no_branch() {
+    assert_eq!(branch(Path::new("//server/share")), None);
     let dir = TempDir::new().expect("temp dir");
     assert_eq!(branch(dir.path()), None);
 }

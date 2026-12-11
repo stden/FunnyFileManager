@@ -22,8 +22,7 @@ fn parse_location(path: &RemotePath) -> S3Location<'_> {
         return S3Location::Root;
     }
     match trimmed.split_once('/') {
-        Some((bucket, key)) if !key.is_empty() => S3Location::Object { bucket, key },
-        Some((bucket, _)) => S3Location::Bucket(bucket),
+        Some((bucket, key)) => S3Location::Object { bucket, key },
         None => S3Location::Bucket(trimmed),
     }
 }

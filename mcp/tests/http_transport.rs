@@ -106,8 +106,19 @@ fn stop_cleanly(mut child: Child) {
     {
         let pid = rustix::process::Pid::from_child(&child);
         rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("send SIGINT");
-        let status = child.wait().expect("wait for clean exit");
-        assert!(status.success(), "expected clean exit on SIGINT: {status}");
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            if let Some(status) = child.try_wait().expect("wait for clean exit") {
+                assert!(status.success(), "expected clean exit on SIGINT: {status}");
+                break;
+            }
+            if Instant::now() >= deadline {
+                child.kill().expect("terminate unresponsive child");
+                drop(child.wait());
+                panic!("ffm-mcp failed to stop on SIGINT");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
     #[cfg(not(unix))]
     {
@@ -116,38 +127,8 @@ fn stop_cleanly(mut child: Child) {
     }
 }
 
-#[test]
-fn cli_help_version_and_validation_errors() {
-    let bin = env!("CARGO_BIN_EXE_ffm-mcp");
-    let help = Command::new(bin)
-        .arg("--help")
-        .output()
-        .expect("run --help");
-    assert!(help.status.success());
-    let stdout = String::from_utf8(help.stdout).expect("utf8");
-    for needle in ["--http", "--token", "ChatGPT", "Claude", "Grok"] {
-        assert!(stdout.contains(needle), "missing {needle}: {stdout}");
-    }
-    let version = Command::new(bin)
-        .arg("--version")
-        .output()
-        .expect("run --version");
-    assert!(version.status.success());
-    assert!(String::from_utf8(version.stdout)
-        .expect("utf8")
-        .starts_with("ffm-mcp "));
-    assert!(!Command::new(bin)
-        .arg("--bogus")
-        .output()
-        .unwrap()
-        .status
-        .success());
-    let insecure = Command::new(bin)
-        .args(["--http", "0.0.0.0:8765"])
-        .output()
-        .unwrap();
-    assert!(!insecure.status.success());
-}
+#[path = "http_transport/cli.rs"]
+mod cli;
 
 #[tokio::test]
 async fn binary_serves_http_with_bearer_auth_and_stops_on_signal() {

@@ -30,8 +30,15 @@ impl RustlsMakeTls {
     }
 
     pub(super) fn with_roots(sslmode: PgSslMode, roots: RootCertStore) -> Result<Self, DbError> {
-        let provider = Arc::new(aws_lc_rs::default_provider());
-        let builder = ClientConfig::builder_with_provider(provider)
+        Self::with_provider(sslmode, roots, aws_lc_rs::default_provider())
+    }
+
+    pub(super) fn with_provider(
+        sslmode: PgSslMode,
+        roots: RootCertStore,
+        provider: tokio_rustls::rustls::crypto::CryptoProvider,
+    ) -> Result<Self, DbError> {
+        let builder = ClientConfig::builder_with_provider(Arc::new(provider))
             .with_safe_default_protocol_versions()
             .map_err(|err| DbError::Driver(format!("PostgreSQL TLS setup failed: {err}")))?;
         let verify_full = matches!(sslmode, PgSslMode::VerifyFull);
@@ -65,12 +72,13 @@ where
     type Error = io::Error;
 
     fn make_tls_connect(&mut self, domain: &str) -> Result<Self::TlsConnect, Self::Error> {
-        let server_name = match ServerName::try_from(domain.to_owned()) {
-            Ok(name) => name,
-            Err(_) if !self.verify_full => ServerName::try_from("localhost".to_owned())
-                .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, err))?,
-            Err(err) => return Err(io::Error::new(io::ErrorKind::InvalidInput, err)),
-        };
+        let name = ServerName::try_from(domain.to_owned());
+        let server_name = if self.verify_full {
+            name
+        } else {
+            name.or_else(|_| ServerName::try_from("localhost"))
+        }
+        .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, err))?;
         Ok(RustlsConnect {
             connector: TlsConnector::from(Arc::clone(&self.config)),
             server_name,
@@ -108,16 +116,14 @@ where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     fn channel_binding(&self) -> ChannelBinding {
-        let Some(cert) = self
-            .0
+        self.0
             .get_ref()
             .1
             .peer_certificates()
-            .and_then(|certs| certs.first())
-        else {
-            return ChannelBinding::none();
-        };
-        ChannelBinding::tls_server_end_point(Sha256::digest(cert.as_ref()).to_vec())
+            .and_then(|chain| chain.first())
+            .map_or_else(ChannelBinding::none, |cert| {
+                ChannelBinding::tls_server_end_point(Sha256::digest(cert.as_ref()).to_vec())
+            })
     }
 }
 

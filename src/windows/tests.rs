@@ -121,5 +121,22 @@ fn test_format_event_line_extracts_fields_and_flattens_message() {
         format_event_line(xml, "").unwrap(),
         "2026-11-04 12:34:56Z [Error] Provider (42)"
     );
+    for (number, name) in [(1, "Critical"), (3, "Warning"), (0, "Unknown")] {
+        let xml = xml.replace("<Level>2", &format!("<Level>{number}"));
+        assert!(format_event_line(&xml, "")
+            .unwrap()
+            .contains(&format!("[{name}]")));
+    }
+    for (attribute, message) in [
+        ("Name=", "missing Provider Name"),
+        ("SystemTime=", "missing TimeCreated SystemTime"),
+    ] {
+        assert_eq!(
+            format_event_line(&xml.replace(attribute, "Unused="), "")
+                .unwrap_err()
+                .to_string(),
+            message
+        );
+    }
     assert!(format_event_line("<bad", "").is_err());
 }

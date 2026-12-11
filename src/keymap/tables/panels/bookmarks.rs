@@ -47,3 +47,6 @@ pub(super) const BOOKMARKS: Group<Action> = Group {
         go_row("bookmark_go_9", 9, &[ctrl(alt(ch('9')))]),
     ],
 };
+
+#[cfg(test)]
+mod tests;

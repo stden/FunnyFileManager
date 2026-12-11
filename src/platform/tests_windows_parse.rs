@@ -163,4 +163,5 @@ fn detects_store_python_redirector_stub_and_allows_real_store_python() {
         &["Microsoft.DesktopAppInstaller_8wekyb3d8bbwe"]
     )));
     assert!(!is_uninstalled_appexeclink(&[0, 1, 2]));
+    assert!(!is_uninstalled_appexeclink(&stub[..4]));
 }

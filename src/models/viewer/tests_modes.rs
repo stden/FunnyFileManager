@@ -71,3 +71,59 @@ fn windowed_viewer_reads_large_text_and_binary_slices() -> io::Result<()> {
 fn viewed_encoding(viewer: &Viewer) -> TextEncoding {
     viewer.viewed_file().expect("file").encoding
 }
+
+#[test]
+fn cycling_encoding_visits_each_supported_encoding_then_returns_to_utf8() {
+    use TextEncoding::{Oem866, Utf16Be, Utf16Le, Utf8, Utf8Bom, Windows1251, Windows1252};
+    let mut viewer = Viewer::file("text".into(), b"hello");
+    assert_eq!(viewed_encoding(&viewer), Utf8);
+    for encoding in [
+        Utf8Bom,
+        Utf16Le,
+        Utf16Be,
+        Windows1251,
+        Oem866,
+        Windows1252,
+        Utf8,
+    ] {
+        viewer.cycle_encoding(20);
+        assert_eq!(viewed_encoding(&viewer), encoding);
+    }
+}
+
+#[test]
+fn reports_and_images_keep_their_presentation_when_file_modes_are_requested() {
+    let mut report = Viewer::report("Summary", vec!["done".to_owned()]);
+    let mut image = Viewer::image("image.png".into());
+    for viewer in [&mut report, &mut image] {
+        let lines = viewer.lines.clone();
+        let mode = viewer.mode;
+        viewer.toggle_hex(20);
+        viewer.cycle_encoding(20);
+        assert_eq!(viewer.mode, mode);
+        assert_eq!(viewer.lines, lines);
+    }
+    let mut lines = report.lines.clone();
+    backing::Backing::Report.rebuild(&mut lines, 0, 20, ViewerMode::Text, TextEncoding::Utf8);
+    assert_eq!(lines, report.lines);
+}
+
+#[test]
+fn windows_distinguish_empty_files_and_offsets_past_the_end() -> io::Result<()> {
+    let mut reader = window::WindowedFile::new(tempfile::tempfile()?, 0);
+    let read = |r: &mut window::WindowedFile, start, mode| {
+        r.read_window(start, 5, mode, TextEncoding::Utf8, 4)
+    };
+    assert_eq!(read(&mut reader, 0, ViewerMode::Hex)?, ["<empty file>"]);
+    assert_eq!(read(&mut reader, 1, ViewerMode::Hex)?, Vec::<String>::new());
+    assert_eq!(read(&mut reader, 0, ViewerMode::Text)?, ["<empty file>"]);
+    assert_eq!(
+        hex::format_hex_lines(&[], 0, TextEncoding::Utf8),
+        ["<empty file>"]
+    );
+    let mut file = tempfile::tempfile()?;
+    write!(file, "first\nsecond")?;
+    let mut reader = window::WindowedFile::new(file, 12);
+    assert_eq!(reader.total_lines(ViewerMode::Text), 2);
+    Ok(())
+}

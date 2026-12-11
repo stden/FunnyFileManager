@@ -162,3 +162,38 @@ fn compact_trims_the_open_log_and_later_lines_still_append() {
     assert!(text.contains("after-trim"));
     assert!(text.len() < 80_000);
 }
+
+#[test]
+fn compact_returns_an_error_if_the_writer_drops_its_reply() {
+    let (sender, receiver) = mpsc::sync_channel(1);
+    let queue = LogQueue {
+        sender,
+        dropped: Arc::default(),
+        directory: PathBuf::new(),
+    };
+    let worker = thread::spawn(move || drop(receiver.recv().unwrap()));
+    assert!(queue.compact().is_err());
+    worker.join().unwrap();
+    assert!(queue.compact().is_err());
+    let logger = LogQueue::with_sink(|_| {}).unwrap();
+    assert_eq!(logger.compact().unwrap(), 0);
+}
+
+#[test]
+fn compacting_the_global_writers_directory_uses_its_open_logs() {
+    const CHILD: &str = "FFM_TEST_COMPACTION_DIR";
+    if let Some(dir) = std::env::var_os(CHILD) {
+        let path = Path::new(&dir);
+        submit(path, Destination::Action, &"a".repeat(80_000));
+        flush();
+        assert!(super::super::compact_logs(path).unwrap() > 0);
+        return;
+    }
+    let dir = tempfile::TempDir::new().unwrap();
+    let result = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", thread::current().name().unwrap()])
+        .env(CHILD, dir.path())
+        .status()
+        .unwrap();
+    assert!(result.success());
+}

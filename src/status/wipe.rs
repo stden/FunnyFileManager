@@ -36,7 +36,10 @@ impl fmt::Display for WipeStatus {
                 "Wiped {count} item(s); {shared} hard-linked file(s) only unlinked, \
                  their data stays under the other names"
             ),
-            Self::WithErrors { .. } => Ok(()),
+            Self::WithErrors { .. } => Status::from(self.clone())
+                .path_message()
+                .ok_or(fmt::Error)?
+                .fmt(f),
         }
     }
 }

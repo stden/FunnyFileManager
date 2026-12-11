@@ -27,7 +27,10 @@ impl fmt::Display for AttributesStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Set { count } => write!(f, "Attributes set on {count} object(s)"),
-            Self::WithErrors { .. } => Ok(()),
+            Self::WithErrors { .. } => Status::from(self.clone())
+                .path_message()
+                .ok_or(fmt::Error)?
+                .fmt(f),
         }
     }
 }

@@ -45,3 +45,11 @@ fn cancelled_walk_returns_none_and_does_not_cache_partial_result() {
     assert_eq!(full.total.bytes(), 42);
     assert_eq!(full.files, 2);
 }
+
+#[test]
+fn a_cancelled_budget_stops_even_with_entries_remaining() {
+    let flag = Arc::new(AtomicBool::new(true));
+    let mut budget = Budget::with_cancel(100, None, flag);
+    assert!(!budget.spend());
+    assert_eq!(budget.stop(), Some(Stop::Cancelled));
+}

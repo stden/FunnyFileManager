@@ -59,6 +59,21 @@ fn without_leading_dash(field: Field, text: String) -> Result<String, InvalidFie
 pub struct SessionName(String);
 
 impl SessionName {
+    /// Short printable name used for an S3 profile in the remote panel.
+    pub(crate) fn for_s3_profile(profile: &str) -> Self {
+        let sanitized: String = profile
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(200)
+            .collect();
+        let label = if sanitized.trim().is_empty() {
+            "s3".to_owned()
+        } else {
+            format!("s3:{sanitized}")
+        };
+        Self(label.trim().to_owned())
+    }
+
     pub fn new(text: &str) -> Result<Self, InvalidField> {
         checked(Field::Name, text, MAX_NAME_CHARS).map(Self)
     }

@@ -25,3 +25,12 @@ fn measure_panel_with_cancel_stops_on_signal_and_sets_status() -> io::Result<()>
     ));
     Ok(())
 }
+
+#[test]
+fn cancelling_a_single_directory_scan_reports_the_cancellation() -> io::Result<()> {
+    let dir = TempDir::new()?;
+    let mut app = App::new()?;
+    super::super::dir_size::measure_one_with_cancel(&mut app, dir.path(), || true);
+    assert!(matches!(app.status, Status::CommandOutput(ref msg) if msg.contains("cancelled")));
+    Ok(())
+}

@@ -24,11 +24,9 @@ pub(super) fn platform_plans(directories: &[PathBuf]) -> Vec<UpdatePlan> {
     let found = PLATFORM_MANAGERS
         .iter()
         .filter_map(|&manager| discover(manager, directories));
-    if cfg!(windows) {
-        found.collect()
-    } else {
-        found.take(1).collect()
-    }
+    #[cfg(not(windows))]
+    let found = found.take(1);
+    found.collect()
 }
 
 pub(super) fn discover(manager: Manager, directories: &[PathBuf]) -> Option<UpdatePlan> {

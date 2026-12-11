@@ -9,7 +9,7 @@ use super::*;
 fn e2e_clicking_yes_in_the_quit_dialog_quits() {
     let (left, right) = fixture(&[("a.txt", "a")]);
     let screen = run_until(left.path(), right.path(), vec![key(KeyCode::F(10))]);
-    let (column, row) = find(&screen, "Yes");
+    let (column, row) = find(&screen, "{ Yes }");
 
     // No trailing quit(): if the click does not quit, the loop runs out of
     // events and the test fails on that.
@@ -25,7 +25,7 @@ fn e2e_clicking_yes_in_the_quit_dialog_quits() {
 fn e2e_clicking_no_in_the_quit_dialog_returns_to_the_panels() {
     let (left, right) = fixture(&[("a.txt", "a")]);
     let screen = run_until(left.path(), right.path(), vec![key(KeyCode::F(10))]);
-    let (column, row) = find(&screen, "No");
+    let (column, row) = find(&screen, "[ No ]");
 
     let after = run_until(
         left.path(),

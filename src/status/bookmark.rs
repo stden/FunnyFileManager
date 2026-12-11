@@ -43,16 +43,13 @@ impl BookmarkStatus {
 
 impl fmt::Display for BookmarkStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(msg) = self.path_message() {
-            return write!(f, "{msg}");
-        }
         match self {
             Self::OpenFailed { slot, error } => {
                 write!(f, "Failed to open bookmark {slot}: {error}")
             }
             Self::Empty { slot } => write!(f, "Bookmark {slot} is empty"),
             Self::InvalidSlot { slot } => write!(f, "Invalid bookmark slot {slot}"),
-            Self::Set { .. } | Self::Opened { .. } => Ok(()),
+            Self::Set { .. } | Self::Opened { .. } => self.path_message().ok_or(fmt::Error)?.fmt(f),
         }
     }
 }

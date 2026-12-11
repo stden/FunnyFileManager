@@ -114,6 +114,7 @@ fn the_scan_removes_nothing() {
 #[test]
 fn each_stop_names_its_own_limit() {
     assert!(stop_note(Stop::Entries).contains("entry budget"));
+    assert!(stop_note(Stop::Cancelled).contains("Cancelled"));
     assert!(stop_note(Stop::Time).contains("time budget"));
 }
 

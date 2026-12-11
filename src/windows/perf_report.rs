@@ -4,9 +4,15 @@
 use std::io;
 
 #[cfg(windows)]
-use crate::diskfree::{capacity, drive_kind, DriveKind};
+use crate::diskfree::DriveKind;
+#[cfg(all(windows, not(test)))]
+use crate::diskfree::{capacity, drive_kind};
+#[cfg(all(windows, not(test)))]
+use crate::platform::logical_drives;
 #[cfg(windows)]
-use crate::platform::{computer_name, cpu_load_percent, logical_drives, read_system_sample};
+use crate::platform::{computer_name, cpu_load_percent, read_system_sample};
+#[cfg(all(windows, test))]
+use tests::{capacity, drive_kind, logical_drives};
 
 /// Formats the Windows performance report text using MiB/GiB units.
 #[must_use]
@@ -81,3 +87,6 @@ pub(super) fn collect_performance_report() -> io::Result<String> {
         &host, cpu, mem_total, mem_avail, &disks,
     ))
 }
+
+#[cfg(all(test, windows))]
+mod tests;

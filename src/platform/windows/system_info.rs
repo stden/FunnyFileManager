@@ -134,26 +134,33 @@ pub fn cpu_load_percent() -> io::Result<f64> {
     let first = raw_system_times()?;
     std::thread::sleep(Duration::from_millis(200));
     let second = raw_system_times()?;
+    Ok(load_between(first, second))
+}
+
+fn load_between(first: (u64, u64, u64), second: (u64, u64, u64)) -> f64 {
     let idle = second.0.saturating_sub(first.0);
     let kernel = second.1.saturating_sub(first.1);
     let user = second.2.saturating_sub(first.2);
     let total = kernel.saturating_add(user);
     if total == 0 {
-        return Ok(0.0);
+        return 0.0;
     }
     let busy = total.saturating_sub(idle);
     let pct = f64::from(u32::try_from((busy.saturating_mul(1000)) / total).unwrap_or(1000)) / 10.0;
-    Ok(pct.clamp(0.0, 100.0))
+    pct.clamp(0.0, 100.0)
 }
 
 /// Reads the local `NetBIOS` computer name via `GetComputerNameW`.
+pub fn computer_name() -> io::Result<String> {
+    read_computer_name(&mut [0_u16; 256])
+}
+
 #[allow(
     unsafe_code,
     reason = "GetComputerNameW reads the Windows machine name"
 )]
-pub fn computer_name() -> io::Result<String> {
-    let mut len: u32 = 256;
-    let mut buffer = vec![0_u16; 256];
+fn read_computer_name(buffer: &mut [u16]) -> io::Result<String> {
+    let mut len = u32::try_from(buffer.len()).map_err(io::Error::other)?;
     // SAFETY: `buffer` holds `len` writable UTF-16 code units.
     let ok = unsafe { GetComputerNameW(buffer.as_mut_ptr(), &raw mut len) };
     if ok == 0 {

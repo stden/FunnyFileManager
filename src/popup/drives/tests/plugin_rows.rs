@@ -130,3 +130,12 @@ fn service_drive_rows_open_jira_mcp_and_ai_overlays() {
         app.close_overlay();
     }
 }
+
+#[test]
+fn connecting_twice_reports_that_the_first_request_is_pending() {
+    let mut app = App::new().unwrap();
+    let first = super::super::connect_s3_profile(&mut app, PanelSide::Left, "alpha".into());
+    let second = super::super::connect_s3_profile(&mut app, PanelSide::Right, "beta".into());
+    assert!(matches!(first, Status::Drive(_)));
+    assert!(matches!(second, Status::Error(_)));
+}

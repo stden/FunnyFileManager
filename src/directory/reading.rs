@@ -66,10 +66,25 @@ pub fn read_for_panel(
     header: Option<PanelHeader>,
     cancel: impl FnMut(bool) -> bool,
 ) -> io::Result<ReadOutcome> {
+    read_location(
+        path,
+        description_names,
+        header,
+        cancel,
+        crate::values::is_unc_path(path),
+    )
+}
+
+pub(super) fn read_location(
+    path: &Path,
+    description_names: &[String],
+    header: Option<PanelHeader>,
+    cancel: impl FnMut(bool) -> bool,
+    unc: bool,
+) -> io::Result<ReadOutcome> {
     // Open the directory before starting progress or querying optional facts.
     // Failure must not publish a partial listing or paint a banner.
     let directory = fs::read_dir(path)?;
-    let unc = crate::values::is_unc_path(path);
     let mut walk = Walk::default();
     let interrupted = walk.collect(directory, description_names, header, unc, cancel);
     if !interrupted {

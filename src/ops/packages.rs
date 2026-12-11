@@ -20,11 +20,10 @@ pub fn open(app: &mut App) {
 
 fn open_with(app: &mut App, plans: Vec<UpdatePlan>) {
     if plans.is_empty() {
-        let managers = if cfg!(windows) {
-            "mise, choco"
-        } else {
-            "apt-get, brew"
-        };
+        #[cfg(windows)]
+        let managers = "mise, choco";
+        #[cfg(not(windows))]
+        let managers = "apt-get, brew";
         app.set_status(Status::Error(format!(
             "No supported package manager found in PATH ({managers})"
         )));
@@ -34,12 +33,13 @@ fn open_with(app: &mut App, plans: Vec<UpdatePlan>) {
         label: "Cancel".to_owned(),
         target: ChoiceTarget::Close,
     }];
-    if cfg!(windows) {
+    #[cfg(windows)]
+    {
         rows.push(choice(PackageJob::Upgrade(plans.clone())));
         rows.push(choice(PackageJob::ClearCaches(plans)));
-    } else {
-        rows.push(choice(PackageJob::Upgrade(plans)));
     }
+    #[cfg(not(windows))]
+    rows.push(choice(PackageJob::Upgrade(plans)));
     app.set_overlay(Overlay::MenuDialog(Box::new(MenuDialog::Choices {
         title: "Package maintenance".to_owned(),
         rows,

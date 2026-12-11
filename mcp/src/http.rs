@@ -39,14 +39,10 @@ where
 /// Build a [`CancellationToken`] triggered on `Ctrl-C` / `SIGINT`.
 #[must_use]
 pub fn shutdown_on_signal() -> CancellationToken {
-    shutdown_after(async {
-        drop(tokio::signal::ctrl_c().await);
-    })
+    shutdown_after(tokio::signal::ctrl_c())
 }
 
-fn shutdown_after(
-    signal: impl std::future::Future<Output = ()> + Send + 'static,
-) -> CancellationToken {
+fn shutdown_after(signal: impl std::future::Future + Send + 'static) -> CancellationToken {
     let token = CancellationToken::new();
     let on_signal = token.clone();
     tokio::spawn(async move {

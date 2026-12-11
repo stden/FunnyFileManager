@@ -27,16 +27,12 @@ pub(super) fn format_hex_lines(
 fn format_hex_row(base_offset: u64, row: usize, chunk: &[u8], encoding: TextEncoding) -> String {
     let offset = base_offset.saturating_add(u64::try_from(row * BYTES_PER_ROW).unwrap_or(0));
     let mut line = String::with_capacity(80);
-    if write!(line, "{offset:08X}: ").is_err() {
-        return line;
-    }
+    let _written = write!(line, "{offset:08X}: ");
     for (col, byte) in chunk.iter().enumerate() {
         if col > 0 {
             line.push(' ');
         }
-        if write!(line, "{byte:02X}").is_err() {
-            return line;
-        }
+        let _written = write!(line, "{byte:02X}");
     }
     for _ in chunk.len()..BYTES_PER_ROW {
         line.push_str("   ");

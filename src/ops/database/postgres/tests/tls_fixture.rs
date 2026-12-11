@@ -50,9 +50,15 @@ pub(super) struct TlsPgServer {
 
 impl TlsPgServer {
     pub(super) fn start() -> Self {
+        Self::with_tls(tokio_rustls::rustls::DEFAULT_VERSIONS)
+    }
+
+    pub(super) fn with_tls(
+        versions: &'static [&'static tokio_rustls::rustls::SupportedProtocolVersion],
+    ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind tls pg");
         let port = listener.local_addr().expect("addr").port();
-        let worker = std::thread::spawn(move || serve_one(listener));
+        let worker = std::thread::spawn(move || serve_one(listener, versions));
         Self { port, worker }
     }
 
@@ -69,13 +75,15 @@ pub(super) fn test_roots() -> RootCertStore {
     roots
 }
 
-fn server_config() -> Arc<ServerConfig> {
+fn server_config(
+    versions: &[&'static tokio_rustls::rustls::SupportedProtocolVersion],
+) -> Arc<ServerConfig> {
     let cert = CertificateDer::from(TEST_CERT_DER);
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(TEST_KEY_PKCS8_DER));
     let provider = Arc::new(aws_lc_rs::default_provider());
     Arc::new(
         ServerConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
+            .with_protocol_versions(versions)
             .expect("versions")
             .with_no_client_auth()
             .with_single_cert(vec![cert], key)
@@ -83,7 +91,10 @@ fn server_config() -> Arc<ServerConfig> {
     )
 }
 
-fn serve_one(listener: TcpListener) {
+fn serve_one(
+    listener: TcpListener,
+    versions: &[&'static tokio_rustls::rustls::SupportedProtocolVersion],
+) {
     let Ok((mut tcp, _)) = listener.accept() else {
         return;
     };
@@ -96,7 +107,7 @@ fn serve_one(listener: TcpListener) {
     if tcp.write_all(b"S").is_err() || tcp.flush().is_err() {
         return;
     }
-    let Ok(conn) = ServerConnection::new(server_config()) else {
+    let Ok(conn) = ServerConnection::new(server_config(versions)) else {
         return;
     };
     let mut tls = StreamOwned::new(conn, tcp);
