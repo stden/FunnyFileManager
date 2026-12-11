@@ -54,9 +54,9 @@ env:
   CARGO_BUILD_RUSTC_WRAPPER: /usr/bin/env
   # The tools CI installs, at exact versions: a new typos dictionary or
   # cargo-deny release can fail a run with no code change.
-  TOOL_TYPOS: typos@1.52.2
-  TOOL_CARGO_DENY: cargo-deny@0.21.0
-  TOOL_LLVM_COV: cargo-llvm-cov@0.9.1
+  TOOL_TYPOS: typos@1.53.0
+  TOOL_CARGO_DENY: cargo-deny@0.22.3
+  TOOL_LLVM_COV: cargo-llvm-cov@0.9.2
   TOOL_NEXTEST: cargo-nextest@0.9.152
   TOOL_MUTANTS: cargo-mutants@27.1.0
 
@@ -133,7 +133,7 @@ jobs:
 
       # The spell check in ./ffm.py lint; typos.toml holds the project words.
       - name: Install typos
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: ${{ env.TOOL_TYPOS }}
 
@@ -237,7 +237,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install coverage + test tools (prebuilt)
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: ${{ env.TOOL_LLVM_COV }},${{ env.TOOL_NEXTEST }}
 
@@ -369,7 +369,7 @@ jobs:
             colorer-sys -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install LLVM coverage
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: ${{ env.TOOL_LLVM_COV }}
       - name: Install LLVM tools
@@ -591,7 +591,7 @@ jobs:
           git -C /tmp/Colorer-schemes checkout --quiet FETCH_HEAD
 
       - name: Install native coverage tools
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: ${{ env.TOOL_LLVM_COV }}
       - name: Install native LLVM tools
@@ -652,7 +652,7 @@ jobs:
         run: rustup toolchain install --no-self-update
 
       - name: Install cargo-deny (prebuilt)
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: ${{ env.TOOL_CARGO_DENY }}
 
@@ -808,7 +808,7 @@ jobs:
           save-if: ${{ matrix.shard == 0 }}
 
       - name: Install mutation + test tools (prebuilt)
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: ${{ env.TOOL_MUTANTS }},${{ env.TOOL_NEXTEST }}
 
