@@ -116,6 +116,10 @@ fn reclaimable_reports_what_trimming_would_free() {
         reclaimable(dir.path()).expect("size"),
         Some(byte_len(&before) - 8)
     );
+    assert_eq!(
+        fs::read(dir.path().join(ACTION_LOG)).expect("actions log"),
+        before
+    );
 }
 
 #[test]

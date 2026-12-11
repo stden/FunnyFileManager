@@ -259,10 +259,10 @@ stays red on the commit that broke it.
 | Resolve Cargo.lock          | ubuntu-26.04                               | `cargo generate-lockfile` for the application and `colorer-sys`; uploads the `cargo-lock` artifact every job below except `MCP Server` and `macOS` downloads                                        |
 | Lint                        | ubuntu-26.04                               | Non-coverage `ffm.py lint` steps (`fmt`, `spelling`, `markdown`, `complexity`, `duplication`, `clippy`/`architecture`), `self-test`, scratch check, `mypy`, `cargo doc -D warnings`, and MSRV check |
 | Tests & Coverage            | ubuntu-26.04                               | `ffm.py coverage` with `FFM_TEST_SFTP_SERVER=1` and PostgreSQL (`100%` line + `>= 95%` Rust region gate); uploads JSON/LCOV, TUI transcripts and UI SVGs                                            |
-| BDD (s3 feature)            | ubuntu-26.04, windows-2025                 | The `s3` unit tests, then the `bdd` and `bdd_ru` suites                                                                                                                                             |
+| BDD (s3 feature)            | ubuntu-24.04, ubuntu-26.04, windows-2025   | The `s3` unit tests, then the `bdd` and `bdd_ru` suites                                                                                                                                             |
 | Windows                     | windows-2025                               | `python scripts/coverage.py --rust` (`FFM_COVERAGE_SUITES=root-all,mcp-all,colorer-sys-all`) with PostgreSQL; uploads JSON/LCOV, TUI transcripts and UI SVGs                                        |
 | Windows Clippy (root + MCP) | windows-2025                               | `cargo clippy --all-targets --features test-helpers -- -D warnings` on root and `cargo clippy --all-targets -- -D warnings` in `mcp/`                                                               |
-| MCP application sessions    | ubuntu-26.04, windows-2025                 | Builds `ffm` and `ffm-mcp`, then runs ignored `mcp/tests/application_sessions.rs` across the process boundary                                                                                       |
+| MCP application sessions    | ubuntu-24.04, ubuntu-26.04, windows-2025   | Builds `ffm` and `ffm-mcp`, then runs ignored `mcp/tests/application_sessions.rs` across the process boundary                                                                                       |
 | MCP Server                  | ubuntu-26.04                               | MCP all-feature unit, integration and custom BDD tests; `coverage` checks MCP coverage and `lint` checks its format/Clippy                                                                          |
 | Colorer feature             | ubuntu-26.04                               | Builds the pinned native engine and schemes, then Clippy and `scripts/coverage.py --rust` (`colorer-sys-all,root-all`) with SFTP/PostgreSQL; uploads JSON/LCOV                                      |
 | Dependencies (cargo-deny)   | ubuntu-26.04                               | `cargo deny --locked` for the application, MCP and `colorer-sys`                                                                                                                                    |
@@ -281,7 +281,7 @@ place and bumped on purpose, in its own commit:
 - Colorer: `COLORER_LIBRARY_SHA` and `COLORER_SCHEMES_SHA` in the Colorer job.
 - Actions: each `uses:` names a commit SHA, with its release in a comment;
   `.github/dependabot.yml` proposes updates weekly.
-- Runner images: `ubuntu-26.04`, `windows-2025` and `macos-26`, never `-latest`.
+- Runner images: `ubuntu-24.04`, `ubuntu-26.04`, `windows-2025` and `macos-26`, never `-latest`.
 - Crates: the application's lockfile is resolved once per run, not tracked;
   the weekly run shows a crate release that breaks the build.
 
