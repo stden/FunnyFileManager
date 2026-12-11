@@ -25,6 +25,24 @@ fn tar_listing(archive: &Path) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
+/// The status bar names the archive, and the transcript echoes the command.
+#[cfg(unix)]
+fn assert_reported(app: &App, archive: &Path) {
+    assert!(
+        matches!(
+            &app.status,
+            Status::Archive(crate::status::ArchiveStatus::Added { archive: a, kept: 0, .. }) if a.as_path() == archive
+        ),
+        "{:?}",
+        app.status
+    );
+    let transcript = transcript(app);
+    assert!(
+        transcript.iter().any(|line| line.contains("tar ")),
+        "the command is echoed: {transcript:?}"
+    );
+}
+
 /// The whole road: Enter packs `notes.txt` into `notes.tar.gz` in the other
 /// panel, the transcript shows the command, the status bar says what was
 /// added, both panels are re-read, and the source is still there.
@@ -43,19 +61,7 @@ fn enter_creates_the_archive_and_reports_it() {
         left.path().join("notes.txt").exists(),
         "not deleted by default"
     );
-    assert!(
-        matches!(
-            &app.status,
-            Status::Archive(crate::status::ArchiveStatus::Added { archive: a, kept: 0, .. }) if *a == archive
-        ),
-        "{:?}",
-        app.status
-    );
-    let transcript = transcript(&app);
-    assert!(
-        transcript.iter().any(|line| line.contains("tar ")),
-        "the command is echoed: {transcript:?}"
-    );
+    assert_reported(&app, &archive);
     assert!(
         app.right_panel
             .entries

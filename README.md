@@ -54,34 +54,34 @@ cargo build --release
 
 ### ⌨️ Complete Hotkey Guide
 
-| Key                     | Action                                                  |
-| ----------------------- | ------------------------------------------------------- |
-| **↑/↓**                 | Navigate up/down in active panel                        |
-| **Enter**               | Open selected directory or file                         |
-| **Tab**                 | Switch between left and right panels                    |
-| **Insert** or **Space** | Mark/unmark file and move down                          |
-| **F1**                  | Toggle Help window                                      |
-| **F2**                  | Open the user command menu                              |
+| Key                     | Action                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| **↑/↓**                 | Navigate up/down in active panel                                                                    |
+| **Enter**               | Open selected directory or file                                                                     |
+| **Tab**                 | Switch between left and right panels                                                                |
+| **Insert** or **Space** | Mark/unmark file and move down                                                                      |
+| **F1**                  | Toggle Help window                                                                                  |
+| **F2**                  | Open the user command menu                                                                          |
 | **F3**                  | View file content (pager; **F4** Text/Hex, **F8** OEM/ANSI, **Shift+F8** encoding, windowed >10 MB) |
-| **F4**                  | Edit file in the built-in editor                        |
-| **Alt+F4**              | Edit file with VS Code, `$EDITOR`, or `nano`            |
-| **Shift+F4**            | Create new file                                         |
-| **F5**                  | Copy marked or selected files to the other panel        |
-| **F6**                  | Move/Rename marked or selected files to the other panel |
-| **F7**                  | Create new directory                                    |
-| **F8**                  | Delete marked or selected files                         |
-| **F9**                  | Open the menu bar                                       |
-| **F10**                 | Quit application (or type `quit`)                       |
-| **F11**                 | Plugin commands: MCP status, NetBox stored sessions     |
-| **F12**                 | Switch between panels and console                       |
-| **Alt+F1**              | Select drive/S3 for Left panel                          |
-| **Alt+F2**              | Select drive/S3 for Right panel                         |
-| **Ctrl+U**              | Swap Left and Right panel paths                         |
-| **Ctrl+O**              | Toggle console mode (hide/show panels)                  |
-| **Ctrl+R**              | Refresh current directory                               |
-| **Ctrl+\\**             | Jump to root directory                                  |
-| **Alt + Letter**        | Quick search: jump to file starting with letter         |
-| **:**                   | Open Command Line mode                                  |
+| **F4**                  | Edit file in the built-in editor                                                                    |
+| **Alt+F4**              | Edit file with VS Code, `$EDITOR`, or `nano`                                                        |
+| **Shift+F4**            | Create new file                                                                                     |
+| **F5**                  | Copy marked or selected files to the other panel                                                    |
+| **F6**                  | Move/Rename marked or selected files to the other panel                                             |
+| **F7**                  | Create new directory                                                                                |
+| **F8**                  | Delete marked or selected files                                                                     |
+| **F9**                  | Open the menu bar                                                                                   |
+| **F10**                 | Quit application (or type `quit`)                                                                   |
+| **F11**                 | Plugin commands: MCP status, NetBox stored sessions                                                 |
+| **F12**                 | Switch between panels and console                                                                   |
+| **Alt+F1**              | Select drive/S3 for Left panel                                                                      |
+| **Alt+F2**              | Select drive/S3 for Right panel                                                                     |
+| **Ctrl+U**              | Swap Left and Right panel paths                                                                     |
+| **Ctrl+O**              | Toggle console mode (hide/show panels)                                                              |
+| **Ctrl+R**              | Refresh current directory                                                                           |
+| **Ctrl+\\**             | Jump to root directory                                                                              |
+| **Alt + Letter**        | Quick search: jump to file starting with letter                                                     |
+| **:**                   | Open Command Line mode                                                                              |
 
 ### ✏️ Built-in Editor
 

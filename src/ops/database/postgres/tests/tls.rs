@@ -5,14 +5,15 @@ use super::super::connect;
 use super::super::tls::RustlsMakeTls;
 use super::tls_fixture::{test_roots, TlsPgServer};
 use crate::models::database::PgSslMode;
-use crate::ops::database::test_server::server;
+use crate::ops::database::test_server::from_url;
+use crate::ops::database::tests::pg_wire;
 use crate::ops::database::DbError;
 use postgres::config::SslMode;
 use postgres::Config;
 
 #[test]
 fn plaintext_peer_allows_prefer_and_disable_but_rejects_require_and_verify_full() {
-    let server = server().expect("loopback postgres");
+    let server = from_url(pg_wire::url());
     let mut disable = server.endpoint.clone();
     disable.sslmode = PgSslMode::Disable;
     assert!(connect(&disable, server.password.as_deref()).is_ok());

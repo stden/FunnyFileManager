@@ -303,7 +303,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04, windows-2025]
+        os: [ubuntu-24.04, ubuntu-26.04, windows-2025]
     env:
       CARGO_BUILD_RUSTC_WRAPPER: ""
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: link.exe
@@ -464,6 +464,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-24.04
+            binary: ffm
           - os: ubuntu-26.04
             binary: ffm
           - os: windows-2025

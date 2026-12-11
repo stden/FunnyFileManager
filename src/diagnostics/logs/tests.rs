@@ -5,7 +5,7 @@ use std::fs;
 
 use tempfile::TempDir;
 
-use super::{compact_logs, ACTION_LOG, ERROR_LOG, TAIL_BYTES};
+use super::{compact_logs, reclaimable, ACTION_LOG, ERROR_LOG, TAIL_BYTES};
 
 fn tail_len() -> usize {
     usize::try_from(TAIL_BYTES).expect("64 KiB fits")
@@ -104,4 +104,24 @@ fn a_symlink_and_a_second_hard_link_are_left_untouched() {
         fs::read(dir.path().join("linked.log")).expect("linked"),
         body
     );
+}
+
+#[test]
+fn reclaimable_reports_what_trimming_would_free() {
+    let dir = TempDir::new().expect("temp dir");
+    let before = oversized();
+    fs::write(dir.path().join(ACTION_LOG), &before).expect("actions log");
+
+    assert_eq!(
+        reclaimable(dir.path()).expect("size"),
+        Some(byte_len(&before) - 8)
+    );
+}
+
+#[test]
+fn reclaimable_is_none_when_nothing_would_be_freed() {
+    let dir = TempDir::new().expect("temp dir");
+    fs::write(dir.path().join(ERROR_LOG), b"short\n").expect("errors log");
+
+    assert_eq!(reclaimable(dir.path()).expect("size"), None);
 }
