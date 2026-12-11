@@ -125,6 +125,17 @@ impl HeadlessHost {
         self.0.cancelled.load(Ordering::Acquire)
     }
 
+    pub(super) fn check_cancelled(&self) -> io::Result<()> {
+        if self.is_cancelled() {
+            Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "Command cancelled",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
     pub(super) fn begin(&self, input: SyncSender<Vec<u8>>) -> io::Result<Generation> {
         let mut session = self.session();
         if matches!(session.state, SessionState::Running(_)) {
@@ -133,12 +144,7 @@ impl HeadlessHost {
                 "An external program is running",
             ));
         }
-        if self.is_cancelled() {
-            return Err(io::Error::new(
-                io::ErrorKind::Interrupted,
-                "Command cancelled",
-            ));
-        }
+        self.check_cancelled()?;
         session.generation.0 = session.generation.0.wrapping_add(1);
         session.state = SessionState::Running(input);
         Ok(session.generation)

@@ -497,7 +497,8 @@ jobs:
           cargo build --locked --bin ffm
           cargo build --locked --manifest-path mcp/Cargo.toml --bin ffm-mcp
       - name: Run real MCP application-session workflows
-        run: cargo test --locked --manifest-path mcp/Cargo.toml --test application_sessions -- --ignored
+        # Cucumber installs a process-wide panic hook while its scenarios run.
+        run: cargo test --locked --manifest-path mcp/Cargo.toml --test application_sessions -- --ignored --test-threads=1
 
   # ── MCP tests (coverage is enforced by the common gate) ─────
   # Its fmt check and Clippy (all targets, -D warnings) run in the lint job,

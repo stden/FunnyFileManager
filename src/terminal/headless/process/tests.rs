@@ -63,3 +63,25 @@ fn a_file_cannot_be_used_as_a_private_launch_directory() {
     assert_eq!(host.snapshot().state, ExternalState::Failed);
     assert_eq!(std::fs::read(file).unwrap(), b"keep");
 }
+
+#[cfg(unix)]
+#[test]
+fn pending_cancellation_precedes_an_unobserved_child_exit() {
+    use std::os::unix::process::CommandExt;
+
+    let host = HeadlessHost::new();
+    let pair = native_pty_system().openpty(host.pty_size()).unwrap();
+    let child = Command::new("true").process_group(0).spawn().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !crate::platform::has_exited(&child).unwrap() {
+        assert!(Instant::now() < deadline, "fixture did not exit");
+        thread::yield_now();
+    }
+    let mut child = OwnedChild::new(Box::new(child), pair.master, Descendants::Detached).unwrap();
+    host.cancel();
+    assert_eq!(
+        wait(&mut child, &host, None).unwrap_err().kind(),
+        io::ErrorKind::Interrupted
+    );
+    assert!(child.poll().unwrap().is_some());
+}

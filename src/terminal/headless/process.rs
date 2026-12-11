@@ -61,10 +61,13 @@ fn execute(
         child.stop()?;
     }
     drop(child);
-    let bytes = streams::collect(output)?;
+    let bytes = streams::collect(output);
+    let status = status?;
+    // Closing PTY input on cancellation can also let a child exit during poll.
+    host.check_cancelled()?;
     Ok(ExternalOutcome {
-        code: status?.exit_code(),
-        output: bytes,
+        code: status.exit_code(),
+        output: bytes?,
     })
 }
 
@@ -106,14 +109,9 @@ fn wait(
     let mut size = child.master().size()?;
     loop {
         resize(child.master(), host, &mut size)?;
+        host.check_cancelled()?;
         if let Some(status) = child.poll()? {
             return Ok(status);
-        }
-        if host.is_cancelled() {
-            return Err(io::Error::new(
-                io::ErrorKind::Interrupted,
-                "Command cancelled",
-            ));
         }
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
             return Err(io::Error::new(io::ErrorKind::TimedOut, "Command timed out"));
