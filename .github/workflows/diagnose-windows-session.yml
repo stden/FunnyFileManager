@@ -49,12 +49,13 @@ jobs:
       - name: Build both sides of the application protocol
         run: |
           cargo build --locked --bin ffm
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --locked --manifest-path mcp/Cargo.toml --bin ffm-mcp
       - name: Repeat the failing Windows case with the Rust panic hook
         run: |
-          cargo test --locked --manifest-path mcp/Cargo.toml --test application_sessions --no-run
+          $artifacts = cargo test --locked --message-format=json --manifest-path mcp/Cargo.toml --test application_sessions --no-run | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $exe = (Get-ChildItem mcp/target/debug/deps/application_sessions-*.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+          $exe = ($artifacts | Where-Object { $_.executable -and $_.target.name -eq "application_sessions" -and $_.profile.test }).executable
           if (-not $exe) { throw 'Application session test executable is missing' }
           for ($i = 1; $i -le 120; $i++) {
             & $exe --ignored --exact terminal::shell_output_stays_in_state_while_protocol_calls_and_cancellation_stay_responsive --nocapture
