@@ -61,7 +61,17 @@ fn execute(
         child.stop()?;
     }
     drop(child);
-    let bytes = streams::collect(output);
+    outcome(host, status, streams::collect(output))
+}
+
+fn outcome(
+    host: &HeadlessHost,
+    status: io::Result<portable_pty::ExitStatus>,
+    bytes: io::Result<Vec<u8>>,
+) -> io::Result<ExternalOutcome> {
+    let bytes = bytes.inspect_err(|error| {
+        crate::diagnostics::log_error(&format!("Cannot collect private terminal output: {error}"));
+    });
     let status = status?;
     // Closing PTY input on cancellation can also let a child exit during poll.
     host.check_cancelled()?;
@@ -114,6 +124,8 @@ fn wait(
             return Ok(status);
         }
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            // A cancellation can arrive during an unsuccessful child poll.
+            host.check_cancelled()?;
             return Err(io::Error::new(io::ErrorKind::TimedOut, "Command timed out"));
         }
         thread::sleep(Duration::from_millis(10));

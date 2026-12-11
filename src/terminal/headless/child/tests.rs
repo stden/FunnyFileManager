@@ -131,3 +131,19 @@ fn cleanup_succeeds_without_logging_when_stop_succeeds() {
     );
     assert_eq!(errors, Vec::<String>::new());
 }
+
+impl OwnedChild {
+    pub(in crate::terminal::headless) fn observe_exit_in_test(&mut self) {
+        #[cfg(windows)]
+        // A Windows process handle remains signalled and queryable after wait.
+        self.child.wait().unwrap();
+        #[cfg(unix)]
+        {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while !crate::platform::has_exited(self.native().unwrap()).unwrap() {
+                assert!(std::time::Instant::now() < deadline, "fixture did not exit");
+                std::thread::yield_now();
+            }
+        }
+    }
+}

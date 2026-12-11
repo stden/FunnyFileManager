@@ -64,24 +64,49 @@ fn a_file_cannot_be_used_as_a_private_launch_directory() {
     assert_eq!(std::fs::read(file).unwrap(), b"keep");
 }
 
-#[cfg(unix)]
 #[test]
 fn pending_cancellation_precedes_an_unobserved_child_exit() {
-    use std::os::unix::process::CommandExt;
-
     let host = HeadlessHost::new();
     let pair = native_pty_system().openpty(host.pty_size()).unwrap();
-    let child = Command::new("true").process_group(0).spawn().unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !crate::platform::has_exited(&child).unwrap() {
-        assert!(Instant::now() < deadline, "fixture did not exit");
-        thread::yield_now();
-    }
-    let mut child = OwnedChild::new(Box::new(child), pair.master, Descendants::Detached).unwrap();
+    // Keep the child alive until the Windows job or Unix process group owns it.
+    #[cfg(windows)]
+    let mut command = Command::new("cmd.exe");
+    #[cfg(windows)]
+    command.args(["/D", "/C", "set /p gate="]);
+    #[cfg(unix)]
+    let mut command = Command::new("cat");
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut process = command.stdin(std::process::Stdio::piped()).spawn().unwrap();
+    let gate = process.stdin.take().unwrap();
+    let mut child = OwnedChild::new(Box::new(process), pair.master, Descendants::Detached).unwrap();
+    drop(gate);
+    child.observe_exit_in_test();
     host.cancel();
     assert_eq!(
         wait(&mut child, &host, None).unwrap_err().kind(),
         io::ErrorKind::Interrupted
     );
     assert!(child.poll().unwrap().is_some());
+}
+
+#[test]
+fn the_process_result_takes_precedence_over_a_secondary_output_error() {
+    let host = HeadlessHost::new();
+    let exited = || Ok(portable_pty::ExitStatus::with_exit_code(0));
+    let broken_pipe = || Err(io::Error::from(io::ErrorKind::BrokenPipe));
+    let timeout = Err(io::Error::from(io::ErrorKind::TimedOut));
+    assert_eq!(
+        outcome(&host, exited(), broken_pipe()).unwrap_err().kind(),
+        io::ErrorKind::BrokenPipe
+    );
+    host.cancel();
+    assert_eq!(
+        outcome(&host, exited(), broken_pipe()).unwrap_err().kind(),
+        io::ErrorKind::Interrupted
+    );
+    assert_eq!(
+        outcome(&host, timeout, broken_pipe()).unwrap_err().kind(),
+        io::ErrorKind::TimedOut
+    );
 }
