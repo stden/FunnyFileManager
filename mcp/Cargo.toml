@@ -22,11 +22,11 @@ path = "src/main.rs"
 [dev-dependencies]
 criterion = "0.8.2"
 cucumber = "0.23.0"
-hyper = { version = "1.13.0", features = ["client", "http1"] }
+hyper = { version = "1.13.1", features = ["client", "http1"] }
 rustix = { version = "1.1.6", features = ["process"] }
 tokio = { version = "1.54.1", features = ["test-util"] }
 # Production is read-only; writing is enabled only to create encrypted tests.
-keepass = { version = "0.18.5", default-features = false, features = ["save_kdbx4"] }
+keepass = { version = "0.18.7", default-features = false, features = ["save_kdbx4"] }
 
 [[example]]
 name = "bench_mcp"
@@ -41,18 +41,18 @@ name = "bdd"
 harness = false
 
 [dependencies]
-rmcp = { version = "3.12.1", features = ["server", "transport-io", "transport-streamable-http-server"] }
+rmcp = { version = "3.13.0", features = ["server", "transport-io", "transport-streamable-http-server"] }
 bytes = "1.12.2"
 http = "1.6.0"
 http-body-util = "0.1.5"
-hyper = { version = "1.13.0", features = ["http1", "server"] }
-hyper-util = { version = "0.1.21", features = ["tokio"] }
+hyper = { version = "1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
 subtle = "2.6.1"
 tokio-util = "0.7.20"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 # KeePass vault parsing and complete serialization. Runtime support is read-only.
-keepass = { version = "0.18.5", default-features = false, features = ["serialization"] }
+keepass = { version = "0.18.7", default-features = false, features = ["serialization"] }
 # Maintained serde_yaml fork used for the `kbdx` tool's YAML output.
 serde_norway = "0.9.42"
 # schemars is re-exported through rmcp (see `use rmcp::schemars`); pin to the
@@ -67,13 +67,13 @@ sha2 = "0.11.3"
 tempfile = "3.27.0"
 # Match the TUI's modern HTTPS client; the SDK's legacy `rustls` default adds
 # a second TLS stack that neither application uses.
-aws-sdk-s3 = { version = "1.163.0", default-features = false, features = [
+aws-sdk-s3 = { version = "1.165.0", default-features = false, features = [
     # sigv4a omitted (pulls in unpatched crypto-bigint 0.5.5)
     # sigv4a omitted (pulls in unpatched crypto-bigint 0.5.5)
     "http-1x", "default-https-client",
     "rt-tokio",
 ] }
-aws-config = { version = "1.13.4", features = ["behavior-version-latest"] }
+aws-config = { version = "1.14.0", features = ["behavior-version-latest"] }
 
 # Match the application's local profiles so shared dependency artifacts can be
 # reused.
