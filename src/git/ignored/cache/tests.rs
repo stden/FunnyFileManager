@@ -1,8 +1,11 @@
 //! Unit tests: stamp-validated ignore cache — lookup, store, and invalidation.
 
-use super::{invalidate_under, lookup, remove_oldest, store, CachedIgnored, IgnoreStamp};
+use super::{
+    insert, invalidate_under, lookup, remove_oldest, store, CachedIgnored, IgnoreStamp,
+    MAX_CACHED_DIRS,
+};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
@@ -99,6 +102,36 @@ fn capture_entries_hash_is_order_independent_and_tracks_entry_kind() {
     assert!(forward != file_instead_of_dir);
 }
 
+fn cached_at(checked_at: Instant) -> CachedIgnored {
+    CachedIgnored {
+        stamp: zero_stamp(),
+        checked_at,
+        ignored: Vec::new(),
+    }
+}
+
+#[test]
+fn ignore_cache_evicts_oldest_directory_at_capacity() {
+    // Filling the process-wide cache would evict other tests' warm entries.
+    let mut cache = HashMap::new();
+    let oldest = Path::new("oldest");
+    let newest = Path::new("newest");
+    let now = Instant::now();
+    let later = now + Duration::from_secs(1);
+    insert(&mut cache, oldest, cached_at(now));
+    for i in 1..MAX_CACHED_DIRS {
+        let directory = PathBuf::from(format!("d{i}"));
+        insert(&mut cache, &directory, cached_at(later));
+    }
+    assert_eq!(cache.len(), MAX_CACHED_DIRS);
+    assert!(cache.contains_key(oldest));
+
+    insert(&mut cache, newest, cached_at(later));
+    assert_eq!(cache.len(), MAX_CACHED_DIRS);
+    assert!(!cache.contains_key(oldest));
+    assert!(cache.contains_key(newest));
+}
+
 #[test]
 fn remove_oldest_handles_empty_and_nonempty_maps() {
     let mut map = HashMap::new();
@@ -108,22 +141,8 @@ fn remove_oldest_handles_empty_and_nonempty_maps() {
     let older = PathBuf::from("older");
     let newer = PathBuf::from("newer");
     let now = Instant::now();
-    map.insert(
-        older.clone(),
-        CachedIgnored {
-            stamp: zero_stamp(),
-            checked_at: now,
-            ignored: Vec::new(),
-        },
-    );
-    map.insert(
-        newer.clone(),
-        CachedIgnored {
-            stamp: zero_stamp(),
-            checked_at: now + Duration::from_secs(1),
-            ignored: Vec::new(),
-        },
-    );
+    map.insert(older.clone(), cached_at(now));
+    map.insert(newer.clone(), cached_at(now + Duration::from_secs(1)));
     remove_oldest(&mut map);
     assert!(!map.contains_key(&older));
     assert!(map.contains_key(&newer));

@@ -121,13 +121,17 @@ fn remove_oldest(guard: &mut HashMap<PathBuf, CachedIgnored>) {
     }
 }
 
-pub(super) fn store(directory: &Path, stamp: IgnoreStamp, ignored: &[String]) {
-    let mut guard = lock_cache();
-    if guard.len() >= MAX_CACHED_DIRS && !guard.contains_key(directory) {
-        remove_oldest(&mut guard);
+fn insert(cache: &mut HashMap<PathBuf, CachedIgnored>, directory: &Path, entry: CachedIgnored) {
+    if cache.len() >= MAX_CACHED_DIRS && !cache.contains_key(directory) {
+        remove_oldest(cache);
     }
-    guard.insert(
-        directory.to_path_buf(),
+    cache.insert(directory.to_path_buf(), entry);
+}
+
+pub(super) fn store(directory: &Path, stamp: IgnoreStamp, ignored: &[String]) {
+    insert(
+        &mut lock_cache(),
+        directory,
         CachedIgnored {
             stamp,
             checked_at: Instant::now(),

@@ -1,29 +1,8 @@
-//! Purpose: Cache-capacity eviction and subprocess failure/timeout fallback tests
-//! for git-ignore probing.
+//! Purpose: Subprocess failure and timeout fallback tests for git-ignore probing.
 
 use std::process::Command;
 
-use tempfile::TempDir;
-
 use super::tests::repository;
-
-#[test]
-fn ignore_cache_evicts_oldest_directory_at_capacity() {
-    let outside = TempDir::new().expect("outside");
-    let stamp =
-        super::cache::IgnoreStamp::capture(outside.path(), outside.path(), outside.path(), &[]);
-    for i in 0..=256 {
-        super::cache::store(&outside.path().join(format!("d{i}")), stamp, &[]);
-    }
-    assert_eq!(
-        super::cache::lookup(&outside.path().join("d255"), stamp),
-        Some(Vec::new())
-    );
-    assert_eq!(
-        super::cache::lookup(&outside.path().join("d256"), stamp),
-        Some(Vec::new())
-    );
-}
 
 #[test]
 fn failed_spawn_and_hung_check_ignore_fall_back_cleanly() {
