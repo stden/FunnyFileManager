@@ -23,10 +23,10 @@ The command takes a cache type, an absolute directory, a budget in MiB and
 a minimum age in hours. Run without `--apply` for a preview.
 
 ```sh
-ffm-cache target /srv/rust_global_target 6144 24
-ffm-cache --apply target /srv/rust_global_target 6144 24
-ffm-cache sccache /srv/.cache/sccache 2048 24
-ffm-cache hermes-ci /root/.hermes/state/git-ci/repos 1024 24
+ffm-cache target /srv/example/rust-target 6144 24
+ffm-cache --apply target /srv/example/rust-target 6144 24
+ffm-cache sccache /srv/example/sccache 2048 24
+ffm-cache hermes-ci /var/lib/hermes-ci/repos 1024 24
 ```
 
 - `target` checks the Cargo marker and acquires the profile's existing
