@@ -38,7 +38,7 @@ fn sccache_preview_removes_old_objects_but_preserves_new_ones() -> io::Result<()
     assert_eq!(measure(&mut row, BuildCache::Sccache)?, Some(5));
     assert!(old.is_file(), "preview must not remove objects");
     let CleanupKind::BuildCache { tool, preview } = row.kind else {
-        unreachable!("expected a build cache row")
+        return Err(io::Error::other("expected a build cache row"));
     };
     let mut outcome = CleanupOutcome::default();
     remove(&root, tool, preview, &mut outcome)?;
@@ -57,13 +57,14 @@ fn preview_requires_a_directory_and_removal_requires_a_matching_preview() -> io:
     let root = temp.path().canonicalize()?;
     let missing = root.join("missing");
     assert_eq!(tool(&missing), None);
-    fs::write(root.join("CACHEDIR.TAG"), b"unrecognised cache tag")?;
+    fs::write(root.join("CACHEDIR.TAG"), b"another cache tag")?;
     assert_eq!(tool(&root), None);
     let mut row = CleanupCandidate::build_cache(BuildCache::Sccache, missing.clone());
     assert_eq!(measure(&mut row, BuildCache::Sccache)?, None);
     let mut outcome = CleanupOutcome::default();
     assert!(remove(&root, BuildCache::Sccache, None, &mut outcome).is_err());
-    let id = super::project::directory_id(&root).expect("fixture directory has an ID");
+    let id = super::project::directory_id(&root)
+        .ok_or_else(|| io::Error::other("fixture directory has no ID"))?;
     let preview = Some((id, SystemTime::now()));
     assert!(remove(&missing, BuildCache::Sccache, preview, &mut outcome).is_err());
     assert!(remove(&root, BuildCache::Sccache, preview, &mut outcome).is_err());
@@ -81,10 +82,7 @@ fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<(
         "Signature: 8a477f597d28d172789f06886806bc55\n# This file is a cache directory tag created by cargo.\n",
     )?;
     assert_eq!(tool(&root), Some(BuildCache::Cargo));
-    fs::write(
-        root.join(".rustc_info.json"),
-        br#"{"rustc_fingerprint":42}"#,
-    )?;
+    fs::write(root.join(".rustc_info.json"), br#"{"rustc_fingerprint":42}"#)?;
     assert_eq!(tool(&root), Some(BuildCache::Cargo));
 
     let out = root.join("debug/build/demo/0123456789abcdef/out");
@@ -101,7 +99,7 @@ fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<(
     assert_eq!(measure(&mut row, BuildCache::Cargo)?, Some(5));
     assert!(old.is_file());
     let CleanupKind::BuildCache { tool, preview } = row.kind else {
-        unreachable!("expected a build cache row")
+        return Err(io::Error::other("expected a build cache row"));
     };
     let mut outcome = CleanupOutcome::default();
     remove(&root, tool, preview, &mut outcome)?;
