@@ -98,6 +98,8 @@ fn process_commands_dialog(app: &mut App, code: KeyCode, modifiers: KeyModifiers
         Overlay::Remote(_) => remote_dialog::process(app, code, modifiers),
         Overlay::PluginCommands(_) => plugin_commands::process(app, code, modifiers),
         Overlay::InputPrompt(_) => input_prompt::process(app, code, modifiers),
+        Overlay::DiskCleanup(_) => disk_cleanup::process(app, code, modifiers),
+        Overlay::WinBottlenecks(_) => win_bottlenecks::process(app, code, modifiers),
         Overlay::Question(_) => question::process(app, code, modifiers),
         _ => services::process(app, code, modifiers),
     }
@@ -143,6 +145,7 @@ mod things;
 pub(crate) mod tree;
 pub(crate) mod viewer;
 mod wheel;
+mod win_bottlenecks;
 mod win_opt;
 mod wipe;
 pub(crate) mod wsl;

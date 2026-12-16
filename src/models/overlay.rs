@@ -157,6 +157,7 @@ pub enum Overlay {
     /// `:cleanup` — the disk cleanup checklist.
     DiskCleanup(Box<super::DiskCleanupDialog>),
     WinOpt(Box<super::WinOptDialog>),
+    WinBottlenecks(Box<super::WinBottlenecksDialog>),
 
     /// Enter on a `.kdbx` file: the unlock prompt, then the entry browser.
     /// Wrapped in [`KdbxOverlay`](crate::models::KdbxOverlay) because this

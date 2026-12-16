@@ -174,6 +174,12 @@ pub(super) const COMMANDS: &[Entry] = &[
         Menu(MenuCommand::WindowsOptimizations),
     ),
     #[cfg(windows)]
+    Entry::item(
+        "Windows bottlenecks",
+        "",
+        Menu(MenuCommand::WindowsBottlenecks),
+    ),
+    #[cfg(windows)]
     Entry::item("Start Print Spooler", "", Menu(MenuCommand::StartSpooler)),
     Entry::item(
         "Connect all network drives",

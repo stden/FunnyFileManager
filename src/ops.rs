@@ -53,6 +53,7 @@ pub(crate) mod vault;
 pub mod videomode;
 mod viewer;
 pub(crate) mod volume_maintenance;
+pub mod win_bottlenecks;
 pub mod win_opt;
 pub mod wipe;
 pub mod wsl;

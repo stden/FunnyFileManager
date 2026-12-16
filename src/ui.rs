@@ -67,6 +67,7 @@ mod wsl;
 pub(crate) use wsl::wsl_button_at;
 mod disk_cleanup;
 mod system_temp_cleanup;
+mod win_bottlenecks;
 mod win_opt;
 
 use overlays::render_overlays;

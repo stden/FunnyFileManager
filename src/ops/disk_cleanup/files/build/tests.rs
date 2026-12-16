@@ -82,7 +82,10 @@ fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<(
         "Signature: 8a477f597d28d172789f06886806bc55\n# This file is a cache directory tag created by cargo.\n",
     )?;
     assert_eq!(tool(&root), Some(BuildCache::Cargo));
-    fs::write(root.join(".rustc_info.json"), br#"{"rustc_fingerprint":42}"#)?;
+    fs::write(
+        root.join(".rustc_info.json"),
+        br#"{"rustc_fingerprint":42}"#,
+    )?;
     assert_eq!(tool(&root), Some(BuildCache::Cargo));
 
     let out = root.join("debug/build/demo/0123456789abcdef/out");

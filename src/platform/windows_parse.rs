@@ -194,7 +194,5 @@ pub fn is_uninstalled_appexeclink(reparse_data: &[u8]) -> bool {
 
 fn is_python_redirector_segment(segment: &str) -> bool {
     let lower = segment.to_ascii_lowercase();
-    lower.starts_with("microsoft.desktopappinstaller_")
-        || lower.ends_with("!pythonredirector")
-        || lower.ends_with("appinstallerpythonredirector.exe")
+    lower.ends_with("!pythonredirector") || lower.ends_with("appinstallerpythonredirector.exe")
 }

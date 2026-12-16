@@ -58,6 +58,7 @@ mod vault_browser;
 mod view_mode;
 mod viewer;
 mod viewport;
+pub mod win_bottlenecks;
 pub mod win_opt;
 mod wsl;
 pub use app::{App, LiveInput, ProgramPause, TerminalMode};
@@ -135,10 +136,10 @@ pub use tasks::{
     REFRESH_INTERVAL, STALL_LIMIT, WARM_UP,
 };
 pub use tree::{Branch, Expansion, FolderTree, Guide, TreeRow};
-pub use win_opt::WinOptDialog;
 pub use {apply::ApplyPrompt, describe::DescribePrompt};
 pub use {file_name::FileName, lifecycle::Lifecycle, lsp_editor::LspEditor};
 pub use {panel_side::PanelSide, remote_panel::RemotePanel, remote_path::RemotePath};
+pub use {win_bottlenecks::WinBottlenecksDialog, win_opt::WinOptDialog};
 mod menu_dialog;
 mod panel_side;
 pub mod settings;

@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use super::{CleanupCandidate, CleanupKind, DiskCleanupDialog, TempScope};
-use crate::test_support::{EnvVarGuard, EnvVarsGuard};
+use crate::test_support::EnvVarsGuard;
 use tempfile::TempDir;
 
 /// The rows whose folder lies under the home or under a tool's own variable.
@@ -50,10 +50,9 @@ fn without_an_absolute_home_no_row_names_a_folder_under_it() {
 #[test]
 fn with_a_home_every_row_is_offered() {
     let home = TempDir::new().expect("tempdir");
-    let _home = EnvVarGuard::set(
-        if cfg!(windows) { "USERPROFILE" } else { "HOME" },
-        home.path(),
-    );
+    // The home resolver reads $HOME before %USERPROFILE% on every platform, and
+    // Git Bash sets $HOME, so both must name the temporary home.
+    let _env = EnvVarsGuard::set(&[("HOME", home.path()), ("USERPROFILE", home.path())]);
     let dialog = DiskCleanupDialog::new();
     let heap_dumps = dialog
         .candidates

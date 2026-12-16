@@ -46,13 +46,17 @@ enum Durability {
     SessionOnly,
 }
 
+/// Allow-list, deliberately with no wildcard arm: every known verb is named
+/// explicitly, so adding a new `Command` variant is a compile error here until
+/// a human decides whether it can carry secrets. The gate fails closed on
+/// unrecognized variants instead of persisting them by default.
+///
+/// Shell fall-through, known-verb-bad-args and `:ftp` targets can carry secrets
+/// (raw user text or `user:pass@host`) — never durable. `Empty` is unreachable
+/// here (`classify` returns before parsing a blank line) but is named rather
+/// than wildcarded, so a new variant stays a compile error.
 const fn durability(command: &Command) -> Durability {
     match command {
-        // Allow-list, deliberately with no wildcard arm: every known
-        // verb is named explicitly, so adding a new `Command` variant
-        // is a compile error here until a human decides whether it can
-        // carry secrets. The gate fails closed on unrecognized variants
-        // instead of persisting them by default.
         Command::Cd(_)
         | Command::Pwd
         | Command::Sort(_)
@@ -66,6 +70,7 @@ const fn durability(command: &Command) -> Durability {
         | Command::Wsl
         | Command::WinPerf
         | Command::WinOpt
+        | Command::WinBottlenecks
         | Command::StartSpooler
         | Command::Mcp
         | Command::Lsp
@@ -76,14 +81,7 @@ const fn durability(command: &Command) -> Durability {
         | Command::Ai(_)
         | Command::Sessions(_)
         | Command::Quit => Durability::Durable,
-        // Shell fall-through, known-verb-bad-args and `:ftp` targets can carry secrets
-        // (raw user text or `user:pass@host`) — never durable. `Empty` is unreachable
-        // here (`classify` returns before parsing a blank line) but is named rather
-        // than wildcarded, so a new variant stays a compile error.
-        Command::Shell(_)
-        | Command::NewConsole(_)
-        | Command::Ftp(_)
-        | Command::Invalid { .. }
-        | Command::Empty => Durability::SessionOnly,
+        #[rustfmt::skip]
+        Command::Shell(_) | Command::NewConsole(_) | Command::Ftp(_) | Command::Invalid { .. } | Command::Empty => Durability::SessionOnly,
     }
 }

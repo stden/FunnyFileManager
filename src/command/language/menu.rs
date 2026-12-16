@@ -35,6 +35,7 @@ pub enum MenuCommand {
     DiskCleanup,
     VolumeMaintenance,
     WindowsOptimizations,
+    WindowsBottlenecks,
     Settings(SettingsPage),
     /// `Shift+F9`.
     SaveSetup,

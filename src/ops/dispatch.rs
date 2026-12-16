@@ -106,6 +106,7 @@ fn dispatch_parsed_with_console(
         Command::WinMsg => return open_windows_system_messages(app),
         Command::WinPerf => return open_windows_performance_checker(app),
         Command::WinOpt => return crate::ops::win_opt::open(app),
+        Command::WinBottlenecks => return crate::ops::win_bottlenecks::open(app),
         Command::StartSpooler => return cmd_start_spooler(app),
         Command::DiskCleanup => return crate::ops::disk_cleanup::open(app),
         Command::Mcp => return open_mcp_status(app),

@@ -57,6 +57,7 @@ overlay_names! {
     Overlay::Question(_) => "question",
     Overlay::DiskCleanup(_) => "disk_cleanup",
     Overlay::WinOpt(_) => "win_opt",
+    Overlay::WinBottlenecks(_) => "win_bottlenecks",
     Overlay::Jira(_) => "jira",
     Overlay::McpServices(_) => "mcp_services",
     Overlay::Ai(_) => "ai",

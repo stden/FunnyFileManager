@@ -22,5 +22,5 @@ pub const HELP_LINES: &[&str] = &[
     "Tab: switch active panel",
     "PgUp/PgDn: move the selection one screen up/down",
     ":  - command line (Tab completes verbs, args & cd paths)",
-    ":mcp, :winmsg, :winperf - MCP status and Windows diagnostics",
+    ":mcp, :winmsg, :winperf, :winbottlenecks - Windows diagnostics & bottlenecks",
 ];

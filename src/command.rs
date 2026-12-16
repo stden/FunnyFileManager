@@ -31,6 +31,8 @@ pub const VERBS: &[&str] = &[
     "winperf",
     "wincheck",
     "winopt",
+    "winbottlenecks",
+    "bottlenecks",
     "start-spooler",
     "wsl",
     "mcp",
@@ -73,6 +75,7 @@ pub enum Command {
     WinMsg,
     WinPerf,
     WinOpt,
+    WinBottlenecks,
     /// Request a start of the local Windows Print Spooler service.
     StartSpooler,
     /// Open the WSL manager. Arguments still select the platform shell command.

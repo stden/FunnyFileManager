@@ -69,6 +69,7 @@ pub const fn menu_scope(command: MenuCommand) -> ActionScope {
         | MenuCommand::SystemTempCleanup
         | MenuCommand::StartSpooler
         | MenuCommand::WindowsOptimizations
+        | MenuCommand::WindowsBottlenecks
         | MenuCommand::CloudflareDns
         | MenuCommand::LanguageServers
         | MenuCommand::DatabaseExplorer

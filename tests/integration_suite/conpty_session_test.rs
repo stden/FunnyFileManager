@@ -49,7 +49,10 @@ fn conpty_live_session_runs_program_pause_video_mode_typeahead_and_clean_exit() 
     )
     .expect("wait.cmd");
     ffm.clear_screen();
-    ffm.send(b":wait.cmd\rz");
+    // Full path: cmd.exe skips the working folder when NoDefaultCurrentDirectoryInExePath
+    // is set, so a bare `wait.cmd` is not found there.
+    let wait_cmd = ffm.work().join("wait.cmd");
+    ffm.send(format!(":\"{}\"\rz", wait_cmd.display()).as_bytes());
     let ping_ok = ffm.work().join("ping_ok");
     assert!(ffm.wait_for(PATIENCE, |s| ping_ok.is_dir() && contains(s, b"ping_ok")));
     ffm.clear_screen();

@@ -42,6 +42,7 @@ impl Command {
             "winmsg" | "winmsgs" | "winerr" | "winerrors" => Self::WinMsg,
             "winperf" | "wincheck" => Self::WinPerf,
             "winopt" => Self::WinOpt,
+            "winbottlenecks" | "bottlenecks" => Self::WinBottlenecks,
             "start-spooler" if parts.next().is_none() => Self::StartSpooler,
             "start-spooler" => Self::invalid(input, "start-spooler takes no arguments"),
             "wsl" if parts.next().is_none() => Self::Wsl,

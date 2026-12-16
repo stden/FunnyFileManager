@@ -85,6 +85,7 @@ fn execute_result(app: &mut App, command: MenuCommand) -> io::Result<()> {
         MenuCommand::DiskCleanup => super::disk_cleanup::open(app)?,
         MenuCommand::VolumeMaintenance => maintenance::volume(app)?,
         MenuCommand::WindowsOptimizations => super::win_opt::open(app)?,
+        MenuCommand::WindowsBottlenecks => super::win_bottlenecks::open(app)?,
         MenuCommand::SyncGitBranch => maintenance::git_sync(app)?,
         MenuCommand::UpdatePackages => super::packages::open(app),
         MenuCommand::LanguageServers => super::lsp_editor::open(app),

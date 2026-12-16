@@ -72,8 +72,15 @@ fn new_console_has_its_own_io_and_receives_arguments_and_directory() {
     let directory = temp.path().join("Project with spaces");
     std::fs::create_dir(&directory).expect("project");
     write_probe(&directory);
-    let command = ShellCommand::new(r#"codex --model example "two words" "Привет мир" "a & b""#)
-        .expect("command");
+    // Launched by full path. A bare name depends on the working folder being
+    // searched, which cmd.exe skips when NoDefaultCurrentDirectoryInExePath is
+    // set, and a `.exe` on PATH beats a `.cmd` beside it either way.
+    let probe = directory.join("codex.cmd");
+    let input = format!(
+        r#""{}" --model example "two words" "Привет мир" "a & b""#,
+        probe.display()
+    );
+    let command = ShellCommand::new(&input).expect("command");
     let mut startup = startup_info().expect("startup info");
     // Allocate the same independent console without flashing a test window.
     startup.dwFlags |= STARTF_USESHOWWINDOW;

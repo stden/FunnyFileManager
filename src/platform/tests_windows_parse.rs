@@ -165,3 +165,16 @@ fn detects_store_python_redirector_stub_and_allows_real_store_python() {
     assert!(!is_uninstalled_appexeclink(&[0, 1, 2]));
     assert!(!is_uninstalled_appexeclink(&stub[..4]));
 }
+
+#[test]
+fn allows_real_winget_appexeclink_from_desktop_app_installer() {
+    let winget = appexeclink_buffer(
+        0x8000_001B,
+        &[
+            "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe",
+            "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe!winget",
+            r"C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.30.320.0_x64__8wekyb3d8bbwe\winget.exe",
+        ],
+    );
+    assert!(!is_uninstalled_appexeclink(&winget));
+}
