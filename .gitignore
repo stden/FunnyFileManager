@@ -82,6 +82,10 @@ node_modules/
 .svelte-kit/
 dist/
 build/
+# The disk-cleanup module has checked-in Rust tests, not generated output.
+!/src/ops/disk_cleanup/files/build/
+/src/ops/disk_cleanup/files/build/*
+!/src/ops/disk_cleanup/files/build/tests.rs
 playwright-report/
 test-results/
 htmlcov/
