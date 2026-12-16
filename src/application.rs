@@ -36,6 +36,8 @@ mod maintenance_jobs;
 mod navigation_batch;
 mod remote_jobs;
 mod service_jobs;
+#[cfg(unix)]
+mod space_analysis_jobs;
 mod system_temp_cleanup_jobs;
 mod task_jobs;
 mod things_jobs;

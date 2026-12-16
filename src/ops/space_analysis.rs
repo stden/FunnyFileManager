@@ -67,6 +67,43 @@ pub(super) fn scan(folder: &Path, limits: Limits) -> io::Result<SpaceAnalysisDia
     ))
 }
 
+/// F5: allocated blocks in the active directory's filesystem. Worker thread only.
+#[cfg(unix)]
+pub fn full_scan(
+    folder: &Path,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> io::Result<SpaceAnalysisDialog> {
+    let (measured, unread) = stats::measure_allocated(folder, cancel)?;
+    allocated_dialog(folder, measured, unread, &|| {
+        cancel.load(std::sync::atomic::Ordering::Relaxed)
+    })
+}
+
+#[cfg(unix)]
+fn allocated_dialog(
+    folder: &Path,
+    measured: Vec<Measured>,
+    unread: usize,
+    cancelled: &dyn Fn() -> bool,
+) -> io::Result<SpaceAnalysisDialog> {
+    let repo = git::survey_with_cancel(folder, cancelled);
+    if cancelled() {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
+    let entries = measured
+        .into_iter()
+        .map(|entry| judge(entry, &repo))
+        .collect();
+    let note = if unread == 0 {
+        repo.note().unwrap_or_default().to_owned()
+    } else {
+        format!("{unread} unreadable entries. Sizes are lower bounds.")
+    };
+    let mut dialog = SpaceAnalysisDialog::new(folder.to_path_buf(), entries, note);
+    dialog.scan = crate::models::space_analysis::Scan::Allocated;
+    Ok(dialog)
+}
+
 /// Judge one measured entry against git's facts about it.
 fn judge(entry: Measured, repo: &git::Repo) -> SpaceEntry {
     let facts = EntryFacts {

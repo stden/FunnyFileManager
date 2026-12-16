@@ -13,6 +13,8 @@ pub(super) fn is_pending(app: &App) -> bool {
         return true;
     }
     match &app.overlay {
+        #[cfg(unix)]
+        Overlay::SpaceAnalysis(dialog) => dialog.busy(),
         Overlay::TokenUsage(panel) => {
             matches!(panel.state, UsageState::Queued | UsageState::Loading)
         }

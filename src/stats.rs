@@ -25,12 +25,16 @@ use {
 
 use crate::values::entry::FileSize;
 
+#[cfg(unix)]
+mod allocated;
 mod budget;
 mod cache;
 mod kind;
 mod measure;
 mod walk;
 
+#[cfg(unix)]
+pub(crate) use allocated::measure as measure_allocated;
 pub use budget::{Budget, Stop};
 pub use kind::ContentKind;
 pub use measure::{measure_entries, Measured, Shape};

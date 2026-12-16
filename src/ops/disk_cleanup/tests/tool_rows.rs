@@ -4,7 +4,7 @@
 //! beside it, the artifacts and the other folders all survive.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tempfile::TempDir;
 
@@ -12,8 +12,11 @@ use crate::models::{App, CleanupCandidate, CleanupKind, DiskCleanupDialog};
 use crate::test_support::disk_cleanup::{app, run};
 use crate::test_support::EnvVarsGuard;
 
+mod build;
 mod gradle;
 mod maven;
+mod sccache;
+mod sccache_changes;
 
 /// The dialog's own row `label`, measured as `:cleanup` measures it.
 pub(super) fn measured_row(label: &str) -> CleanupCandidate {
@@ -124,49 +127,15 @@ fn cargo_package_cache_lock_is_removed_and_the_registry_stays() {
     assert_kept(&cargo.join("bin/tool"), b"keep");
 }
 
+#[cfg(unix)]
 #[test]
-fn sccache_dir_names_the_compiler_cache_and_its_neighbours_stay() {
+fn cargo_target_without_cargo_metadata_cannot_be_removed() {
     let temp = TempDir::new().unwrap();
-    let sccache: PathBuf = temp.path().join("custom-sccache");
-    write(&sccache.join("entry"), b"cache");
-    write(&temp.path().join("keep.txt"), b"keep");
-    let _env = EnvVarsGuard::set(&[
-        ("SCCACHE_DIR", sccache.as_path()),
-        ("XDG_CACHE_HOME", temp.path()),
-    ]);
-
-    let mut row = measured_row("sccache cache");
-
-    assert_eq!(row.kind, CleanupKind::Path);
-    assert_eq!(row.path, sccache);
-    assert!(
-        !row.is_checked(),
-        "the compiler cache is rebuilt, so it starts unticked"
-    );
-    row.toggle_checked();
-    let app = clean(vec![row]);
-    assert!(!sccache.exists());
-    assert_kept(&temp.path().join("keep.txt"), b"keep");
-    assert_eq!(app.status.to_string(), "Freed 5 B");
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-#[test]
-fn sccache_without_a_variable_is_the_sccache_folder_of_the_xdg_cache() {
-    let temp = TempDir::new().unwrap();
-    let cache = temp.path().join("cache");
-    write(&cache.join("sccache/entry"), b"cache");
-    write(&cache.join("pip/wheel.whl"), b"keep");
-    let _env = EnvVarsGuard::set(&[
-        ("SCCACHE_DIR", Path::new("")),
-        ("XDG_CACHE_HOME", cache.as_path()),
-    ]);
-
-    let mut row = measured_row("sccache cache");
-    assert_eq!(row.path, cache.join("sccache"));
-    row.toggle_checked();
-    clean(vec![row]);
-
-    assert!(!cache.join("sccache").exists());
-    assert_kept(&cache.join("pip/wheel.whl"), b"keep");
+    let target = temp.path().join("target");
+    write(&target.join("important"), b"keep");
+    let _env = EnvVarsGuard::set(&[("CARGO_TARGET_DIR", &target)]);
+    let row = measured_row("Cargo intermediates (>24h)");
+    assert_eq!(row.path, target);
+    assert!(!row.exists());
+    assert_kept(&target.join("important"), b"keep");
 }

@@ -21,6 +21,8 @@ impl LoopState {
             self.tasks.pump(app),
             self.cloudflare.pump(app),
             self.services.pump(app),
+            #[cfg(unix)]
+            self.space.pump(app),
         ];
         // Every pump runs, whatever the others changed.
         let lsp = self.lsp.pump(app);

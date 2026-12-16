@@ -14,7 +14,17 @@ use crate::models::{
 )]
 fn default_candidates_registered(_world: &mut BehaviorWorld) {
     let dialog = DiskCleanupDialog::new();
-    assert_kind(&dialog, "Temp files", CleanupKind::Contents);
+    assert_kind(&dialog, "Temp files", CleanupKind::SharedTemp);
+    #[cfg(unix)]
+    assert_kind(
+        &dialog,
+        "Cargo intermediates (>24h)",
+        CleanupKind::BuildCache {
+            tool: crate::models::BuildCache::Cargo,
+            preview: None,
+        },
+    );
+    #[cfg(not(unix))]
     assert_kind(&dialog, "Cargo build artifacts", CleanupKind::Path);
     if crate::config::user_home().is_some() {
         assert_kind(&dialog, "Cargo registry cache", CleanupKind::Path);
@@ -88,7 +98,7 @@ fn open_sandboxed_dialog(world: &mut BehaviorWorld) {
 
 fn sandbox_candidates(base: &Path) -> Vec<CleanupCandidate> {
     vec![
-        row("Temp files", base.join("temp"), CleanupKind::Contents),
+        row("Temp files", base.join("temp"), CleanupKind::SharedTemp),
         row(
             "Cargo registry cache",
             base.join("cargo-registry"),
@@ -112,21 +122,22 @@ fn row(label: &'static str, path: std::path::PathBuf, kind: CleanupKind) -> Clea
     }
 }
 
-#[then(expr = "{string} and {string} are checked while {string} and {string} are unchecked")]
+#[then(expr = "{string} is checked while {string}, {string} and {string} are unchecked")]
 fn default_check_states(
     world: &mut BehaviorWorld,
-    checked_a: String,
-    checked_b: String,
+    checked: String,
+    unchecked_temp: String,
     unchecked_a: String,
     unchecked_b: String,
 ) {
     let Overlay::DiskCleanup(dialog) = &world.case().app.overlay else {
         panic!("expected DiskCleanup overlay");
     };
-    for label in [&checked_a, &checked_b] {
-        assert!(is_checked(dialog, label), "{label:?} must start checked");
-    }
-    for label in [&unchecked_a, &unchecked_b] {
+    assert!(
+        is_checked(dialog, &checked),
+        "{checked:?} must start checked"
+    );
+    for label in [&unchecked_temp, &unchecked_a, &unchecked_b] {
         assert!(!is_checked(dialog, label), "{label:?} must start unchecked");
     }
 }

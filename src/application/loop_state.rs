@@ -29,6 +29,8 @@ pub(super) struct LoopState {
     things: super::things_jobs::ThingsJobs,
     maintenance: super::maintenance_jobs::MaintenanceJobs,
     services: super::service_jobs::ServiceJobs,
+    #[cfg(unix)]
+    space: super::space_analysis_jobs::SpaceJobs,
     pub(super) redraw: Redraw,
     cloudflare: super::cloudflare_jobs::CloudflareJobs,
     pending: Option<timing::Pending>,
@@ -53,6 +55,8 @@ impl LoopState {
             things: super::things_jobs::ThingsJobs::default(),
             maintenance: super::maintenance_jobs::MaintenanceJobs::default(),
             services: super::service_jobs::ServiceJobs::default(),
+            #[cfg(unix)]
+            space: super::space_analysis_jobs::SpaceJobs::default(),
             cloudflare: super::cloudflare_jobs::CloudflareJobs::default(),
             redraw: Redraw::Needed,
             pending: None,

@@ -66,6 +66,10 @@ impl Repo {
 /// The repository `folder` is in, if any, and what git lists in it. A folder
 /// with a repository above it but no listing is unreadable, never outside git.
 pub(super) fn survey(folder: &Path) -> Repo {
+    survey_with_cancel(folder, &|| false)
+}
+
+pub(super) fn survey_with_cancel(folder: &Path, cancel: &dyn Fn() -> bool) -> Repo {
     if folder
         .ancestors()
         .any(|dir| dir.file_name() == Some(OsStr::new(".git")))
@@ -75,7 +79,7 @@ pub(super) fn survey(folder: &Path) -> Repo {
     let Some(root) = repository_root(folder) else {
         return Repo::Outside;
     };
-    listing(folder, root).unwrap_or(Repo::Unreadable)
+    listing(folder, root, cancel).unwrap_or(Repo::Unreadable)
 }
 
 /// The nearest folder above `folder` that git would take for a repository root.
@@ -90,9 +94,9 @@ fn repository_root(folder: &Path) -> Option<&Path> {
 
 /// Both listings for `folder`, which lies in the repository at `root`: one of
 /// the tracked paths, one of the ignored ones, each a single git call.
-fn listing(folder: &Path, root: &Path) -> io::Result<Repo> {
+fn listing(folder: &Path, root: &Path, cancel: &dyn Fn() -> bool) -> io::Result<Repo> {
     let folder_in_root = folder.strip_prefix(root).map_err(io::Error::other)?;
-    let tracked = parse_tracked(&run(folder, &["ls-files", "-z"])?);
+    let tracked = parse_tracked(&run(folder, &["ls-files", "-z"], cancel)?);
     let status = run(
         folder,
         &[
@@ -105,6 +109,7 @@ fn listing(folder: &Path, root: &Path) -> io::Result<Repo> {
             "--",
             ".",
         ],
+        cancel,
     )?;
     Ok(Repo::Listed {
         tracked,
@@ -113,9 +118,14 @@ fn listing(folder: &Path, root: &Path) -> io::Result<Repo> {
 }
 
 /// The output of one git call in `folder`, or why it failed.
-fn run(folder: &Path, args: &[&str]) -> io::Result<Vec<u8>> {
+fn run(folder: &Path, args: &[&str], cancel: &dyn Fn() -> bool) -> io::Result<Vec<u8>> {
+    if cancel() {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
     let started = Instant::now();
-    let output = git(folder, args, &|| started.elapsed() >= LISTING_TIME)?;
+    let output = git(folder, args, &|| {
+        cancel() || started.elapsed() >= LISTING_TIME
+    })?;
     if output.status.success() {
         return Ok(output.stdout);
     }

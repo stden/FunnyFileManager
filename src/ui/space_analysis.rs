@@ -10,7 +10,36 @@ use crate::models::FileSize;
 use crate::status::PathMessage;
 
 const TITLE: &str = "Space analysis";
+#[cfg(not(unix))]
 const KEYS: &str = "Enter: select in the panel    Esc: close";
+#[cfg(unix)]
+const KEYS: &str = "F5: full disk usage    Enter: select in the panel    Esc: close";
+
+fn summary(dialog: &SpaceAnalysisDialog) -> String {
+    #[cfg(unix)]
+    {
+        use crate::models::space_analysis::Scan;
+        match &dialog.scan {
+            Scan::Allocated => {
+                return format!(
+                    "Allocated {}    One filesystem, hard links counted once",
+                    dialog.total
+                )
+            }
+            Scan::Queued | Scan::Running => {
+                return "Scanning disk usage… Showing previous results. Esc: cancel".to_owned()
+            }
+            Scan::Failed(error) => {
+                return format!("Full scan failed ({error}). Showing previous results.")
+            }
+            Scan::Quick => {}
+        }
+    }
+    format!(
+        "Total {}    Reclaimable safely {}",
+        dialog.total, dialog.reclaimable
+    )
+}
 
 pub(super) fn render(
     f: &mut Frame<'_>,
@@ -18,14 +47,17 @@ pub(super) fn render(
     dialog: &SpaceAnalysisDialog,
 ) {
     let folder = PathMessage::quoting("Folder: ", crate::path_display::label(&dialog.folder), "");
-    let totals = format!(
-        "Total {}    Reclaimable safely {}",
-        dialog.total, dialog.reclaimable
-    );
+    let totals = summary(dialog);
+    // Reserve the dialog frame and footer, even on an 80x24 terminal.
+    let overhead = 11 + usize::from(!dialog.note.is_empty());
+    let visible = usize::from(f.area().height).saturating_sub(overhead);
+    let first = (dialog.cursor + 1).saturating_sub(visible);
     let lines: Vec<String> = dialog
         .rows
         .iter()
         .enumerate()
+        .skip(first)
+        .take(visible)
         .map(|(index, row)| line(index == dialog.cursor, row))
         .collect();
     let mut rows = vec![Row::Path(&folder), Row::Plain(&totals), Row::Divider];

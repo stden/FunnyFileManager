@@ -143,3 +143,34 @@ fn open_validates_panel_folder_and_scan_classifies_directory_links() {
     app.left_panel.path = dir.path().join("missing");
     assert!(open(&mut app).is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn allocated_scan_counts_directory_blocks_and_hard_links_once_and_skips_link_targets() {
+    use std::os::unix::fs::{symlink, MetadataExt};
+    use std::sync::atomic::AtomicBool;
+
+    let dir = TempDir::new().expect("temp dir");
+    let root = dir.path();
+    write(root, "heavy/build", 64 * 1024);
+    fs::hard_link(root.join("heavy/build"), root.join("heavy/copy")).expect("link");
+    fs::File::create(root.join("sparse"))
+        .expect("file")
+        .set_len(1 << 30)
+        .expect("sparse");
+    symlink(root, root.join("loop")).expect("symlink");
+    let bytes = |name: &str| fs::symlink_metadata(root.join(name)).unwrap().blocks() * 512;
+
+    let dialog = full_scan(root, &AtomicBool::new(false)).expect("scan");
+    assert_eq!(dialog.selected_name(), Some("heavy"));
+    assert_eq!(dialog.rows[0].bytes, bytes("heavy") + bytes("heavy/build"));
+    assert_eq!(
+        dialog.total.bytes(),
+        dialog.rows[0].bytes + bytes("sparse") + bytes("loop")
+    );
+    assert!(full_scan(&root.join("loop"), &AtomicBool::new(false)).is_err());
+    assert_eq!(
+        full_scan(root, &AtomicBool::new(true)).unwrap_err().kind(),
+        io::ErrorKind::Interrupted
+    );
+}

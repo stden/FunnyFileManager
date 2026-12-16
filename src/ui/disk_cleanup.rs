@@ -108,9 +108,11 @@ pub(super) fn scanned_location(candidate: &CleanupCandidate) -> PathBuf {
         CleanupKind::HeapDumps => candidate.path.join("*.hprof"),
         CleanupKind::Logs => candidate.path.join("ffm_actions.log, ffm_errors.log"),
         CleanupKind::Temp(scope) => candidate.path.join(scope.pattern()),
-        CleanupKind::Path | CleanupKind::Contents | CleanupKind::TaggedCache(_) => {
-            candidate.path.clone()
-        }
+        CleanupKind::Path
+        | CleanupKind::Contents
+        | CleanupKind::SharedTemp
+        | CleanupKind::BuildCache { .. }
+        | CleanupKind::TaggedCache(_) => candidate.path.clone(),
     }
 }
 

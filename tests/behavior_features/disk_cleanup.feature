@@ -8,8 +8,8 @@ Feature: Disk cleanup measures developer caches and removes only confirmed targe
   Scenario: Interactive disk cleanup removes ticked caches while preserving unticked ones
     Given a sandboxed disk cleanup checklist with populated developer caches
     When I open the sandboxed disk cleanup dialog
-    Then "Temp files" and "JVM heap dumps" are checked while "Cargo registry cache" and "Gradle caches" are unchecked
-    When I dispatch the keys "Down Space Tab Tab Tab Enter"
+    Then "JVM heap dumps" is checked while "Temp files", "Cargo registry cache" and "Gradle caches" are unchecked
+    When I dispatch the keys "Space Down Space Tab Tab Tab Enter"
     Then the overlay is closed
     And the rendered screen contains "Freed"
     And the sandboxed cleanup removes "Cargo registry cache" and "Temp files" contents and heap dumps while keeping "Gradle caches"

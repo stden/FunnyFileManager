@@ -4,6 +4,8 @@ pub(crate) mod ai;
 pub mod apply;
 pub mod archive;
 pub mod attributes;
+#[cfg(unix)]
+mod cargo_cache;
 pub mod database;
 pub mod describe;
 pub mod disk_cleanup;
@@ -36,6 +38,7 @@ pub(crate) mod program;
 pub mod prompts;
 pub mod quickview;
 pub mod remote;
+mod sccache;
 pub mod sessions;
 mod shell;
 pub mod shortcuts;

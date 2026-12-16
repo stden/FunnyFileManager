@@ -1,6 +1,15 @@
 //! Purpose: What a cleanup row removes under its folder, and whether the row
 //! starts ticked.
 
+/// Rust caches support file-level pruning only. Their preview freezes the folder
+/// identity and cutoff so a long-open dialog never expands the age range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuildCache {
+    Sccache,
+    #[cfg(unix)]
+    Cargo,
+}
+
 /// The deletion scope chosen when a cleanup candidate is constructed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CleanupKind {
@@ -8,6 +17,13 @@ pub enum CleanupKind {
     Path,
     /// What the current user owns inside the folder; the folder stays.
     Contents,
+    /// Shared temporary directory. Clearing it requires explicit selection.
+    SharedTemp,
+    /// Generated files older than the cutoff shown at preview.
+    BuildCache {
+        tool: BuildCache,
+        preview: Option<(file_id::FileId, std::time::SystemTime)>,
+    },
     /// `*.hprof` files directly inside the folder.
     HeapDumps,
     /// One project cache whose `CACHEDIR.TAG` identifies it as regenerable.
@@ -27,7 +43,7 @@ impl CleanupKind {
     pub const fn starts_checked(self) -> bool {
         match self {
             Self::Contents | Self::HeapDumps | Self::Logs => true,
-            Self::Path | Self::TaggedCache(_) => false,
+            Self::Path | Self::SharedTemp | Self::TaggedCache(_) | Self::BuildCache { .. } => false,
             Self::Temp(scope) => scope.is_temporary(),
         }
     }

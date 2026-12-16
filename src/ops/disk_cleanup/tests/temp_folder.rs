@@ -57,7 +57,7 @@ fn temp_cleanup_empties_the_temp_folder_and_keeps_the_folder_itself() {
 }
 
 #[test]
-fn measuring_the_temp_row_counts_its_contents_and_ticks_it() {
+fn measuring_the_temp_row_counts_its_contents_but_requires_opt_in() {
     let temp = TempDir::new().unwrap();
     let folder = temp.path().join("Temp");
     fs::create_dir(&folder).unwrap();
@@ -67,7 +67,7 @@ fn measuring_the_temp_row_counts_its_contents_and_ticks_it() {
     super::super::measure(&mut dialog, temp.path());
 
     assert_eq!(dialog.candidates[0].size(), Some(FileSize::from_bytes(3)));
-    assert!(dialog.candidates[0].is_checked());
+    assert!(!dialog.candidates[0].is_checked());
 }
 
 /// Only root can hand a file to another user, so elsewhere this is skipped.

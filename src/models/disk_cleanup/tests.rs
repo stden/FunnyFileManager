@@ -18,7 +18,7 @@ const HOME_ROWS: [&str; 11] = [
     "Rustup temp files",
     "Rustup downloads",
     "Cargo package-cache lock",
-    "sccache cache",
+    "sccache (>24h)",
     "Gradle daemon logs",
     "Gradle transforms",
     "Maven partial downloads",
@@ -100,7 +100,7 @@ fn the_rust_rows_read_the_variables_their_tools_read() {
     let lock = row(&dialog, "Cargo package-cache lock");
     assert_eq!(lock.kind, CleanupKind::Path);
     assert_eq!(lock.path, cargo.join(".package-cache"));
-    assert_eq!(row(&dialog, "sccache cache").path, sccache);
+    assert_eq!(row(&dialog, "sccache (>24h)").path, sccache);
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn a_tool_variable_that_is_not_absolute_falls_back_to_the_default_folder() {
         home.path().join(".gradle").join("daemon")
     );
     assert!(
-        row(&dialog, "sccache cache").path.is_absolute(),
+        row(&dialog, "sccache (>24h)").path.is_absolute(),
         "sccache falls back to the cache folder under the home"
     );
 }

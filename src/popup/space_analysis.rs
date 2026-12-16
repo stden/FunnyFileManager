@@ -7,13 +7,19 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use crate::models::space_analysis::PAGE;
 use crate::models::{App, Overlay};
 
-pub(super) fn process(app: &mut App, code: KeyCode, _modifiers: KeyModifiers) -> bool {
+pub(super) fn process(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
     let Overlay::SpaceAnalysis(dialog) = &mut app.overlay else {
         return false;
     };
+    #[cfg(not(unix))]
+    let _ = modifiers;
     let cursor = dialog.cursor;
     match code {
         KeyCode::Esc | KeyCode::F(10) => app.close_overlay(),
+        #[cfg(unix)]
+        KeyCode::F(5) if modifiers.is_empty() && !dialog.busy() => {
+            dialog.scan = crate::models::space_analysis::Scan::Queued;
+        }
         KeyCode::Up => dialog.move_to(cursor.saturating_sub(1)),
         KeyCode::Down => dialog.move_to(cursor.saturating_add(1)),
         KeyCode::PageUp => dialog.move_to(cursor.saturating_sub(PAGE)),

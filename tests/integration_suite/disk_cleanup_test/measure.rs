@@ -41,24 +41,22 @@ fn measure_leaves_a_candidate_that_is_not_on_this_machine_unsized() {
 }
 
 #[test]
-fn measure_pre_ticks_the_temp_folder() {
+fn measure_requires_explicit_selection_of_the_shared_temp_folder() {
     let temp = TempDir::new().expect("test setup");
     let cache = temp.path().join("tmp-cache");
     fs::create_dir(&cache).expect("test setup");
     fs::write(cache.join("stale.log"), b"stale").expect("test setup");
 
     let row = CleanupCandidate {
-        kind: CleanupKind::Contents,
+        kind: CleanupKind::SharedTemp,
         ..candidate("Temp files", cache)
     };
     let mut dialog = dialog_with(vec![row]);
     disk_cleanup::measure(&mut dialog, temp.path());
 
-    assert!(
-        dialog.candidates[0].is_checked(),
-        "emptying the Temp folder keeps the folder and other users' files, \
-         so it starts ticked"
-    );
+    assert!(!dialog.candidates[0].is_checked());
+    assert_eq!(dialog.selected_bytes(), 0);
+    dialog.candidates[0].toggle_checked();
     assert_eq!(dialog.selected_bytes(), 5);
 }
 

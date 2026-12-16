@@ -130,3 +130,23 @@ fn a_permanent_task_sampler_and_ordinary_dialogs_do_not_make_wait_infinite() {
     app.overlay = Overlay::Help;
     assert!(!is_pending(&app));
 }
+
+#[cfg(unix)]
+#[test]
+fn allocated_space_scan_waits_for_the_background_result() {
+    use crate::models::space_analysis::Scan;
+    let root = TempDir::new().unwrap();
+    let mut app = application(&root);
+    crate::ops::space_analysis::open(&mut app).unwrap();
+    for (state, pending) in [
+        (Scan::Queued, true),
+        (Scan::Running, true),
+        (Scan::Allocated, false),
+    ] {
+        let Overlay::SpaceAnalysis(dialog) = &mut app.overlay else {
+            panic!("expected space analysis dialog");
+        };
+        dialog.scan = state;
+        assert_eq!(is_pending(&app), pending);
+    }
+}

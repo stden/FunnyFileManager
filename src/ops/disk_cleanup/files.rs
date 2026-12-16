@@ -5,6 +5,7 @@ use std::{fs, io};
 
 use crate::models::{CleanupCandidate, CleanupKind, FileSize};
 
+mod build;
 mod heaps;
 pub(super) mod project;
 mod scoped;
@@ -93,7 +94,14 @@ pub(super) fn cleanup(candidates: &[CleanupCandidate]) -> CleanupOutcome {
     for candidate in candidates {
         match candidate.kind {
             CleanupKind::Path => _ = outcome.record(remove_path(&candidate.path)),
-            CleanupKind::Contents => _ = outcome.clear_contents(&candidate.path),
+            CleanupKind::Contents | CleanupKind::SharedTemp => {
+                _ = outcome.clear_contents(&candidate.path);
+            }
+            CleanupKind::BuildCache { tool, preview } => {
+                if let Err(error) = build::remove(&candidate.path, tool, preview, &mut outcome) {
+                    outcome.record(Err(error));
+                }
+            }
             CleanupKind::HeapDumps => outcome.remove_heap_dumps(&candidate.path),
             CleanupKind::TaggedCache(id) => {
                 _ = outcome.record(project::remove_cache(&candidate.path, id));
@@ -121,10 +129,11 @@ const fn owned_by_current_user(_metadata: &fs::Metadata) -> bool {
     true
 }
 
-pub(super) fn measure(candidate: &CleanupCandidate) -> io::Result<Option<FileSize>> {
+pub(super) fn measure(candidate: &mut CleanupCandidate) -> io::Result<Option<FileSize>> {
     let measured = match candidate.kind {
         CleanupKind::Path => size_of(&candidate.path).map(Some),
-        CleanupKind::Contents => owned_size(&candidate.path).map(Some),
+        CleanupKind::Contents | CleanupKind::SharedTemp => owned_size(&candidate.path).map(Some),
+        CleanupKind::BuildCache { tool, .. } => build::measure(candidate, tool),
         CleanupKind::TaggedCache(id) => project::measure_cache(&candidate.path, id),
         CleanupKind::HeapDumps => heaps::list(&candidate.path).map(|dumps| {
             let bytes = dumps.iter().map(|dump| dump.size.bytes()).sum();

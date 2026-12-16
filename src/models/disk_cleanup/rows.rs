@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{CandidateState, CleanupCandidate, CleanupKind, TempScope};
+use super::{BuildCache, CandidateState, CleanupCandidate, CleanupKind, TempScope};
 
 pub(super) fn build_candidates() -> Vec<CleanupCandidate> {
     let home = crate::config::user_home();
@@ -20,6 +20,12 @@ pub(super) fn build_candidates() -> Vec<CleanupCandidate> {
         rows.push(candidate("npm cache", home.join(".npm").join("_cacache")));
     }
     rows.extend(platform_caches(home));
+    #[cfg(unix)]
+    rows.push(CleanupCandidate::build_cache(
+        BuildCache::Cargo,
+        env_dir("CARGO_TARGET_DIR").unwrap_or_else(|| PathBuf::from("target")),
+    ));
+    #[cfg(not(unix))]
     rows.push(candidate("Cargo build artifacts", PathBuf::from("target")));
     rows.extend(rust_rows(home));
     rows.extend(gradle_rows(home));
@@ -41,7 +47,7 @@ pub(super) fn build_candidates() -> Vec<CleanupCandidate> {
 fn temporary_rows() -> Vec<CleanupCandidate> {
     vec![
         CleanupCandidate {
-            kind: CleanupKind::Contents,
+            kind: CleanupKind::SharedTemp,
             ..candidate("Temp files", std::env::temp_dir())
         },
         CleanupCandidate {
@@ -118,7 +124,7 @@ fn rust_rows(home: Option<&Path>) -> Vec<CleanupCandidate> {
     }
     let sccache = env_dir("SCCACHE_DIR").or_else(|| cache_dir(home).map(|c| c.join("sccache")));
     if let Some(sccache) = sccache {
-        rows.push(candidate("sccache cache", sccache));
+        rows.push(CleanupCandidate::build_cache(BuildCache::Sccache, sccache));
     }
     rows
 }

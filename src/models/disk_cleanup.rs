@@ -7,7 +7,7 @@ use super::FileSize;
 mod kind;
 mod rows;
 
-pub use kind::{CleanupKind, TempScope};
+pub use kind::{BuildCache, CleanupKind, TempScope};
 
 /// Availability and measurement state of a cleanup candidate on disk.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +30,23 @@ pub struct CleanupCandidate {
 }
 
 impl CleanupCandidate {
+    pub(crate) fn build_cache(tool: BuildCache, path: PathBuf) -> Self {
+        let label = match tool {
+            BuildCache::Sccache => "sccache (>24h)",
+            #[cfg(unix)]
+            BuildCache::Cargo => "Cargo intermediates (>24h)",
+        };
+        Self {
+            label,
+            path,
+            kind: CleanupKind::BuildCache {
+                tool,
+                preview: None,
+            },
+            state: CandidateState::Absent,
+        }
+    }
+
     #[must_use]
     pub const fn exists(&self) -> bool {
         matches!(self.state, CandidateState::Present { .. })

@@ -30,9 +30,22 @@ pub struct SpaceRow {
     pub verdict: Verdict,
 }
 
+/// F5 replaces the quick preview only after the worker finishes.
+#[cfg(unix)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Scan {
+    Quick,
+    Queued,
+    Running,
+    Allocated,
+    Failed(String),
+}
+
 /// The Space analysis dialog.
 #[derive(Debug, Clone)]
 pub struct SpaceAnalysisDialog {
+    #[cfg(unix)]
+    pub(crate) scan: Scan,
     pub folder: PathBuf,
     /// Every entry of the folder, not only the listed ones.
     pub total: FileSize,
@@ -55,8 +68,7 @@ impl SpaceAnalysisDialog {
             .iter()
             .filter(|entry| matches!(entry.verdict, Verdict::Safe(_)))
             .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
-        entries.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
-        entries.truncate(SHOWN);
+        keep_largest(&mut entries);
         let rows = entries
             .into_iter()
             .map(|entry| SpaceRow {
@@ -67,6 +79,8 @@ impl SpaceAnalysisDialog {
             })
             .collect();
         Self {
+            #[cfg(unix)]
+            scan: Scan::Quick,
             folder,
             total: FileSize::from_bytes(total),
             reclaimable: FileSize::from_bytes(reclaimable),
@@ -74,6 +88,11 @@ impl SpaceAnalysisDialog {
             rows,
             cursor: 0,
         }
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn busy(&self) -> bool {
+        matches!(self.scan, Scan::Queued | Scan::Running)
     }
 
     /// The name under the cursor, when there is a row.
@@ -86,6 +105,17 @@ impl SpaceAnalysisDialog {
     pub fn move_to(&mut self, index: usize) {
         self.cursor = index.min(self.rows.len().saturating_sub(1));
     }
+}
+
+/// Partition before sorting, so a flat folder of millions of files costs a linear pass.
+fn keep_largest(entries: &mut Vec<SpaceEntry>) {
+    let order =
+        |a: &SpaceEntry, b: &SpaceEntry| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name));
+    if entries.len() > SHOWN {
+        entries.select_nth_unstable_by(SHOWN, order);
+        entries.truncate(SHOWN);
+    }
+    entries.sort_by(order);
 }
 
 /// `bytes` as a whole percentage of `total`; zero for an empty folder.

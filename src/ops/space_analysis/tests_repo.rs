@@ -123,3 +123,31 @@ fn a_repository_with_missing_head_commit_objects_fails_status_and_marks_unreadab
     let dialog = scan(dir.path(), ROOMY).expect("scan unreadable");
     assert!(dialog.note.contains("could not list"), "{}", dialog.note);
 }
+
+#[cfg(unix)]
+#[test]
+fn the_full_scan_keeps_nested_repositories_and_cancels_git_lookups() {
+    use std::sync::atomic::AtomicBool;
+
+    let dir = repository_with_build_output();
+    write(dir.path(), "target/vendor/.git/HEAD", 4);
+    let dialog = full_scan(dir.path(), &AtomicBool::new(false)).expect("scan");
+    assert_eq!(verdict_of(&dialog, "target"), Verdict::Keep(Keep::HoldsGit));
+    assert!(matches!(
+        git::survey_with_cancel(dir.path(), &|| true),
+        git::Repo::Unreadable
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn after_the_walk_cancellation_discards_results_and_missing_entries_limit_the_total() {
+    let dir = TempDir::new().expect("temp dir");
+    let interrupted = allocated_dialog(dir.path(), Vec::new(), 0, &|| true).unwrap_err();
+    assert_eq!(interrupted.kind(), io::ErrorKind::Interrupted);
+    let partial = allocated_dialog(dir.path(), Vec::new(), 2, &|| false).expect("dialog");
+    assert_eq!(
+        partial.note,
+        "2 unreadable entries. Sizes are lower bounds."
+    );
+}

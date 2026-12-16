@@ -75,7 +75,8 @@ pub use clipboard::ClipboardSlot;
 pub use clipboard::CLIPBOARD_CLEAR;
 pub use command_line::{Candidate, CandidateKind, CommandLine, Menu, Recall};
 pub use disk_cleanup::{
-    CandidateState, CleanupCandidate, CleanupField, CleanupKind, DiskCleanupDialog, TempScope,
+    BuildCache, CandidateState, CleanupCandidate, CleanupField, CleanupKind, DiskCleanupDialog,
+    TempScope,
 };
 #[cfg(all(windows, test))]
 use drive_entry::windows_drive_paths_from_mask;

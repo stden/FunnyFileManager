@@ -9,7 +9,7 @@ use file_id::FileId;
 
 use crate::models::{CandidateState, CleanupCandidate, CleanupKind, TempScope};
 
-use super::size_of;
+use super::{build, size_of};
 
 // https://bford.info/cachedir/
 const TAG_HEADER: &[u8; 43] = b"Signature: 8a477f597d28d172789f06886806bc55";
@@ -18,8 +18,10 @@ pub(in crate::ops::disk_cleanup) fn candidates(
     folder: &Path,
     existing: &[CleanupCandidate],
 ) -> io::Result<Vec<CleanupCandidate>> {
+    let root_id = directory_id(folder)
+        .ok_or_else(|| io::Error::other("Cleanup requires a real project directory"))?;
     let root = fs::canonicalize(folder)?;
-    let root_id = file_id::get_file_id(&root)?;
+    require_directory(&root, root_id)?;
     let mut rows = tagged_caches(&root, existing)?;
     rows.push(row(
         "Coverage profiles",
@@ -29,26 +31,41 @@ pub(in crate::ops::disk_cleanup) fn candidates(
     Ok(rows)
 }
 
-fn tagged_caches(root: &Path, existing: &[CleanupCandidate]) -> io::Result<Vec<CleanupCandidate>> {
-    let already_offered: HashSet<_> = existing
+fn offered_ids(root: &Path, existing: &[CleanupCandidate]) -> HashSet<FileId> {
+    existing
         .iter()
-        .filter(|row| row.kind == CleanupKind::Path)
+        .filter(|row| matches!(row.kind, CleanupKind::Path | CleanupKind::BuildCache { .. }))
         .map(|row| root.join(&row.path))
         .filter_map(|path| directory_id(&path))
-        .collect();
+        .collect()
+}
+
+fn tagged_caches(root: &Path, existing: &[CleanupCandidate]) -> io::Result<Vec<CleanupCandidate>> {
+    let mut already_offered = offered_ids(root, existing);
     let mut caches = Vec::new();
-    for entry in fs::read_dir(root)? {
-        let path = entry?.path();
+    let mut offer = |path: PathBuf, child: bool| {
         let Some(id) = directory_id(&path) else {
-            continue;
+            return;
         };
-        if !already_offered.contains(&id) && valid_tag(&path.join("CACHEDIR.TAG")) {
+        if !already_offered.insert(id) {
+            return;
+        }
+        if let Some(tool) = build::tool(&path) {
+            caches.push(CleanupCandidate::build_cache(tool, path));
+        } else if child && valid_tag(&path.join("CACHEDIR.TAG")) {
             caches.push(row(
                 "Tagged project cache",
                 path,
                 CleanupKind::TaggedCache(id),
             ));
         }
+    };
+    offer(root.to_owned(), false);
+    if directory_id(&root.join(".cache")).is_some() {
+        offer(root.join(".cache/sccache"), false);
+    }
+    for entry in fs::read_dir(root)? {
+        offer(entry?.path(), true);
     }
     caches.sort_unstable_by(|left, right| left.path.cmp(&right.path));
     Ok(caches)
@@ -98,14 +115,14 @@ fn valid_tag(path: &Path) -> bool {
 }
 
 #[cfg(unix)]
-fn open_tag(path: &Path) -> io::Result<fs::File> {
+pub(super) fn open_tag(path: &Path) -> io::Result<fs::File> {
     use rustix::fs::{open, Mode, OFlags};
     let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     Ok(open(path, flags, Mode::empty()).map(fs::File::from)?)
 }
 
 #[cfg(windows)]
-fn open_tag(path: &Path) -> io::Result<fs::File> {
+pub(super) fn open_tag(path: &Path) -> io::Result<fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
     fs::File::options()
@@ -115,15 +132,21 @@ fn open_tag(path: &Path) -> io::Result<fs::File> {
 }
 
 #[cfg(not(any(unix, windows)))]
-fn open_tag(path: &Path) -> io::Result<fs::File> {
+pub(super) fn open_tag(path: &Path) -> io::Result<fs::File> {
     fs::File::open(path)
+}
+
+pub(super) fn require_directory(path: &Path, id: FileId) -> io::Result<()> {
+    same_directory(path, id)
+        .then_some(())
+        .ok_or_else(|| io::Error::other("Cleanup directory changed"))
 }
 
 pub(super) fn same_directory(path: &Path, id: FileId) -> bool {
     directory_id(path) == Some(id)
 }
 
-fn directory_id(path: &Path) -> Option<FileId> {
+pub(super) fn directory_id(path: &Path) -> Option<FileId> {
     let metadata = fs::symlink_metadata(path).ok()?;
     (metadata.is_dir() && !is_link(&metadata))
         .then(|| file_id::get_file_id(path).ok())

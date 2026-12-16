@@ -109,3 +109,14 @@ fn esc_and_f10_close_and_other_keys_are_consumed() {
     ));
     super::select_in_panel(&mut app);
 }
+
+#[cfg(unix)]
+#[test]
+fn f5_queues_the_full_scan_and_escape_cancels() {
+    use crate::models::space_analysis::Scan;
+    let (_dir, mut app) = opened();
+    press(&mut app, KeyCode::F(5));
+    assert_eq!(dialog(&app).scan, Scan::Queued);
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.overlay.is_active());
+}
