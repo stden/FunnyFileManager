@@ -78,6 +78,13 @@ pub(super) const KEYLESS: Group<Action> = Group {
         )
         .note(Ffm, "Windows performance and power optimizations"),
         #[cfg(windows)]
+        row(
+            "windows_bottlenecks",
+            Menu(MenuCommand::WindowsBottlenecks),
+            &[],
+        )
+        .note(Ffm, "Find and fix Windows performance bottlenecks"),
+        #[cfg(windows)]
         row("start_spooler", Menu(MenuCommand::StartSpooler), &[])
             .note(Ffm, "Start the local Print Spooler"),
         row("disk_cleanup", Menu(MenuCommand::DiskCleanup), &[])

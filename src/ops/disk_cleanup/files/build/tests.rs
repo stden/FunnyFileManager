@@ -73,20 +73,26 @@ fn preview_requires_a_directory_and_removal_requires_a_matching_preview() -> io:
 }
 
 #[cfg(unix)]
-#[test]
-fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<()> {
-    let temp = TempDir::new()?;
-    let root = temp.path().canonicalize()?;
+fn write_cargo_markers(root: &Path) -> io::Result<()> {
     fs::write(
         root.join("CACHEDIR.TAG"),
         "Signature: 8a477f597d28d172789f06886806bc55\n# This file is a cache directory tag created by cargo.\n",
     )?;
-    assert_eq!(tool(&root), Some(BuildCache::Cargo));
+    assert_eq!(tool(root), Some(BuildCache::Cargo));
     fs::write(
         root.join(".rustc_info.json"),
         br#"{"rustc_fingerprint":42}"#,
     )?;
-    assert_eq!(tool(&root), Some(BuildCache::Cargo));
+    assert_eq!(tool(root), Some(BuildCache::Cargo));
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<()> {
+    let temp = TempDir::new()?;
+    let root = temp.path().canonicalize()?;
+    write_cargo_markers(&root)?;
 
     let out = root.join("debug/build/demo/0123456789abcdef/out");
     fs::create_dir_all(&out)?;
