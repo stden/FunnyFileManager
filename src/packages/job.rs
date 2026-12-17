@@ -42,6 +42,7 @@ impl PackageJob {
         }
     }
 
+    #[cfg(any(windows, test))]
     pub(crate) fn has_steps(&self) -> bool {
         !self.steps().is_empty()
     }

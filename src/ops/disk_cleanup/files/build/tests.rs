@@ -5,6 +5,8 @@ use crate::models::{BuildCache, CleanupCandidate, CleanupKind};
 use std::fs::{self, File, FileTimes};
 use std::io;
 use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use tempfile::TempDir;
 
@@ -88,13 +90,9 @@ fn write_cargo_markers(root: &Path) -> io::Result<()> {
 }
 
 #[cfg(unix)]
-#[test]
-fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<()> {
-    let temp = TempDir::new()?;
-    let root = temp.path().canonicalize()?;
-    write_cargo_markers(&root)?;
-
-    let out = root.join("debug/build/demo/0123456789abcdef/out");
+fn cargo_outputs(root: &Path) -> io::Result<(PathBuf, PathBuf, PathBuf)> {
+    let build = root.join("debug/build/demo/0123456789abcdef");
+    let out = build.join("out");
     fs::create_dir_all(&out)?;
     File::create(root.join("debug/.cargo-lock"))?;
     let old = out.join("libdemo-0123456789abcdef.rlib");
@@ -103,8 +101,21 @@ fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<(
     let binary = root.join("debug/app");
     fs::write(&binary, b"keep")?;
     age(&binary)?;
+    Ok((build, old, binary))
+}
+
+#[cfg(unix)]
+#[test]
+fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<()> {
+    let temp = TempDir::new()?;
+    let root = temp.path().canonicalize()?;
+    write_cargo_markers(&root)?;
+
+    let (build, old, binary) = cargo_outputs(&root)?;
 
     let mut row = CleanupCandidate::build_cache(BuildCache::Cargo, root.clone());
+    assert_eq!(measure(&mut row, BuildCache::Cargo)?, None);
+    fs::create_dir(build.join("fingerprint"))?;
     assert_eq!(measure(&mut row, BuildCache::Cargo)?, Some(5));
     assert!(old.is_file());
     let CleanupKind::BuildCache { tool, preview } = row.kind else {
