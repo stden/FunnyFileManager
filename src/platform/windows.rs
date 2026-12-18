@@ -44,7 +44,7 @@ pub use system_info::{computer_name, cpu_load_percent, read_system_sample};
 pub use volumes::{decode_oem, system_directory, volume_id, volume_mount_point};
 
 /// Run a Windows system tool by absolute path without opening a console.
-pub(crate) fn run_system(program: &str, args: &[&str]) -> io::Result<std::process::Output> {
+pub fn run_system(program: &str, args: &[&str]) -> io::Result<std::process::Output> {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
     use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
