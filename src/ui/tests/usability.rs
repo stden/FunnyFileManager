@@ -54,19 +54,24 @@ fn an_empty_folder_offers_creation_without_covering_the_parent_row() {
     });
     app.left_panel.select(Some(0));
     let screen = left_panel_text(&drawn(&mut app, 80, 24));
-    assert!(screen.contains("No visible entries"), "{screen}");
-    assert!(screen.contains("F7"), "{screen}");
+    assert!(
+        screen.contains("No visible entries · F7: new folder"),
+        "{screen}"
+    );
     assert!(screen.contains(".."), "{screen}");
 }
 
 #[test]
 fn an_empty_filtered_listing_explains_why_no_entries_are_shown() {
-    let (mut app, _temp) = blank_app();
+    let (mut app, temp) = blank_app();
+    // A folder name can contain the shortcut even when the creation hint is absent.
+    app.left_panel.path = temp.path().join("F7");
+    std::fs::create_dir(&app.left_panel.path).unwrap();
     app.left_panel.filter.hide_dotfiles = true;
     let screen = left_panel_text(&drawn(&mut app, 80, 24));
-    assert!(screen.contains("No matches"), "{screen}");
-    assert!(screen.contains("F9 > Commands"), "{screen}");
-    assert!(!screen.contains("F7"), "{screen}");
+    assert!(screen.contains("F7"), "{screen}");
+    assert!(screen.contains("No matches · F9 > Commands"), "{screen}");
+    assert!(!screen.contains("F7: new folder"), "{screen}");
 }
 
 #[test]
