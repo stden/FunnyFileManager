@@ -10,7 +10,7 @@ use super::parse::{
 use crate::models::win_opt::{OptimizationId, OptimizationStatus};
 use crate::ops::windows_tools::ensure_success;
 
-pub(super) use crate::ops::windows_tools::run_system;
+pub(super) use crate::platform::run_system;
 
 /// Probes the current state of one optimization on Windows.
 pub(super) fn probe(

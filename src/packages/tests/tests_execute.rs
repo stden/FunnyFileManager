@@ -140,3 +140,31 @@ fn windows_exit_status_becomes_step_exit_code() {
 
     assert_eq!(StepExit::from(ExitStatus::from_raw(7)), StepExit::Code(7));
 }
+
+#[test]
+fn windows_update_reports_signal_and_silent_failure() {
+    let job = PackageJob::WindowsUpdate;
+    let signal = StepOutcome {
+        exit: StepExit::Signal,
+        reason: None,
+    };
+    let error = job.run(|_| Ok(signal.clone())).unwrap_err();
+    assert_eq!(error.to_string(), "Windows Update was stopped by a signal");
+    let error = job.run(|_| Ok(exited(5, None))).unwrap_err();
+    assert_eq!(error.to_string(), "Windows Update exited with code 5");
+}
+
+#[test]
+fn combined_update_and_scoop_cache_clear_report_their_operations() {
+    let scoop = UpdatePlan {
+        manager: Manager::Scoop,
+        ..apt(Elevation::CurrentUser)
+    };
+    let clean = PackageJob::ClearCaches(vec![scoop.clone()]);
+    assert_eq!(clean.description(), "scoop cache rm *");
+    let combo = PackageJob::UpgradeWithWindowsUpdate(vec![scoop]);
+    assert_eq!(
+        combo.run(|_| Ok(exited(0, None))).unwrap(),
+        "Windows and package updates completed"
+    );
+}

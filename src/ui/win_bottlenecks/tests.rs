@@ -77,3 +77,15 @@ fn confirm_screen_renders_checked_items_and_admin_note() {
         assert!(text.contains(expected), "missing {expected}: {text}");
     }
 }
+
+#[test]
+fn elevated_sessions_skip_the_admin_warning() {
+    let mut app = App::new().unwrap();
+    open_with(&mut app, findings(), true);
+    assert!(buffer_text(&draw(&mut app)).contains("Session: Administrator"));
+    crate::ops::win_bottlenecks::select_issues(&mut app);
+    crate::ops::win_bottlenecks::request_fix(&mut app);
+    let text = buffer_text(&draw(&mut app));
+    assert!(text.contains("Fix Windows Bottlenecks"));
+    assert!(!text.contains("require Administrator rights"));
+}

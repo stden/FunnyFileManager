@@ -112,3 +112,17 @@ fn cancelled_update_never_starts_the_fixture() -> io::Result<()> {
     assert!(!root.path().join("unexpected").exists());
     Ok(())
 }
+
+#[test]
+fn the_windows_update_step_builds_a_noninteractive_command_only_on_windows() {
+    let result = headless_step(PackageStep::WindowsUpdate);
+    #[cfg(windows)]
+    {
+        let (command, label) = result.unwrap();
+        assert_eq!(command.get_program(), "powershell.exe");
+        assert!(command.get_args().any(|arg| arg == "-NonInteractive"));
+        assert_eq!(label, "Windows Update (scan, download, install)");
+    }
+    #[cfg(not(windows))]
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Unsupported);
+}

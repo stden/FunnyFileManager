@@ -160,6 +160,6 @@ fn valid_tag(path: &Path, root: Identity) -> io::Result<bool> {
     Ok(regular(root, &file.metadata()?) && file.read_exact(&mut bytes).is_ok() && bytes == TAG)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 #[path = "guard/tests.rs"]
 mod tests;

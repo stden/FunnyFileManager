@@ -2,10 +2,15 @@
 
 use super::*;
 use std::cell::RefCell;
+#[cfg(unix)]
+use std::os::unix::process::ExitStatusExt;
+#[cfg(windows)]
 use std::os::windows::process::ExitStatusExt;
 use std::process::ExitStatus;
 
 fn output(code: u32, stdout: &str, stderr: &str) -> Output {
+    #[cfg(unix)]
+    let code = i32::try_from(code).unwrap() << 8;
     Output {
         status: ExitStatus::from_raw(code),
         stdout: stdout.as_bytes().to_vec(),
@@ -13,6 +18,7 @@ fn output(code: u32, stdout: &str, stderr: &str) -> Output {
     }
 }
 
+#[cfg(windows)]
 #[test]
 fn probe_all_returns_seven_findings_in_catalog_order() {
     let findings = probe_all(&|program, _| match program {
@@ -41,7 +47,7 @@ fn mock_fix_runner(
         return Ok(output(1, "", "plan missing"));
     }
     if program == "sc.exe" && args.first() == Some(&"stop") {
-        return Ok(output(1062, "", ""));
+        return Ok(output(if cfg!(windows) { 1062 } else { 0 }, "", ""));
     }
     Ok(output(0, "", ""))
 }
@@ -58,7 +64,7 @@ fn fix_one_constructs_expected_registry_power_fsutil_and_sc_commands() {
         BottleneckId::NtfsLastAccess,
         BottleneckId::SysMainDiskIo,
     ] {
-        fix_one(id, &runner).expect("fix succeeds");
+        fix_one(id, std::path::Path::new(""), &runner).expect("fix succeeds");
     }
     let recorded = calls.borrow();
     for needle in [
@@ -76,9 +82,71 @@ fn fix_one_constructs_expected_registry_power_fsutil_and_sc_commands() {
     }
 }
 
+#[cfg(windows)]
 #[test]
 fn system_runner_executes_read_only_command() {
     let out = run_system("cmd.exe", &["/d", "/c", "echo", "bottleneck-ok"]).expect("cmd");
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "bottleneck-ok");
+}
+
+#[test]
+fn missing_tools_and_exit_failures_propagate_diagnostics() {
+    let missing = fix_one(
+        BottleneckId::NtfsLastAccess,
+        std::path::Path::new(""),
+        &|_, _| Err(io::ErrorKind::NotFound.into()),
+    )
+    .unwrap_err();
+    assert_eq!(missing.kind(), io::ErrorKind::NotFound);
+    for (out, err, expected) in [
+        ("extra context", " denied ", "denied"),
+        (" not found ", "", "not found"),
+        ("", "", "fsutil.exe exited with status"),
+    ] {
+        let error = fix_one(
+            BottleneckId::NtfsLastAccess,
+            std::path::Path::new(""),
+            &|_, _| Ok(output(1, out, err)),
+        )
+        .unwrap_err();
+        assert!(error.to_string().starts_with(expected));
+    }
+}
+
+#[test]
+fn a_supported_power_scheme_needs_no_fallback() {
+    let calls = RefCell::new(Vec::new());
+    fix_one(
+        BottleneckId::PowerThrottling,
+        std::path::Path::new(""),
+        &|program, args| {
+            calls
+                .borrow_mut()
+                .push(format!("{program} {}", args.join(" ")));
+            Ok(output(0, "", ""))
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        *calls.borrow(),
+        [format!("powercfg.exe /setactive {HIGH_PERF_GUID}")]
+    );
+}
+
+#[test]
+fn stopping_a_service_propagates_errors_except_already_stopped() {
+    let error = fix_one(
+        BottleneckId::SysMainDiskIo,
+        std::path::Path::new(""),
+        &|_, args| {
+            if args[0] == "stop" {
+                Ok(output(1, "", "stop failed"))
+            } else {
+                Ok(output(0, "", ""))
+            }
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.to_string(), "stop failed");
 }

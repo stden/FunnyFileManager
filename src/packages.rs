@@ -2,9 +2,6 @@
 use crate::values::privilege::Privilege;
 use std::{path::PathBuf, process::ExitStatus};
 
-#[cfg(test)]
-use std::{io, path::Path};
-
 mod discovery;
 mod job;
 pub(crate) use job::PackageStep;
@@ -148,17 +145,6 @@ impl UpdatePlan {
     /// One step without the wrapper: `apt-get update`.
     fn step(&self, args: &[&str]) -> String {
         format!("{} {}", self.manager.label(), args.join(" "))
-    }
-
-    #[cfg(test)]
-    pub(crate) fn execute_with(
-        &self,
-        mut run: impl FnMut(&Path, &[&str]) -> io::Result<StepOutcome>,
-    ) -> io::Result<String> {
-        PackageJob::Upgrade(vec![self.clone()]).run(|step| match step {
-            PackageStep::Manager { plan, args } => run(&plan.executable, args),
-            PackageStep::WindowsUpdate => Err(io::Error::other("unexpected Windows Update step")),
-        })
     }
 
     /// What a failed step reads as: sudo's refusal named as sudo's, not

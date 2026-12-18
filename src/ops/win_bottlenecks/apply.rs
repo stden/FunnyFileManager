@@ -2,7 +2,7 @@
 
 use std::io;
 
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 use super::backend;
 use super::{dialog_mut, dismiss_confirm};
 use crate::models::win_bottlenecks::{BottleneckFinding, BottleneckId, BottleneckMode};
@@ -12,13 +12,21 @@ use crate::status::Status;
 /// Executes or dismisses the active fix confirmation using the live Windows backend.
 pub fn confirm_fix(app: &mut App) {
     #[cfg(windows)]
-    confirm_fix_with(
-        app,
-        |id| backend::fix_one(id, &backend::run_system),
-        || backend::probe_all(&backend::run_system),
-    );
+    confirm_with_tools(app, &backend::run_system, &std::env::temp_dir(), || {
+        backend::probe_all(&backend::run_system)
+    });
     #[cfg(not(windows))]
     dismiss_confirm(app);
+}
+
+#[cfg(any(windows, test))]
+pub(super) fn confirm_with_tools(
+    app: &mut App,
+    run: &impl Fn(&str, &[&str]) -> io::Result<std::process::Output>,
+    temp: &std::path::Path,
+    probe: impl FnMut() -> Vec<BottleneckFinding>,
+) {
+    confirm_fix_with(app, |id| backend::fix_one(id, temp, run), probe);
 }
 
 /// Executes or dismisses the active confirmation using injected fix and probe functions.

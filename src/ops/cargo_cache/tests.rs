@@ -142,3 +142,17 @@ fn keep_newest_and_ignore_unrecognized_cache_files() -> io::Result<()> {
 fn reject_foreign_cargo_cache_owner() {
     assert!(super::check_owner(0, 1000).is_err());
 }
+
+#[test]
+fn stray_files_and_linked_session_data_survive_pruning() -> io::Result<()> {
+    let dir = fixture()?;
+    let stray = dir.0.join("debug/build/README");
+    let other = dir.0.join(OBJECT).with_extension("so");
+    old(&stray)?;
+    old(&other)?;
+    let link = dir.0.join(SESSION).join("dep-graph.bin");
+    symlink(&other, &link)?;
+    assert_eq!(prune(&dir.0, cutoff(), 0, true)?, (4, 4));
+    assert!(stray.is_file() && other.is_file() && link.is_symlink());
+    Ok(())
+}

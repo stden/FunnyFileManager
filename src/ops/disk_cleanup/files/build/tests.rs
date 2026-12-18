@@ -130,3 +130,16 @@ fn cargo_preview_and_removal_count_only_eligible_intermediates() -> io::Result<(
     assert_eq!(measure(&mut row, BuildCache::Cargo)?, None);
     Ok(())
 }
+
+#[test]
+fn malformed_cache_tags_and_changed_directories_are_rejected() -> io::Result<()> {
+    let temp = TempDir::new()?;
+    let root = temp.path();
+    fs::write(root.join("CACHEDIR.TAG"), b"created by sccache.\xff")?;
+    assert_eq!(tool(root), None);
+    let id = super::project::directory_id(root).unwrap();
+    let child = root.join("child");
+    fs::create_dir(&child)?;
+    assert!(super::project::require_directory(&child, id).is_err());
+    Ok(())
+}

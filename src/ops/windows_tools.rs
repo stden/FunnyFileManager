@@ -1,15 +1,7 @@
 //! Purpose: Shared Windows system-tool execution and GUID parsing.
 
-#[cfg(windows)]
-use std::{
-    io,
-    os::windows::process::CommandExt,
-    process::{Command, Output, Stdio},
-};
-#[cfg(windows)]
-use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+use std::{io, process::Output};
 
-#[cfg(windows)]
 pub(super) fn ensure_success(
     program: &str,
     args: &[&str],
@@ -22,18 +14,6 @@ pub(super) fn ensure_success(
     Err(io::Error::other(command_error(program, &output)))
 }
 
-/// Runs a system tool from the Windows system directory with no console window.
-#[cfg(windows)]
-pub(super) fn run_system(program: &str, args: &[&str]) -> io::Result<Output> {
-    let executable = crate::platform::system_directory()?.join(program);
-    Command::new(executable)
-        .args(args)
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(Stdio::null())
-        .output()
-}
-
-#[cfg(windows)]
 pub(super) fn command_error(program: &str, output: &Output) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
     if !stderr.is_empty() {

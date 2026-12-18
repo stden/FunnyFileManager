@@ -4,31 +4,27 @@ use std::io;
 use std::process::Output;
 
 use super::parse::HIGH_PERF_GUID;
-use super::{backend_probes, temp_clean};
-use crate::models::win_bottlenecks::{BottleneckFinding, BottleneckId};
+use super::temp_clean;
+use crate::models::win_bottlenecks::BottleneckId;
 use crate::ops::windows_tools::{command_error, ensure_success};
 
-pub(super) use crate::ops::windows_tools::run_system;
+#[cfg(windows)]
+pub(super) use crate::platform::run_system;
+
+#[cfg(windows)]
+pub(super) use super::backend_probes::probe_all;
 
 const SERVICE_NOT_ACTIVE: i32 = 1062;
-
-/// Probes every Windows performance bottleneck on the current host.
-pub(super) fn probe_all(
-    run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
-) -> Vec<BottleneckFinding> {
-    backend_probes::probe_all(run)
-}
 
 /// Applies the remediation for a single Windows performance bottleneck.
 pub(super) fn fix_one(
     id: BottleneckId,
+    temp: &std::path::Path,
     run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
 ) -> io::Result<()> {
     match id {
         BottleneckId::PowerThrottling => fix_power(run),
-        BottleneckId::LowDiskAndTemp => {
-            temp_clean::clean_temp_dir(&std::env::temp_dir()).map(|_| ())
-        }
+        BottleneckId::LowDiskAndTemp => temp_clean::clean_temp_dir(temp).map(|_| ()),
         BottleneckId::MemoryPressure => fix_memory(run),
         BottleneckId::CpuContention => fix_cpu(run),
         BottleneckId::StartupBloat => fix_startup(run),
