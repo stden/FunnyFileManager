@@ -99,3 +99,11 @@ fn windows_discovers_the_installed_subset_without_running_it() -> io::Result<()>
     );
     Ok(())
 }
+
+#[test]
+fn missing_windows_executables_do_not_create_plans() {
+    let temp = TempDir::new().unwrap();
+    for manager in [Manager::Winget, Manager::Scoop] {
+        assert!(discover(manager, &[temp.path().to_owned()]).is_none());
+    }
+}

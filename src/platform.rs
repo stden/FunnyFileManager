@@ -52,7 +52,7 @@ pub use windows::{
 #[cfg(windows)]
 pub use windows::{is_elevated, launch_as_administrator, ElevatedProcess};
 #[cfg(windows)]
-pub use windows::{logical_drives, set_file_attributes};
+pub use windows::{logical_drives, run_system, set_file_attributes};
 
 /// Whether this process can overwrite anything. Unix-only here: Windows
 /// elevation is a different question, asked by `is_elevated`.

@@ -44,7 +44,7 @@ fn headless_step(step: PackageStep<'_>) -> io::Result<(Command, String)> {
 
 #[cfg(unix)]
 fn command(plan: &UpdatePlan, path: &Path, args: &[&str]) -> Command {
-    super::command(plan, path, args)
+    super::command::command(plan, path, args)
 }
 
 #[cfg(windows)]

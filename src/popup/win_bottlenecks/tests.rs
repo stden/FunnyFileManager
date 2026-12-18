@@ -102,3 +102,50 @@ fn handler_declines_when_closed() {
         KeyModifiers::NONE
     ));
 }
+
+#[test]
+fn list_keys_route_navigation_rescans_and_buttons() {
+    let mut app = test_app();
+    press(&mut app, KeyCode::Down);
+    assert_eq!(dialog(&app).field, BottleneckField::Item(1));
+    press(&mut app, KeyCode::Up);
+    press(&mut app, KeyCode::Char('z'));
+    assert_eq!(dialog(&app).field, BottleneckField::Item(0));
+    for field in [
+        BottleneckField::SelectIssues,
+        BottleneckField::Rescan,
+        BottleneckField::Close,
+    ] {
+        if let Overlay::WinBottlenecks(d) = &mut app.overlay {
+            d.field = field;
+        }
+        press(&mut app, KeyCode::Enter);
+        match field {
+            BottleneckField::SelectIssues => assert_eq!(dialog(&app).checked_ids().len(), 2),
+            BottleneckField::Rescan => {
+                press(&mut app, KeyCode::F(5));
+                press(&mut app, KeyCode::Char('r'));
+                assert_eq!(dialog(&app).mode, BottleneckMode::List);
+            }
+            _ => assert!(matches!(app.overlay, Overlay::None)),
+        }
+    }
+}
+
+#[test]
+fn confirmation_keys_dismiss_or_confirm_an_empty_selection_safely() {
+    let mut app = test_app();
+    for code in [KeyCode::Esc, KeyCode::Enter, KeyCode::Char('y')] {
+        if let Overlay::WinBottlenecks(d) = &mut app.overlay {
+            // Ensure even an affirmative answer can only rescan the host.
+            d.findings.clear();
+            d.mode = BottleneckMode::Confirm {
+                answer: Confirm::No,
+            };
+        }
+        press(&mut app, KeyCode::Char('z'));
+        assert_eq!(dialog(&app).checked_ids(), []);
+        press(&mut app, code);
+        assert_eq!(dialog(&app).mode, BottleneckMode::List);
+    }
+}

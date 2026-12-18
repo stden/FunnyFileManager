@@ -126,3 +126,41 @@ fn temp_clean_measures_and_removes_files_without_failing() {
     assert_eq!(freed, 100);
     assert_eq!(measure_dir_bytes(dir.path(), 100), 0);
 }
+
+#[test]
+fn custom_scheme_and_warning_details_explain_active_settings() {
+    let custom = "12345678-9abc-def0-1234-56789abcdef0";
+    assert_eq!(
+        classify_power_plan(custom).1,
+        format!("Custom power scheme ({custom})")
+    );
+    assert!(classify_memory(80, 100, true, None)
+        .1
+        .contains("bg apps off"));
+    assert!(classify_cpu(65.0, true, None).1.contains("Game Mode on"));
+    assert!(classify_startup(1, false).1.contains("delay default"));
+    assert_eq!(super::parse_helpers::tenths_percent(1, 0), 0);
+}
+
+#[test]
+fn registry_values_accept_decimal_and_require_the_named_dword() {
+    assert_eq!(parse_reg_dword("Flag REG_DWORD 27", "Flag"), Some(27));
+    assert_eq!(parse_reg_dword("Other REG_DWORD 5", "Flag"), None);
+    assert_eq!(parse_reg_dword("Flag REG_SZ 5", "Flag"), None);
+}
+
+#[test]
+fn temp_scans_are_bounded_and_do_not_follow_links() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let precious = outside.path().join("keep");
+    fs::write(&precious, b"preserve").unwrap();
+    let link = root.path().join("linked");
+    crate::test_support::make_dir_link(outside.path(), &link).unwrap();
+    assert_eq!(measure_dir_bytes(&precious, 10), 0);
+    assert_eq!(measure_dir_bytes(root.path(), 0), 0);
+    assert_eq!(measure_dir_bytes(root.path(), 10), 0);
+    assert_eq!(clean_temp_dir(root.path()).unwrap(), 0);
+    assert!(link.exists());
+    assert_eq!(fs::read(precious).unwrap(), b"preserve");
+}

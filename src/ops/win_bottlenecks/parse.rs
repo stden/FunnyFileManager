@@ -1,7 +1,8 @@
 //! Purpose: Pure parsers and classifiers for Windows performance bottlenecks.
 
-use super::parse_helpers::{find_guid, format_gib, tenths_percent};
+use super::parse_helpers::{format_gib, tenths_percent};
 use crate::models::win_bottlenecks::BottleneckSeverity;
+use crate::ops::windows_tools::find_guid;
 
 pub(super) const HIGH_PERF_GUID: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
 pub(super) const ULTIMATE_PERF_GUID: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";

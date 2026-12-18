@@ -9,7 +9,7 @@ use crate::models::{App, Confirm, Overlay};
 use crate::status::Status;
 
 mod apply;
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 mod backend;
 #[cfg(windows)]
 mod backend_probes;

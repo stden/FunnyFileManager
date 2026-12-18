@@ -26,23 +26,6 @@ pub(super) fn parse_last_digit(output: &str) -> Option<u32> {
     })
 }
 
-pub(super) fn find_guid(output: &str) -> Option<&str> {
-    output
-        .split(|ch: char| ch.is_whitespace() || matches!(ch, '{' | '}' | '(' | ')'))
-        .find(|token| is_guid(token))
-}
-
-fn is_guid(token: &str) -> bool {
-    let bytes = token.as_bytes();
-    if bytes.len() != 36 {
-        return false;
-    }
-    bytes.iter().enumerate().all(|(idx, &byte)| match idx {
-        8 | 13 | 18 | 23 => byte == b'-',
-        _ => byte.is_ascii_hexdigit(),
-    })
-}
-
 /// Counts registry value lines printed by `reg.exe query`.
 #[must_use]
 pub(super) fn count_reg_values(stdout: &str) -> usize {

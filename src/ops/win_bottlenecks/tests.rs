@@ -151,3 +151,5 @@ fn open_sets_windows_only_status_on_non_windows() {
     assert!(matches!(app.overlay, Overlay::None));
     assert!(app.status_text().contains("Windows"));
 }
+
+mod interactions;

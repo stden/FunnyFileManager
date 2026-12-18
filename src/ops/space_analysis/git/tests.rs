@@ -115,3 +115,9 @@ fn a_repository_that_git_cannot_list_is_unreadable_and_says_so() {
 fn a_listed_repository_has_nothing_to_say_about_itself() {
     assert_eq!(listed(&[], &[]).note(), None);
 }
+
+#[test]
+fn cancellation_before_launch_interrupts_the_listing() {
+    let error = run(Path::new("missing"), &["ls-files"], &|| true).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+}

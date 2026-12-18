@@ -1,17 +1,16 @@
 //! Purpose: Live Windows probing and application via `powercfg.exe` and `reg.exe`.
 
 use std::io;
-use std::os::windows::process::CommandExt;
-use std::path::Path;
-use std::process::{Command, Output, Stdio};
-
-use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+use std::process::Output;
 
 use super::parse::{
     evaluate_reg_status, parse_active_power_scheme, reg_spec, RegSpec, BALANCED_GUID,
     HIGH_PERFORMANCE_GUID,
 };
 use crate::models::win_opt::{OptimizationId, OptimizationStatus};
+use crate::ops::windows_tools::ensure_success;
+
+pub(super) use crate::platform::run_system;
 
 /// Probes the current state of one optimization on Windows.
 pub(super) fn probe(
@@ -91,43 +90,6 @@ fn reg_set(
         ],
         run,
     )
-}
-
-fn ensure_success(
-    program: &str,
-    args: &[&str],
-    run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
-) -> io::Result<()> {
-    let output = run(program, args)?;
-    if output.status.success() {
-        return Ok(());
-    }
-    Err(io::Error::other(command_error(program, &output)))
-}
-
-pub(super) fn run_system(program: &str, args: &[&str]) -> io::Result<Output> {
-    let executable = crate::platform::system_directory()?.join(program);
-    run_program(&executable, args)
-}
-
-fn run_program(program: &Path, args: &[&str]) -> io::Result<Output> {
-    Command::new(program)
-        .args(args)
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(Stdio::null())
-        .output()
-}
-
-fn command_error(program: &str, output: &Output) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-    if !stderr.is_empty() {
-        return stderr;
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    if !stdout.is_empty() {
-        return stdout;
-    }
-    format!("{program} exited with status {}", output.status)
 }
 
 #[cfg(test)]

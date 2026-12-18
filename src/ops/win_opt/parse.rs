@@ -1,6 +1,7 @@
 //! Purpose: Pure parsers and registry specs for Windows Performance & Power tweaks.
 
 use crate::models::win_opt::{OptimizationId, OptimizationStatus};
+use crate::ops::windows_tools::find_guid;
 
 pub(super) const HIGH_PERFORMANCE_GUID: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
 pub(super) const ULTIMATE_PERFORMANCE_GUID: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
@@ -156,21 +157,4 @@ fn parse_reg_value<'a>(output: &'a str, value_name: &str, expected_type: &str) -
         return line.split_once(expected_type).map(|(_, rest)| rest.trim());
     }
     None
-}
-
-fn find_guid(output: &str) -> Option<&str> {
-    output
-        .split(|ch: char| ch.is_whitespace() || matches!(ch, '{' | '}' | '(' | ')'))
-        .find(|token| is_guid(token))
-}
-
-fn is_guid(token: &str) -> bool {
-    let bytes = token.as_bytes();
-    if bytes.len() != 36 {
-        return false;
-    }
-    bytes.iter().enumerate().all(|(idx, &byte)| match idx {
-        8 | 13 | 18 | 23 => byte == b'-',
-        _ => byte.is_ascii_hexdigit(),
-    })
 }

@@ -1,14 +1,15 @@
 //! Purpose: Check descriptor guards shared with the std-only cache utility.
-use super::{identity, Directory};
-use std::fs::{self, File};
+use super::Directory;
+use std::fs;
 use std::io;
 
+#[cfg(unix)]
 #[test]
 fn an_unlinked_handle_has_no_cache_identity() -> io::Result<()> {
     let path = std::env::temp_dir().join(format!("ffm-unlinked-{}", std::process::id()));
-    let file = File::create_new(&path)?;
+    let file = fs::File::create_new(&path)?;
     fs::remove_file(&path)?;
-    assert!(identity(&file.metadata()?).is_err());
+    assert!(super::identity(&file.metadata()?).is_err());
     Ok(())
 }
 

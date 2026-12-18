@@ -4,6 +4,12 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+fn plain_metadata(path: &Path) -> Option<fs::Metadata> {
+    fs::symlink_metadata(path)
+        .ok()
+        .filter(|meta| !meta.is_symlink())
+}
+
 /// Measures total file bytes under `root` without following symlinks, capped at `max_entries`.
 #[must_use]
 pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> u64 {
@@ -19,12 +25,9 @@ pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> u64 {
             if seen > max_entries {
                 return total;
             }
-            let Ok(meta) = fs::symlink_metadata(entry.path()) else {
+            let Some(meta) = plain_metadata(&entry.path()) else {
                 continue;
             };
-            if meta.file_type().is_symlink() {
-                continue;
-            }
             if meta.is_dir() {
                 stack.push(entry.path());
             } else {
@@ -41,12 +44,9 @@ pub(super) fn clean_temp_dir(root: &Path) -> io::Result<u64> {
     let mut reclaimed = 0_u64;
     for entry in entries.flatten() {
         let path = entry.path();
-        let Ok(meta) = fs::symlink_metadata(&path) else {
+        let Some(meta) = plain_metadata(&path) else {
             continue;
         };
-        if meta.file_type().is_symlink() {
-            continue;
-        }
         reclaimed = reclaimed.saturating_add(remove_entry(&path, meta.is_dir()));
     }
     Ok(reclaimed)
@@ -71,3 +71,6 @@ fn remove_entry(path: &Path, is_dir: bool) -> u64 {
         0
     }
 }
+
+#[cfg(test)]
+mod tests;

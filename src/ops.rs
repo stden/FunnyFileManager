@@ -55,6 +55,8 @@ mod viewer;
 pub(crate) mod volume_maintenance;
 pub mod win_bottlenecks;
 pub mod win_opt;
+#[cfg(any(windows, test))]
+mod windows_tools;
 pub mod wipe;
 pub mod wsl;
 
