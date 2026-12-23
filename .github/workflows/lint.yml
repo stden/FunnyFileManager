@@ -1,0 +1,53 @@
+# Purpose: Enforces Python, Shell, YAML, and GitHub Actions static linters.
+#
+# Rust formatting, Clippy, architecture contracts, spelling, Markdown,
+# complexity, duplication, and rustdoc remain in .github/workflows/tests.yml.
+name: Lint
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  static-lint:
+    name: Static linters (Python, Shell, YAML, Actions)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Python and YAML linters
+        run: python3 -m pip install --quiet ruff mypy yamllint
+
+      - name: Install shellcheck and actionlint
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          go install github.com/rhysd/actionlint/cmd/actionlint@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Ruff (Python)
+        run: ruff check .
+
+      - name: Mypy (Python types)
+        run: mypy scripts/ src/ops/packages/elevated_upgrade.py
+
+      - name: ShellCheck (Shell scripts)
+        run: |
+          git ls-files '*.sh' | xargs -r shellcheck -S warning
+
+      - name: yamllint (YAML)
+        run: |
+          git ls-files '*.yml' '*.yaml' | xargs -r yamllint
+
+      - name: actionlint (GitHub Actions)
+        run: actionlint
