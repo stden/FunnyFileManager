@@ -62,7 +62,9 @@ fn preview_budget_busy_and_protected_files() -> io::Result<()> {
     lock.lock()?;
     assert_eq!(prune(p, cutoff(), 0, true)?.1, 0);
     assert!(p.join(OBJECT).exists());
-    drop(lock);
+    // Unlock explicitly: a child another test is spawning can still hold a
+    // copy of this descriptor, and closing ours would leave the lock taken.
+    lock.unlock()?;
     assert_eq!(prune(p, cutoff(), 0, true)?.1, 4);
     assert!(!p.join(OBJECT).exists());
     assert!(binary.exists() && recent.exists());
