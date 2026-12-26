@@ -39,7 +39,8 @@ Windows and native Colorer CI jobs measure code compiled only in those environme
 - TDD: write the failing test first, then implement the smallest complete change.
 - Run `./ffm.py lint` + `cargo test` before every commit.
 - Commit with Conventional Commits (`feat:`, `fix:`, `chore:`, etc.).
-- Push to `main` after pulling (`git pull --rebase`) and passing the quality gate.
+- When a task is done, `git add`, commit and push to `main`: pull first (`git pull --rebase`) and pass the quality gate.
+- Keep history linear: no merge commits. Bring branches in with `git rebase` or `git cherry-pick`, and never force-push `main` unless asked.
 
 ## Do NOT Touch
 
