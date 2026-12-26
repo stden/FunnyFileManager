@@ -106,3 +106,33 @@ fn writing_a_download_reports_real_destination_errors() {
     assert!(write_downloaded(std::path::Path::new(""), b"new").is_err());
     assert_eq!(fs::read(blocker).unwrap(), b"unchanged");
 }
+
+#[test]
+fn outside_local_path_is_refused_before_downloading() {
+    fixture::run(async {
+        let fixture = Fixture::new(Vec::new());
+        let outside = tempfile::tempdir().unwrap();
+        let escape = outside.path().join("escape.txt").display().to_string();
+        let err = fixture
+            .server()
+            .s3_download(transfer(&escape))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+        assert!(fixture.requests().is_empty());
+    });
+}
+
+#[test]
+fn downloading_onto_an_existing_directory_reports_write_error() {
+    fixture::run(async {
+        let fixture = Fixture::new(vec![response(200, b"payload")]);
+        fs::create_dir(fixture.root.path().join("existing_dir")).unwrap();
+        let err = fixture
+            .server()
+            .s3_download(transfer("existing_dir"))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
+    });
+}

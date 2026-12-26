@@ -1,6 +1,7 @@
 //! Purpose: Real FTP adapter against a loopback server; no external hosts or credentials.
 
 mod edge;
+mod errors;
 mod ftps;
 mod ftps_fixture;
 mod server;

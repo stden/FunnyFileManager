@@ -60,3 +60,42 @@ fn compare_file_pair_reports_single_side_eof_offset_without_hashing() {
         crate::checksum::hex_digest(sha2::Sha256::new())
     );
 }
+
+struct FailAfter {
+    prefix: &'static [u8],
+    sent: bool,
+}
+
+impl io::Read for FailAfter {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.sent || self.prefix.is_empty() {
+            return Err(io::Error::other("stream failed"));
+        }
+        let n = self.prefix.len().min(buf.len());
+        buf[..n].copy_from_slice(&self.prefix[..n]);
+        self.sent = true;
+        Ok(n)
+    }
+}
+
+#[test]
+fn compare_streams_propagates_read_errors_on_either_side() {
+    let fail = || FailAfter {
+        prefix: b"",
+        sent: false,
+    };
+    assert!(compare_streams(fail(), io::empty(), 0, 0).is_err());
+    assert!(compare_streams(io::empty(), fail(), 0, 0).is_err());
+
+    let left_fail = FailAfter {
+        prefix: b"a",
+        sent: false,
+    };
+    assert!(compare_streams(left_fail, io::Cursor::new(b"b"), 1, 1).is_err());
+
+    let right_fail = FailAfter {
+        prefix: b"b",
+        sent: false,
+    };
+    assert!(compare_streams(io::Cursor::new(b"a"), right_fail, 1, 1).is_err());
+}

@@ -188,3 +188,13 @@ fn open_reader_propagates_io_errors_while_guessing_format() {
     }
     assert!(open_reader(FailingReader).is_err());
 }
+
+#[test]
+fn decode_bytes_reports_corrupt_png_body() {
+    let mut png = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut png)
+        .write_image(&[255, 0, 0, 255], 1, 1, image::ExtendedColorType::Rgba8)
+        .expect("PNG fixture");
+    png.truncate(png.len() - 6);
+    assert!(decode_bytes(png).is_err());
+}

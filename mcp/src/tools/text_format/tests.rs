@@ -22,3 +22,15 @@ fn an_empty_file_has_no_last_byte_and_missing_files_keep_the_io_error() {
         io::ErrorKind::NotFound
     );
 }
+
+#[test]
+fn read_capped_and_last_byte_propagate_missing_and_directory_errors() {
+    let root = tempfile::tempdir().unwrap();
+    let missing = root.path().join("missing.txt");
+    assert_eq!(
+        read_capped(&missing, 16).unwrap_err().kind(),
+        io::ErrorKind::NotFound
+    );
+    assert!(read_capped(root.path(), 16).is_err());
+    assert!(last_byte(root.path()).is_err());
+}

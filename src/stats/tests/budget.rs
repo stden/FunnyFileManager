@@ -52,4 +52,8 @@ fn a_cancelled_budget_stops_even_with_entries_remaining() {
     let mut budget = Budget::with_cancel(100, None, flag);
     assert!(!budget.spend());
     assert_eq!(budget.stop(), Some(Stop::Cancelled));
+    let live = Arc::new(AtomicBool::new(false));
+    let mut timed = Budget::with_cancel(1, Some(Duration::from_secs(60)), live);
+    assert!(timed.spend());
+    assert_eq!(timed.stop(), None);
 }

@@ -35,3 +35,36 @@ fn export_includes_entry_attachment_names() {
     let exported = export(&path, "pw", None).expect("export");
     assert_eq!(exported.root.entries[0].attachments, vec!["secret.txt"]);
 }
+
+#[test]
+fn export_times_empty_checks_every_field_and_json_yaml_propagate_errors() {
+    assert!(ExportTimes::default().is_empty());
+    assert!(!(ExportTimes {
+        modified: Some("t".into()),
+        ..ExportTimes::default()
+    })
+    .is_empty());
+    assert!(!(ExportTimes {
+        expires: Some("t".into()),
+        ..ExportTimes::default()
+    })
+    .is_empty());
+
+    let dir = TempDir::new().expect("temp dir");
+    let missing = dir.path().join("missing.kdbx");
+    assert!(export_json(&missing, "pw", None).is_err());
+    assert!(export_yaml(&missing, "pw", None).is_err());
+}
+
+#[test]
+fn export_group_filters_empty_notes_to_none() {
+    let mut db = Database::new();
+    {
+        let mut root = db.root_mut();
+        let mut sub = root.add_group();
+        sub.name = "EmptyNotes".into();
+        sub.notes = Some(String::new());
+    }
+    let exported = export_group(&db.root());
+    assert_eq!(exported.groups[0].notes, None);
+}

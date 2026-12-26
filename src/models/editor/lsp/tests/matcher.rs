@@ -156,3 +156,11 @@ fn silent_completion_skips_unmatched_popup_and_triggers_follow_operators() {
     ed.maybe_trigger_completion(';');
     assert!(!ed.lsp.auto_complete);
 }
+
+#[test]
+fn camel_humps_keeps_minimum_skip_across_repeated_words() {
+    let items = [completion(json!({"label": "aa_aa_aa"}))];
+    let ranked = filter_and_rank(&items, "aaa");
+    assert_eq!(ranked.len(), 1);
+    assert_eq!(ranked[0].label, "aa_aa_aa");
+}

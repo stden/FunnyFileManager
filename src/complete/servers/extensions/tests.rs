@@ -25,4 +25,14 @@ fn owners_deduplicates_language_across_repeated_extensions() {
     let rows = extensions("", &BTreeSet::new(), &vocabulary);
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].hint.as_deref(), Some("rust"));
+
+    let empty_draft = LspSettings(BTreeMap::new());
+    let catalog_only = Vocabulary {
+        catalog: &draft,
+        draft: &empty_draft,
+        programs: &[],
+    };
+    let rows = extensions("", &BTreeSet::new(), &catalog_only);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].hint.as_deref(), Some("catalog"));
 }

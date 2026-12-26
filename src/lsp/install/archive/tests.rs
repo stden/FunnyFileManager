@@ -4,6 +4,8 @@ use super::*;
 use crate::lsp::install::environment::System;
 use tempfile::TempDir;
 
+mod failures;
+
 fn archive(kind: tar::EntryType) -> Vec<u8> {
     let mut archive = tar::Builder::new(Vec::new());
     let mut header = tar::Header::new_gnu();

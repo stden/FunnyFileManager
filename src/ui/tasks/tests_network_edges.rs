@@ -84,6 +84,18 @@ fn single_dormant_adapter_unknown_link_speed_and_unreachable_probe_render_cleanl
 }
 
 #[test]
+fn net_info_shows_unknown_for_missing_ipv4() {
+    let mut sample = dormant_sample();
+    sample.network.adapters[0].ipv4 = None;
+    let mut app = TaskApp::open(Vec::new(), Privilege::User);
+    app.apply(sample);
+    app.press(KeyCode::Tab);
+    app.press(KeyCode::F(3));
+    let info_text = lines(draw(&mut app, 96, 24).backend().buffer()).join("\n");
+    assert!(info_text.contains("IPv4           -"), "{info_text}");
+}
+
+#[test]
 fn net_info_without_adapters_and_failed_table_on_network_tab_render_messages() {
     let mut empty = TaskApp::open(Vec::new(), Privilege::User);
     empty.press(KeyCode::Tab);

@@ -79,3 +79,84 @@ fn encode_frame_rejects_unserializable_values() {
     let error = encode_frame(&UnserializableRequest).unwrap_err();
     assert!(matches!(error, Error::Invalid(msg) if msg.contains("encode")));
 }
+
+struct FailingWrite;
+
+impl AsyncWrite for FailingWrite {
+    fn poll_write(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+        _buf: &[u8],
+    ) -> std::task::Poll<Result<usize, std::io::Error>> {
+        std::task::Poll::Ready(Err(std::io::Error::other("broken pipe")))
+    }
+
+    fn poll_flush(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), std::io::Error>> {
+        std::task::Poll::Ready(Err(std::io::Error::other("flush failed")))
+    }
+
+    fn poll_shutdown(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), std::io::Error>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+}
+
+#[tokio::test]
+async fn broken_write_and_unexpected_eof_are_reported_as_errors() {
+    let mut broken = Connection::from_io(tokio::io::empty(), FailingWrite);
+    assert!(broken.exchange(&Request::State).await.is_err());
+
+    let (client, peer) = tokio::io::duplex(64);
+    let (read, write) = tokio::io::split(client);
+    drop(peer);
+    let mut eof = Connection::from_io(read, write);
+    assert!(eof.exchange(&Request::State).await.is_err());
+    drop(eof);
+}
+
+struct FlushFailingWrite;
+
+impl AsyncWrite for FlushFailingWrite {
+    fn poll_write(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<Result<usize, std::io::Error>> {
+        std::task::Poll::Ready(Ok(buf.len()))
+    }
+
+    fn poll_flush(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), std::io::Error>> {
+        std::task::Poll::Ready(Err(std::io::Error::other("flush failed")))
+    }
+
+    fn poll_shutdown(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), std::io::Error>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+}
+
+#[tokio::test]
+async fn handshake_and_flush_errors_are_propagated() {
+    let mut eof = Connection::from_io(tokio::io::empty(), tokio::io::sink());
+    assert!(eof.handshake().await.is_err());
+    drop(eof);
+
+    let err_frame: &'static [u8] = b"{\"ok\":false,\"error\":{\"code\":\"E\",\"message\":\"M\"}}\n";
+    let mut rejected = Connection::from_io(err_frame, tokio::io::sink());
+    assert!(rejected.handshake().await.is_err());
+    drop(rejected);
+
+    let mut bad_flush = Connection::from_io(tokio::io::empty(), FlushFailingWrite);
+    assert!(bad_flush.exchange(&Request::State).await.is_err());
+    drop(bad_flush);
+}

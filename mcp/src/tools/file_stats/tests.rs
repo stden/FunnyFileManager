@@ -25,3 +25,11 @@ fn a_file_disappearing_before_text_counting_returns_an_internal_error() {
     let error = count_file_text(&root.path().join("absent")).err().unwrap();
     assert_eq!(error.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_read_error_after_the_stream_opens_returns_an_internal_error() {
+    let root = tempfile::tempdir().unwrap();
+    let error = count_file_text(root.path()).err().unwrap();
+    assert_eq!(error.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
+}

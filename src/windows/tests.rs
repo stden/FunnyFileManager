@@ -140,3 +140,13 @@ fn test_format_event_line_extracts_fields_and_flattens_message() {
     }
     assert!(format_event_line("<bad", "").is_err());
 }
+
+#[test]
+fn test_format_event_line_rejects_missing_system_and_bad_timestamp() {
+    assert_eq!(
+        format_event_line("<Event/>", "").unwrap_err().to_string(),
+        "missing System node"
+    );
+    let bad_ts = r#"<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="P"/><TimeCreated SystemTime="not-a-date"/></System></Event>"#;
+    assert!(format_event_line(bad_ts, "").is_err());
+}

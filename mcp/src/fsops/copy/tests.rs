@@ -83,3 +83,37 @@ fn a_source_replaced_by_a_directory_leaves_no_partial_file_copy() {
     assert!(!destination.exists());
     assert!(source.is_dir());
 }
+
+#[test]
+fn copy_entry_propagates_self_copy_missing_source_and_non_link_errors() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("src_dir");
+    fs::create_dir(&dir).unwrap();
+    assert_eq!(
+        copy_entry(&dir, &dir.join("nested"), Purpose::Copy)
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        copy_entry(
+            &root.path().join("missing.txt"),
+            &root.path().join("out"),
+            Purpose::Copy
+        )
+        .unwrap_err()
+        .kind(),
+        io::ErrorKind::NotFound
+    );
+    #[cfg(unix)]
+    {
+        let regular = root.path().join("plain.txt");
+        fs::write(&regular, b"x").unwrap();
+        assert_eq!(
+            copy_symlink(&regular, &root.path().join("link.txt"))
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidInput
+        );
+    }
+}

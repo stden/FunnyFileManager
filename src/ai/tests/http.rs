@@ -103,3 +103,31 @@ fn http_ai_transport_builds_from_resolved_and_rejects_bad_ca() {
     resolved.ca_cert = Some("/nonexistent/ca.pem".into());
     assert!(HttpAiTransport::from_resolved_with(&resolved, |_| None).is_err());
 }
+
+static AI_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+struct EnvVarGuard(&'static str, Option<std::ffi::OsString>);
+
+impl Drop for EnvVarGuard {
+    fn drop(&mut self) {
+        match &self.1 {
+            Some(prev) => std::env::set_var(self.0, prev),
+            None => std::env::remove_var(self.0),
+        }
+    }
+}
+
+#[test]
+fn from_resolved_reads_env_and_surfaces_invalid_custom_headers() {
+    let _lock = AI_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = EnvVarGuard("GW_KEY", std::env::var_os("GW_KEY"));
+    std::env::set_var("GW_KEY", "from-process-env");
+    let resolved = sample_resolved("https://api.example.test".into());
+    assert!(HttpAiTransport::from_resolved(&resolved).is_ok());
+    assert!(matches!(
+        HttpAiTransport::from_resolved_with(&resolved, |_| Some("bad\nval".into())),
+        Err(AiError::Config(_))
+    ));
+}

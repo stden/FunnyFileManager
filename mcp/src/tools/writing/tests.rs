@@ -80,3 +80,18 @@ fn create_file_maps_non_collision_open_errors_to_internal_error() {
     drop(server);
     assert_eq!(error.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
 }
+
+#[test]
+fn write_file_surfaces_replace_error_on_existing_directory() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("dir")).unwrap();
+    let server = server(&root);
+    let error = server
+        .write_file(Parameters(WriteFileParams {
+            path: "dir".into(),
+            content: "data".into(),
+        }))
+        .unwrap_err();
+    drop(server);
+    assert_eq!(error.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
+}

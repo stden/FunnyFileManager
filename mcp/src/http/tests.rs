@@ -92,6 +92,48 @@ pub(super) async fn send(
     )
 }
 
+fn root_http_config(addr: SocketAddr) -> HttpConfig {
+    HttpConfig {
+        addr,
+        path: "/".to_owned(),
+        token: None,
+        allowed_hosts: vec![],
+        allowed_origins: vec![],
+        stateless: true,
+    }
+}
+
+#[tokio::test]
+async fn root_configured_path_matches_repeated_slashes_and_logs_bad_http() {
+    use tokio::io::AsyncWriteExt as _;
+    use tracing::instrument::WithSubscriber as _;
+
+    let dir = TempDir::new().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let config = root_http_config(addr);
+    let cancel = CancellationToken::new();
+    let server = FfmServer::with_config(dir.path().canonicalize().unwrap(), false, false);
+    let sub = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::DEBUG)
+        .with_test_writer()
+        .finish();
+    let shutdown = cancel.clone();
+    let task = tokio::spawn(
+        async move { serve_listener(server, config, listener, shutdown).await }
+            .with_subscriber(sub),
+    );
+    assert_eq!(
+        send(addr, Method::OPTIONS, "///", &[], "").await.0,
+        StatusCode::NO_CONTENT
+    );
+    let mut raw = TcpStream::connect(addr).await.unwrap();
+    raw.write_all(b"NOT_HTTP\r\n\r\n").await.unwrap();
+    drop(raw);
+    cancel.cancel();
+    task.await.unwrap().unwrap();
+}
+
 pub(super) fn decode_rpc_json(body: &str) -> Value {
     if let Some(data_line) = body
         .lines()

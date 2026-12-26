@@ -125,3 +125,55 @@ fn a_proxy_flag_that_is_not_a_boolean_is_refused() {
     }});
     assert_eq!(codec::record(&value), Err(CloudflareError::InvalidResponse));
 }
+
+#[test]
+fn missing_result_lists_and_zone_fields_fail_decoding() {
+    assert_eq!(
+        codec::zones(&json!({})),
+        Err(CloudflareError::InvalidResponse)
+    );
+    assert_eq!(
+        codec::records(&json!({})),
+        Err(CloudflareError::InvalidResponse)
+    );
+    assert_eq!(
+        codec::record(&json!({})),
+        Err(CloudflareError::InvalidResponse)
+    );
+    assert_eq!(
+        codec::zones(&json!({"result": [{"name": "a.test"}]})),
+        Err(CloudflareError::InvalidResponse)
+    );
+    assert_eq!(
+        codec::zones(&json!({"result": [{"id": ZONE_ID}]})),
+        Err(CloudflareError::InvalidResponse)
+    );
+}
+
+#[test]
+fn missing_or_overflowing_record_fields_fail_decoding() {
+    for partial in [
+        json!({"result": {"type": "A", "name": "a", "content": "192.0.2.1", "ttl": 1}}),
+        json!({"result": {"id": RECORD_ID, "name": "a", "content": "192.0.2.1", "ttl": 1}}),
+        json!({"result": {"id": RECORD_ID, "type": "A", "content": "192.0.2.1", "ttl": 1}}),
+        json!({"result": {"id": RECORD_ID, "type": "A", "name": "a", "content": "192.0.2.1"}}),
+        json!({"result": {"id": RECORD_ID, "type": "A", "name": "a", "content": "192.0.2.1", "ttl": u64::MAX}}),
+    ] {
+        assert_eq!(
+            codec::record(&partial),
+            Err(CloudflareError::InvalidResponse)
+        );
+    }
+}
+
+#[test]
+fn error_envelope_without_message_uses_default_fallback() {
+    let body = json!({"success": false, "errors": [{"code": 42}]});
+    assert_eq!(
+        codec::error_envelope(&body),
+        Some(CloudflareError::Api {
+            code: 42,
+            message: "no message given".to_owned(),
+        })
+    );
+}

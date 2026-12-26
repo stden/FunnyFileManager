@@ -58,3 +58,18 @@ fn create_and_read_directory_symlink_reports_link_and_target() {
     assert_eq!(tool_json(&read)["target_exists"], true);
     drop(server);
 }
+
+#[test]
+fn read_symlink_on_directory_returns_internal_error() {
+    let root = tempfile::tempdir().unwrap();
+    let canon = root.path().canonicalize().unwrap();
+    fs::create_dir(canon.join("real_dir")).unwrap();
+    let server = FfmServer::with_config(canon, false, false);
+    let err = server
+        .read_symlink(Parameters(PathParam {
+            path: "real_dir".into(),
+        }))
+        .unwrap_err();
+    drop(server);
+    assert_eq!(err.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
+}

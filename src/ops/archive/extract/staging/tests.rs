@@ -1,10 +1,40 @@
 //! Purpose: The staging folder is checked for links and clashing destination links before anything moves.
 
-use std::fs;
+use std::{fs, io::ErrorKind};
 
 use tempfile::TempDir;
 
 use super::{existing, plain_tree, settle};
+
+#[test]
+fn settle_reports_a_missing_staging_directory() {
+    let temp = TempDir::new().expect("temp");
+    let destination = temp.path().join("destination");
+    fs::create_dir(&destination).expect("destination");
+    let existing = destination.join("existing.txt");
+    fs::write(&existing, b"untouched").expect("existing file");
+
+    let error = settle(&temp.path().join("missing"), &destination)
+        .expect_err("the staging directory is gone");
+
+    assert_eq!(error.kind(), ErrorKind::NotFound);
+    assert_eq!(fs::read(existing).expect("existing file"), b"untouched");
+}
+
+#[test]
+fn settle_keeps_staged_files_if_the_destination_disappears() {
+    let temp = TempDir::new().expect("temp");
+    let staging = temp.path().join("staging");
+    fs::create_dir(&staging).expect("staging");
+    let file = staging.join("file.txt");
+    fs::write(&file, b"staged").expect("staged file");
+    let destination = temp.path().join("missing");
+
+    let error = settle(&staging, &destination).expect_err("the destination directory is gone");
+
+    assert_eq!(error.kind(), ErrorKind::NotFound);
+    assert_eq!(fs::read(file).expect("staged file"), b"staged");
+}
 
 #[test]
 fn a_link_unpacked_into_the_staging_folder_is_refused() {
@@ -74,6 +104,6 @@ fn a_staging_path_replaced_by_a_file_is_not_given_directory_permissions() {
         existing(&file.join("child"))
             .expect_err("not a directory")
             .kind(),
-        std::io::ErrorKind::NotADirectory
+        ErrorKind::NotADirectory
     );
 }

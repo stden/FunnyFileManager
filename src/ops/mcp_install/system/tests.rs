@@ -141,3 +141,27 @@ fn the_system_runner_captures_streams_and_exit_codes_on_windows() {
     };
     assert_eq!(SystemRunner.run(&ok).unwrap().exit, Exit::Success);
 }
+
+static HOST_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[test]
+fn system_host_keeps_only_non_empty_known_override_vars() {
+    let _lock = HOST_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(&var) = env_vars().first() else {
+        return;
+    };
+    let prev = env::var_os(var);
+    env::set_var(var, "custom-value");
+    assert_eq!(
+        system_host().env.get(var).and_then(|v| v.to_str()),
+        Some("custom-value")
+    );
+    env::set_var(var, "");
+    assert!(!system_host().env.contains_key(var));
+    match prev {
+        Some(value) => env::set_var(var, value),
+        None => env::remove_var(var),
+    }
+}

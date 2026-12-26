@@ -117,3 +117,61 @@ async fn oversized_wait_and_input_are_refused_before_transport() {
     );
     drop(server);
 }
+
+struct FailingLauncher;
+
+impl crate::automation::launch::Launcher for FailingLauncher {
+    fn launch(
+        &self,
+        _: &std::path::Path,
+        _: crate::automation::Size,
+        _: crate::automation::Profile,
+    ) -> Result<crate::automation::connection::Connection, crate::automation::Error> {
+        Err(crate::automation::Error::Io(std::io::Error::other(
+            "missing",
+        )))
+    }
+}
+
+fn failing_app_server(root: &std::path::Path) -> FfmServer {
+    use crate::automation::SessionManager;
+    use std::sync::Arc;
+
+    let mut server = FfmServer::with_config(root.canonicalize().unwrap(), false, false);
+    server.application_allowed = true;
+    server.application = Arc::new(SessionManager::with_launcher(Arc::new(FailingLauncher)));
+    server
+}
+
+#[tokio::test]
+async fn start_and_close_propagate_size_launch_and_unknown_session_errors() {
+    use rmcp::model::ErrorCode;
+
+    let root = tempfile::tempdir().unwrap();
+    let server = failing_app_server(root.path());
+    let bad = serde_json::from_value(json!({"width": 0, "height": 0})).unwrap();
+    assert_eq!(
+        server
+            .ffm_session_start(Parameters(bad))
+            .await
+            .unwrap_err()
+            .code,
+        ErrorCode::INVALID_PARAMS
+    );
+    let empty = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(
+        server
+            .ffm_session_start(Parameters(empty))
+            .await
+            .unwrap_err()
+            .code,
+        ErrorCode::INTERNAL_ERROR
+    );
+    let missing = serde_json::from_value(json!({"session_id": "missing"})).unwrap();
+    let close_err = server
+        .ffm_session_close(Parameters(missing))
+        .await
+        .unwrap_err();
+    drop(server);
+    assert_eq!(close_err.code, ErrorCode::INVALID_PARAMS);
+}

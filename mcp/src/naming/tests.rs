@@ -55,3 +55,16 @@ fn unique_destination_skips_occupied_runs_for_extended_and_extensionless_names()
     counters.mark(usize::MAX);
     assert!(counters.is_free(1));
 }
+
+#[test]
+fn counter_parser_ignores_entries_with_mismatched_extension_or_missing_dot() {
+    let root = tempfile::tempdir().unwrap();
+    let seed = root.path().join("report.txt");
+    fs::write(&seed, b"1").unwrap();
+    fs::hard_link(&seed, root.path().join("report_1txt")).unwrap();
+    fs::hard_link(&seed, root.path().join("report_1.log")).unwrap();
+    assert_eq!(
+        unique_destination(root.path(), "report.txt").unwrap(),
+        root.path().join("report_1.txt")
+    );
+}

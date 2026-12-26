@@ -20,6 +20,7 @@ fn with(query: &str, change: impl FnOnce(&mut Search)) -> Search {
 }
 
 mod tests_anchors;
+mod tests_ascii_edges;
 mod tests_dialog;
 mod tests_find;
 mod tests_options;

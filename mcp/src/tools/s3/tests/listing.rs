@@ -127,3 +127,18 @@ fn object_service_errors_are_propagated() {
         assert_eq!(fixture.requests().len(), 1);
     });
 }
+
+#[test]
+fn invalid_profiles_are_refused_before_listing_objects() {
+    fixture::run(async {
+        let fixture = Fixture::new(Vec::new());
+        let bad = Parameters(S3ListObjectsParams {
+            profile: "../bad".into(),
+            bucket: "bucket".into(),
+            prefix: None,
+        });
+        let error = fixture.server().s3_list_objects(bad).await.unwrap_err();
+        assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
+        assert!(fixture.requests().is_empty());
+    });
+}

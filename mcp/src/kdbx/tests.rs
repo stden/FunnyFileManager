@@ -132,4 +132,25 @@ fn apply_keyfile_maps_reader_failures_to_invalid_keyfile() {
         super::apply_keyfile(keepass::DatabaseKey::new(), &mut FailingKeyfileReader),
         Err(ExportError::InvalidKeyFile)
     ));
+    let root = tempfile::tempdir().unwrap();
+    assert!(matches!(
+        export(
+            &root.path().join("missing.kdbx"),
+            None,
+            None,
+            OutputFormat::Env
+        ),
+        Err(ExportError::Read(_))
+    ));
+    let vault = root.path().join("v.kdbx");
+    fs::write(&vault, b"not-kdbx").unwrap();
+    assert!(matches!(
+        export(
+            &vault,
+            None,
+            Some(&root.path().join("missing.key")),
+            OutputFormat::Env
+        ),
+        Err(ExportError::Read(_))
+    ));
 }

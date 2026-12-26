@@ -192,3 +192,6 @@ fn recent_entries(
     recent.sort_by(cmp);
     recent
 }
+
+#[cfg(test)]
+mod tests;

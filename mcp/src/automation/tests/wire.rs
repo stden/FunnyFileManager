@@ -34,6 +34,7 @@ fn incomplete_envelopes_are_transport_errors() {
         json!({}),
         json!({"ok":true}),
         json!({"ok":false}),
+        json!({"ok":false,"error":{}}),
         json!({"ok":false,"error":{"code":"busy"}}),
     ] {
         assert!(protocol::result(&frame).unwrap_err().is_fatal());
@@ -120,4 +121,22 @@ fn encoded_input(bytes: usize) -> Request {
     };
     assert_eq!(serde_json::to_vec(&request).unwrap().len(), bytes);
     request
+}
+
+struct FailingAsyncRead;
+
+impl tokio::io::AsyncRead for FailingAsyncRead {
+    fn poll_read(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+        _buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::task::Poll::Ready(Err(std::io::Error::other("pipe read failed")))
+    }
+}
+
+#[tokio::test]
+async fn read_frame_propagates_underlying_io_errors() {
+    let mut reader = BufReader::new(FailingAsyncRead);
+    assert!(protocol::read_frame(&mut reader).await.is_err());
 }

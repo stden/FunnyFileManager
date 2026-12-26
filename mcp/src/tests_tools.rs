@@ -102,6 +102,7 @@ fn plant_link_out_of_root(root: &Path, link_name: &str, secret: &str) -> TempDir
 }
 
 mod tests_analysis;
+mod tests_checksum;
 mod tests_compare;
 #[cfg(unix)]
 mod tests_confinement;
@@ -111,13 +112,16 @@ mod tests_file_names;
 mod tests_largest;
 #[cfg(unix)]
 mod tests_links;
+mod tests_path_guards;
 mod tests_reading;
+mod tests_readonly_guards;
 mod tests_recent;
 mod tests_router;
 mod tests_s3_cap;
 mod tests_s3_mock;
 mod tests_tail;
 mod tests_text;
+mod tests_transfer_errors;
 #[cfg(unix)]
 mod tests_walkers;
 mod tests_walkers_cross;

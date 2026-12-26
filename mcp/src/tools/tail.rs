@@ -113,3 +113,6 @@ fn trim_leading_continuation(buffer: &mut Vec<u8>, mid_file: bool) {
         buffer.drain(..skip);
     }
 }
+
+#[cfg(test)]
+mod tests;

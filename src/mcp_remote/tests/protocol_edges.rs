@@ -23,6 +23,12 @@ fn protocol_rejects_bad_json_sse_edge_events_and_missing_tools() {
         decode_tools(&json!({}), &[]),
         Err(McpRemoteError::Protocol(_))
     ));
+    let (tools, next) = decode_tools(
+        &json!({"tools": [{"description": "no name"}, {"name": "ok"}]}),
+        &[],
+    )
+    .expect("skip nameless");
+    assert!(next.is_none() && tools.len() == 1 && tools[0].name == "ok");
 }
 
 #[test]

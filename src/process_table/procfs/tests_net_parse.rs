@@ -124,3 +124,29 @@ fn gateway_flags_and_resolv_conf_drop_unusable_addresses() {
     );
     assert_eq!(dns, vec![Ipv4::new(192, 0, 2, 1), Ipv4::new(192, 0, 2, 8)]);
 }
+
+#[test]
+fn every_truncated_or_bad_net_dev_and_route_column_is_skipped() {
+    use std::fmt::Write as _;
+    let dir = tempfile::TempDir::new().expect("temp");
+    let mut lines = String::from("h\nh\n");
+    for n in 0..12 {
+        let toks = (0..n).map(|i| i.to_string()).collect::<Vec<_>>().join(" ");
+        writeln!(lines, "e{n}: {toks}").expect("write");
+    }
+    for bad_pos in [0, 1, 2, 3, 8, 9, 10, 11] {
+        let mut toks: Vec<&str> = vec!["1"; 12];
+        toks[bad_pos] = "x";
+        writeln!(lines, "b{bad_pos}: {}", toks.join(" ")).expect("write");
+    }
+    assert_eq!(adapters(dir.path(), &lines).len(), 0);
+    for bad_route in [
+        "h\n\n",
+        "h\neth0\n",
+        "h\neth0 00000000\n",
+        "h\neth0 00000000 0101A8C0\n",
+        "h\neth0 00000000 0101A8C0 ZZZZ\n",
+    ] {
+        assert_eq!(parse_default_gateway(bad_route), None, "{bad_route:?}");
+    }
+}

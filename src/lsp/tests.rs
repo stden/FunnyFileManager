@@ -5,6 +5,7 @@ mod documents;
 mod features;
 mod logging;
 mod positions;
+mod positions_edges;
 mod rpc;
 mod smoke;
 mod transport;

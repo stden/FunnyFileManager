@@ -9,6 +9,7 @@ mod metadata;
 mod rows;
 mod tls;
 mod tls_fixture;
+mod wire_decode_errors;
 mod wire_errors;
 
 #[test]

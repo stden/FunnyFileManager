@@ -139,3 +139,11 @@ fn parse_process_args_runs_without_failing_in_test_harness() {
     // Test binaries are invoked with cargo flags, or with none matching.
     drop(parse_process_args());
 }
+
+#[test]
+fn rejects_missing_values_for_token_and_allow_flags() {
+    for flag in ["--token", "--allow-host", "--allow-origin"] {
+        let error = parse_args(&s(&["--http", flag]), no_env).unwrap_err();
+        assert!(error.contains(&format!("missing value for {flag}")));
+    }
+}

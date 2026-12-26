@@ -22,3 +22,31 @@ fn list_drives_returns_consistent_local_entries_across_repeated_calls() {
         assert_eq!(mounts, vec![json!({ "type": "mount", "path": "/" })]);
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn sorting_an_unreadable_directory_returns_an_internal_error() {
+    use std::os::unix::fs::PermissionsExt;
+
+    crate::tests::faults::run(|| {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("unreadable");
+        fs::create_dir(&directory).unwrap();
+        let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o100)).unwrap();
+        let result = sort_directory(
+            &server,
+            &SortDirectoryParams {
+                path: "unreadable".to_owned(),
+                sort: "name".to_owned(),
+            },
+        );
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
+        drop(server);
+
+        assert_eq!(
+            result.unwrap_err().code,
+            rmcp::model::ErrorCode::INTERNAL_ERROR
+        );
+    });
+}

@@ -7,7 +7,7 @@ fn permissions_toggles_readonly_flag_across_platforms() {
     let canon = root.path().canonicalize().unwrap();
     let file = canon.join("item.txt");
     fs::write(&file, b"content").unwrap();
-    let server = FfmServer::with_config(canon, false, false);
+    let server = FfmServer::with_config(canon.clone(), false, false);
 
     let set_ro = server
         .permissions(Parameters(PermissionsParams {
@@ -26,5 +26,11 @@ fn permissions_toggles_readonly_flag_across_platforms() {
         }))
         .unwrap();
     assert_eq!(tool_json(&clear_ro)["readonly"], false);
+    assert_eq!(
+        permissions_report(&canon.join("missing.txt"))
+            .unwrap_err()
+            .code,
+        rmcp::model::ErrorCode::INTERNAL_ERROR
+    );
     drop(server);
 }

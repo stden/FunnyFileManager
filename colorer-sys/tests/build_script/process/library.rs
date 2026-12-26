@@ -115,3 +115,17 @@ fn unix_link_output_includes_an_available_minizip() -> io::Result<()> {
     assert!(output.contains("cargo:rustc-link-lib=dylib=stdc++"));
     Ok(())
 }
+
+#[test]
+fn library_probe_defaults_compiler_to_cc_when_cc_is_unset() -> io::Result<()> {
+    let directory = TempDir::new()?;
+    let empty_bin = directory.path().join("bin");
+    fs::create_dir_all(&empty_bin)?;
+    let mut command = child(directory.path(), "library")?;
+    command
+        .env_remove("CC")
+        .env("PATH", &empty_bin)
+        .env("FFM_COLORER_EXPECTED", "false");
+    successful_output(&mut command)?;
+    Ok(())
+}

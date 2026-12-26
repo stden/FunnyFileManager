@@ -1,5 +1,6 @@
 //! Purpose: Unit tests for HTTP MCP discovery, env header expansion, JSON-RPC/SSE, and execution.
 
+mod client_env;
 mod http;
 mod http_errors;
 mod protocol_edges;

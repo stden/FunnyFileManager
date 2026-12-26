@@ -102,4 +102,9 @@ fn add_kind_tally_ignores_out_of_bounds_slot() {
     let mut slots = [(0, 0); ContentKind::COUNT];
     walk::add_kind_tally(&mut slots, ContentKind::COUNT, 42);
     assert!(slots.iter().all(|&(size, files)| size == 0 && files == 0));
+
+    let dir = tree(&[("a.rs", 100), ("b.md", 100)]);
+    let stats = analyse(dir.path());
+    assert_eq!(stats.by_kind.len(), 2);
+    assert_eq!(stats.by_kind[0].size, stats.by_kind[1].size);
 }

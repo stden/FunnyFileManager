@@ -48,3 +48,19 @@ fn http_start_reports_an_occupied_port() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("AddrInUse"));
 }
+
+#[test]
+fn startup_refuses_a_missing_server_root() {
+    let root = TempDir::new().unwrap();
+    let missing_root = root.path().join("missing-server-root");
+    let result = Command::new(env!("CARGO_BIN_EXE_ffm-mcp"))
+        .env("FFM_MCP_ROOT", missing_root)
+        .output()
+        .unwrap();
+
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("cannot resolve FFM_MCP_ROOT"), "{stderr}");
+    assert!(stderr.contains("missing-server-root"), "{stderr}");
+}
