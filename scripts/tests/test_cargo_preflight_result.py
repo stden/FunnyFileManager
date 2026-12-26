@@ -6,7 +6,13 @@ import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from cargo_preflight_case import ADVICE, LOCK_NOTE, LOCK_WAIT, NO_WRAPPER, load_preflight
+from cargo_preflight_case import (
+    ADVICE,
+    LOCK_NOTE,
+    LOCK_WAIT,
+    NO_WRAPPER,
+    load_preflight,
+)
 
 
 class ProbeResultTests(unittest.TestCase):

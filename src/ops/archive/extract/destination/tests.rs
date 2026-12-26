@@ -108,6 +108,16 @@ fn a_new_destination_with_a_trailing_dot_is_published() {
     assert_eq!(fs::read(destination.join("member")).unwrap(), b"content");
 }
 
+/// Every platform refuses an interior NUL before asking the filesystem.
+#[test]
+fn a_destination_the_system_cannot_look_up_reports_why() {
+    let error = Stage::prepare(Path::new("nul\0byte"))
+        .err()
+        .expect("lookup failed");
+
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_destination_with_a_non_directory_parent_reports_the_lookup_error() {

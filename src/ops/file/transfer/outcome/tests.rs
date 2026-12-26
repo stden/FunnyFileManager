@@ -42,3 +42,22 @@ fn cancellation_reports_the_entries_already_completed() {
         "Rename/Move cancelled (1 completed)"
     );
 }
+
+#[test]
+fn cancellation_before_the_first_entry_reports_nothing_completed() {
+    use std::sync::{atomic::AtomicBool, Arc};
+
+    let mut outcome = BatchOutcome::default();
+    let _cancelled = crate::progress::transfer_scope(Some(Arc::new(AtomicBool::new(true))));
+
+    outcome.record(
+        Path::new("source.txt"),
+        crate::progress::transfer_checkpoint().map(|()| "destination.txt".into()),
+    );
+
+    assert!(outcome.stopped());
+    assert_eq!(
+        outcome.status(super::Purpose::Move, 0, 0).to_string(),
+        "Rename/Move cancelled"
+    );
+}

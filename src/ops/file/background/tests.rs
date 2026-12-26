@@ -135,4 +135,40 @@ fn writing_through_an_existing_inode_finishes_after_cancellation() -> io::Result
     Ok(())
 }
 
+struct SeenByTerminal(Arc<AtomicBool>);
+
+impl Painter for SeenByTerminal {
+    fn paint(&mut self, snapshot: &Snapshot) {
+        if snapshot.current == std::path::Path::new("worker.bin") {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+#[test]
+fn a_progress_report_from_the_worker_reaches_the_terminal() {
+    let seen = Arc::new(AtomicBool::new(false));
+    let seen_by_worker = Arc::clone(&seen);
+    let _painter = progress::install_with(Box::new(SeenByTerminal(seen)), Duration::ZERO);
+
+    let arrived = run_worker(
+        initial_snapshot(Purpose::Move, &[PathBuf::from("pending.bin")]),
+        move || {
+            let _run = progress::begin(Operation::Move, &[PathBuf::from("worker.bin")]);
+            // The first frame is due one interval after the start.
+            thread::sleep(progress::SHOWN_EVERY);
+            progress::tick();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !seen_by_worker.load(Ordering::Relaxed) && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(5));
+            }
+            seen_by_worker.load(Ordering::Relaxed)
+        },
+        |_| false,
+    )
+    .expect("worker started");
+
+    assert!(arrived);
+}
+
 mod merge;
