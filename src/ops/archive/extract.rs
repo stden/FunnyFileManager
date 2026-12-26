@@ -5,10 +5,8 @@
 //! Neither tool is trusted with the destination itself: `tar` replaces an
 //! existing file, `unzip -o` too, and `unzip` follows a link it finds there
 //! to wherever it points. Each archive unpacks into an empty private folder
-//! inside the destination instead, and its entries move in only when none of
-//! them would replace something or pass through a link.
+//! instead. Before merging it, check the destination for conflicts.
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Output;
@@ -17,22 +15,19 @@ use super::{complaint, validate_listing, Tool};
 use crate::models::{App, Overlay};
 use crate::status::Status;
 
+mod destination;
+mod rename;
 mod staging;
 
-use staging::settle;
-
-/// The name of the private folder an archive unpacks into first. A dotfile,
-/// so a listing refreshed meanwhile does not show it as the user's.
-const STAGING_PREFIX: &str = ".ffm-extract";
+use destination::{Recovery, Stage};
 
 /// Unpack `archive` into `destination`, creating the folder if needed.
 ///
 /// The members are listed and checked first: an archive that would write
 /// outside `destination`, or leave a link in it, is refused before anything
-/// is written. What unpacked then moves in only as a whole — never
-/// replacing an existing entry, never through a link — or not at all. The
-/// error carries the archive's name and the reason, so a status line built
-/// from it says which of several archives went wrong.
+/// is written. A new destination can be published with one rename where
+/// supported. If an existing-directory merge stops partway through, the error
+/// describes the progress and where the remaining files can be found.
 pub fn extract_archive(archive: &Path, destination: &Path) -> io::Result<Output> {
     let name = archive.file_name().unwrap_or_default().to_string_lossy();
     let named = |error: io::Error| io::Error::other(format!("{name}: {error}"));
@@ -43,20 +38,17 @@ pub fn extract_archive(archive: &Path, destination: &Path) -> io::Result<Output>
         &tool.details(&archive).text().map_err(named)?,
     )
     .map_err(named)?;
-    fs::create_dir_all(destination)?;
     let destination = absolute(destination)?;
-    let staging = tempfile::Builder::new()
-        .prefix(STAGING_PREFIX)
-        .tempdir_in(&destination)
-        .map_err(named)?;
+    let staging = Stage::prepare(&destination).map_err(named)?;
+    let contents = staging.contents();
     let output = tool
-        .unpack(&archive, staging.path())
-        .execute(staging.path())
+        .unpack(&archive, &contents)
+        .execute(&contents)
         .map_err(named)?;
     if !output.status.success() {
         return Err(named(io::Error::other(complaint(&output))));
     }
-    settle(staging.path(), &destination).map_err(named)?;
+    staging.publish(&name)?;
     Ok(output)
 }
 
@@ -166,8 +158,18 @@ fn extract_one(app: &mut App, archive: &Path, destination: &Path) -> io::Result<
             Ok(())
         }
         Err(error) => {
-            app.console.record_error(&error.to_string());
+            record_extraction_failure(app, &error);
             Err(error)
         }
     }
+}
+
+fn record_extraction_failure(app: &mut App, error: &io::Error) {
+    if let Some(recovery) = Recovery::of(error) {
+        for entry in recovery.published() {
+            app.console
+                .record_output(&format!("Extracted: {}", entry.display()));
+        }
+    }
+    app.console.record_error(&error.to_string());
 }

@@ -13,6 +13,7 @@ use std::sync::atomic::Ordering;
 use crate::models::App;
 use crate::utils::refresh_panels;
 
+mod background;
 mod clashes;
 mod create;
 mod delete;

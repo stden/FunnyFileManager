@@ -96,6 +96,7 @@ pub(super) fn named_stage(
 }
 
 fn finish_stage(mut staged: tempfile::NamedTempFile<()>, dest: &Path) -> io::Result<()> {
+    crate::progress::transfer_checkpoint()?;
     // tempfile::persist clears Windows attributes. This entry was created
     // by copy_entry, so it has no temporary attribute to clear.
     prepare_windows_target(dest).map_err(FailedAt::for_path(dest))?;

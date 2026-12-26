@@ -77,11 +77,15 @@ impl Ffm {
 
     /// Wait for the first frame; an ffm that ends at once fails here, not
     /// when [`STARTUP`] runs out.
-    fn wait_for_first_frame(&mut self) {
+    pub(super) fn wait_for_first_frame(&mut self) {
         let drawn = self.wait_for(STARTUP, |ffm| {
             contains(&ffm.screen, b"Quit") || ffm.process.try_wait().expect("ffm status").is_some()
         });
-        assert!(drawn.is_some(), "ffm never drew its first frame");
+        assert!(
+            drawn.is_some(),
+            "ffm never drew its first frame, PTY tail: {:?}",
+            self.screen_tail()
+        );
         let ended = self.process.try_wait().expect("ffm status");
         assert!(
             ended.is_none(),
@@ -91,6 +95,12 @@ impl Ffm {
 
     pub fn work(&self) -> PathBuf {
         self.sandbox.path().join("work")
+    }
+
+    pub(super) fn screen_tail(&self) -> std::borrow::Cow<'_, str> {
+        const TAIL_BYTES: usize = 2048;
+        let start = self.screen.len().saturating_sub(TAIL_BYTES);
+        String::from_utf8_lossy(&self.screen[start..])
     }
 
     /// Send `keys` in one write, the way a paste or a fast typist's burst lands.

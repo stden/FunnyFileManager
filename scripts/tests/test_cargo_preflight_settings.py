@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from cargo_preflight_case import SCRIPT, STALL, PreflightTestCase, load_preflight
+from cargo_preflight_case import SCRIPT, PreflightTestCase, load_preflight
 
 
 class SettingTests(PreflightTestCase):
@@ -38,11 +38,6 @@ class SettingTests(PreflightTestCase):
     def test_a_failing_cargo_version_wins_over_an_invalid_limit(self):
         result = self.preflight(effect='if args == ["-V"]: sys.exit(6)', FFM_WRAPPER_PROBE_SECS="soon")
         self.assertEqual((result.returncode, result.stderr), (6, ""))
-
-    def test_a_limit_with_a_unit_suffix_is_accepted_and_shown_as_written(self):
-        result = self.preflight(effect=STALL.format(stderr=""), FFM_WRAPPER_PROBE_SECS="0.01m")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("within 0.01ms (compiler wrapper", result.stderr)
 
     def test_help_describes_the_settings_without_running_cargo(self):
         for flag in ("-h", "--help"):

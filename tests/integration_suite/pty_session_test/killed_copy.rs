@@ -5,10 +5,44 @@ use super::*;
 /// The guest sweep's case: F5 "Overwrite" of a large file onto an older one,
 /// and ffm killed a few seconds in (there, by closing its tmux session). The
 /// staged copy was a named `.ffm-copy-*` file, and it stayed in the
-/// destination folder for good. Killed outright here: the copy runs on the
-/// event-loop thread, which notices a hang-up only once it is over.
+/// destination folder for good. This test kills the process while it still
+/// holds the staged copy open.
 #[test]
 fn an_overwrite_cut_short_by_a_kill_leaves_nothing_behind() {
+    let (mut ffm, out) = staged_overwrite();
+    wait_for_staged_write(&mut ffm, &out);
+
+    ffm.process.kill().expect("kill ffm");
+    ffm.process.wait().expect("ffm ended");
+
+    assert_original_copy(&out);
+}
+
+#[test]
+fn escape_during_a_staged_overwrite_keeps_the_old_file_and_the_source() {
+    let (mut ffm, out) = staged_overwrite();
+    wait_for_staged_write(&mut ffm, &out);
+    let progress = ffm.wait_for(PATIENCE, |ffm| contains(&ffm.screen, b"Copying the file"));
+    assert!(progress.is_some(), "copy progress never appeared");
+
+    ffm.type_keys(b"\x1b");
+
+    let stopped = ffm.wait_for(PATIENCE, |ffm| {
+        contains(&ffm.screen, b"Copy cancelled") || contains(&ffm.screen, b"Copied to")
+    });
+    assert!(stopped.is_some(), "the copy did not report an outcome");
+    assert!(contains(&ffm.screen, b"Copy cancelled"));
+    assert_original_copy(&out);
+    assert_eq!(
+        fs::metadata(ffm.work().join("big.img"))
+            .expect("source")
+            .len(),
+        16 << 30
+    );
+    assert!(ffm.quit().expect("ffm exits normally").success());
+}
+
+fn staged_overwrite() -> (Ffm, PathBuf) {
     let sandbox = TempDir::new().expect("sandbox");
     let work = sandbox.path().join("work");
     let out = work.join("out");
@@ -27,13 +61,16 @@ fn an_overwrite_cut_short_by_a_kill_leaves_nothing_behind() {
     ffm.type_keys(b"\t\x1b[F");
     ffm.type_keys(b"\x1b[15~");
     ffm.type_keys(b"\t\t\x1b[C\r");
-    let copying = ffm.wait_for(PATIENCE, |ffm| writes_into(ffm.process.id(), &out));
+    (ffm, out)
+}
+
+fn wait_for_staged_write(ffm: &mut Ffm, out: &Path) {
+    let copying = ffm.wait_for(PATIENCE, |ffm| writes_into(ffm.process.id(), out));
     assert!(copying.is_some(), "the copy never started");
+}
 
-    ffm.process.kill().expect("kill ffm");
-    ffm.process.wait().expect("ffm ended");
-
-    let left: Vec<_> = fs::read_dir(&out)
+fn assert_original_copy(out: &Path) {
+    let left: Vec<_> = fs::read_dir(out)
         .expect("out")
         .map(|entry| entry.expect("entry").file_name())
         .collect();

@@ -86,11 +86,27 @@ fn a_tool_that_lists_but_cannot_unpack_reports_its_failure_and_removes_staging()
     let root = TempDir::new().unwrap();
     let archive = clash_archive(root.path());
     let destination = root.path().join("out");
+    fs::create_dir(&destination).unwrap();
 
     let error = extract_archive(&archive, &destination).expect_err("unpack failure");
 
     assert!(error.to_string().starts_with("clash.tar: "), "{error}");
     assert_eq!(fs::read_dir(&destination).unwrap().count(), 0);
+}
+
+#[test]
+fn a_failed_unpack_does_not_publish_a_new_destination() {
+    let root = TempDir::new().expect("temporary directory");
+    let archive = clash_archive(root.path());
+    let destination = root.path().join("out");
+
+    extract_archive(&archive, &destination).expect_err("unpack failure");
+
+    assert!(!destination.exists(), "unpacking never completed");
+    assert_eq!(
+        fs::read_dir(root.path()).expect("list directory").count(),
+        2
+    );
 }
 
 #[test]

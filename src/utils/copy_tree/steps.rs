@@ -51,7 +51,9 @@ pub(super) fn copy_file_checked(src: &Path, dst: &Path, rules: CopyRules) -> io:
     // this says which entry inside it was refused or failed. A failure that
     // already names its place — the copy's own destination — keeps it.
     copy_file(src, dst, rules).map_err(|error| {
-        if crate::utils::FailedAt::of(&error).is_some() {
+        if crate::utils::FailedAt::of(&error).is_some()
+            || crate::progress::is_transfer_cancellation(&error)
+        {
             return error;
         }
         io::Error::new(error.kind(), format!("{}: {error}", src.display()))

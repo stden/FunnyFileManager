@@ -13,18 +13,22 @@ const STREAM_BUFFER_BYTES: usize = 256 * 1024;
 pub(super) fn copy_file(
     source: &FileLocation,
     destination: &FileLocation,
+    expected_size: Option<u64>,
 ) -> Result<(), RemoteError> {
     match (source, destination) {
         (FileLocation::Local(src), FileLocation::Remote { link, path }) => {
             let mut reader = open_buffered_local(src)?;
-            link.lock()
+            let written = link
+                .lock()
                 .upload(path, &mut reader, WriteMode::CreateNew)?;
-            Ok(())
+            check_size(expected_size, written)
         }
         (FileLocation::Remote { link, path }, FileLocation::Local(dst)) => {
-            download_to_local(link, path, dst)
+            download_to_local(link, path, dst, expected_size)
         }
-        (FileLocation::Local(src), FileLocation::Local(dst)) => copy_local_to_local(src, dst),
+        (FileLocation::Local(src), FileLocation::Local(dst)) => {
+            copy_local_to_local(src, dst, expected_size)
+        }
         (
             FileLocation::Remote {
                 link: src_link,
@@ -34,7 +38,7 @@ pub(super) fn copy_file(
                 link: dst_link,
                 path: dst_path,
             },
-        ) => copy_remote_to_remote(src_link, src_path, dst_link, dst_path),
+        ) => copy_remote_to_remote(src_link, src_path, dst_link, dst_path, expected_size),
     }
 }
 
@@ -42,19 +46,25 @@ fn download_to_local(
     link: &crate::remote::RemoteLink,
     path: &crate::models::RemotePath,
     dst: &Path,
+    expected_size: Option<u64>,
 ) -> Result<(), RemoteError> {
     write_created_local(dst, |output| {
         let mut writer = BufWriter::with_capacity(STREAM_BUFFER_BYTES, output);
-        link.lock().download(path, &mut writer)?;
-        Ok(writer.flush()?)
+        let received = link.lock().download(path, &mut writer)?;
+        writer.flush()?;
+        check_size(expected_size, received)
     })
 }
 
-fn copy_local_to_local(src: &Path, dst: &Path) -> Result<(), RemoteError> {
+fn copy_local_to_local(
+    src: &Path,
+    dst: &Path,
+    expected_size: Option<u64>,
+) -> Result<(), RemoteError> {
     let mut reader = open_buffered_local(src)?;
     write_created_local(dst, |output| {
-        std::io::copy(&mut reader, output)?;
-        Ok(())
+        let written = std::io::copy(&mut reader, output)?;
+        check_size(expected_size, written)
     })
 }
 
@@ -71,13 +81,24 @@ fn copy_remote_to_remote(
     src_path: &crate::models::RemotePath,
     dst_link: &crate::remote::RemoteLink,
     dst_path: &crate::models::RemotePath,
+    expected_size: Option<u64>,
 ) -> Result<(), RemoteError> {
     let mut staged = tempfile::tempfile()?;
-    src_link.lock().download(src_path, &mut staged)?;
+    let received = src_link.lock().download(src_path, &mut staged)?;
+    check_size(expected_size, received)?;
     staged.seek(SeekFrom::Start(0))?;
-    dst_link
+    let written = dst_link
         .lock()
         .upload(dst_path, &mut staged, WriteMode::CreateNew)?;
+    check_size(expected_size, written)
+}
+
+fn check_size(expected: Option<u64>, transferred: u64) -> Result<(), RemoteError> {
+    if expected.is_some_and(|size| size != transferred) {
+        return Err(RemoteError::Failed(
+            "copied byte count differs from the source; source kept",
+        ));
+    }
     Ok(())
 }
 

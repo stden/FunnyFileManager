@@ -6,9 +6,11 @@ use crate::remote::{RemoteError, RemoteLink, RemoteMetadata};
 use std::fs;
 mod file;
 mod location;
+mod move_cleanup;
 use file::copy_file;
 use location::{children, set_created_mode};
 pub(super) use location::{chmod, metadata, mkdir};
+use move_cleanup::{CopiedEntry, CopiedKind};
 
 pub(super) fn transfer(
     source: &FileLocation,
@@ -17,45 +19,67 @@ pub(super) fn transfer(
 ) -> Result<(), RemoteError> {
     reject_inside(source, destination)?;
     if moving {
+        source.name()?;
         if let Some((link, from, to)) = same_remote_host(source, destination) {
             return link.lock().rename(from, to);
         }
     }
-    copy_tree(source, destination)?;
-    if moving {
-        remove(source)?;
+    if let Some(copy) = copy_tree(source, destination, metadata(source)?, moving)? {
+        copy.finish_move(destination)?;
     }
     Ok(())
 }
 
-fn copy_tree(source: &FileLocation, destination: &FileLocation) -> Result<(), RemoteError> {
-    copy_tree_with_facts(source, destination, &metadata(source)?)
-}
-
-fn copy_tree_with_facts(
+fn copy_tree(
     source: &FileLocation,
     destination: &FileLocation,
-    facts: &RemoteMetadata,
-) -> Result<(), RemoteError> {
+    facts: RemoteMetadata,
+    moving: bool,
+) -> Result<Option<CopiedEntry>, RemoteError> {
     if facts.kind.is_symlink() {
         return Err(RemoteError::Unsupported(
             "copying symbolic links between hosts",
         ));
     }
-    if facts.kind.is_dir() {
-        mkdir(destination)?;
-        for (name, child_facts) in children(source)? {
-            let src_child = source.child(&name)?;
-            let dst_child = destination.child(&name)?;
-            copy_tree_with_facts(&src_child, &dst_child, &child_facts)?;
-        }
+    let local_id = if moving {
+        move_cleanup::local_id(source)?
     } else {
-        copy_file(source, destination)?;
-    }
-    if let Some(mode) = facts.mode {
+        None
+    };
+    let mode = facts.mode;
+    let kind = if facts.kind.is_dir() {
+        CopiedKind::Directory(copy_directory(source, destination, moving)?)
+    } else {
+        copy_file(source, destination, moving.then_some(facts.size.bytes()))?;
+        CopiedKind::File(facts)
+    };
+    if let Some(mode) = mode {
         set_created_mode(destination, mode)?;
     }
-    Ok(())
+    Ok(moving.then(|| CopiedEntry::new(source, local_id, kind)))
+}
+
+fn copy_directory(
+    source: &FileLocation,
+    destination: &FileLocation,
+    moving: bool,
+) -> Result<Vec<CopiedEntry>, RemoteError> {
+    mkdir(destination)?;
+    let mut copied = Vec::new();
+    for (name, listed) in children(source)? {
+        let src_child = source.child(&name)?;
+        let dst_child = destination.child(&name)?;
+        // Compare facts from the same metadata query before copying and removing.
+        let facts = if moving {
+            metadata(&src_child)?
+        } else {
+            listed
+        };
+        if let Some(entry) = copy_tree(&src_child, &dst_child, facts, moving)? {
+            copied.push(entry);
+        }
+    }
+    Ok(copied)
 }
 
 pub(super) fn remove(location: &FileLocation) -> Result<(), RemoteError> {
@@ -74,6 +98,10 @@ fn remove_with_facts(location: &FileLocation, facts: &RemoteMetadata) -> Result<
             remove_with_facts(&location.child(&name)?, &child_facts)?;
         }
     }
+    remove_entry(location, real_dir)
+}
+
+fn remove_entry(location: &FileLocation, real_dir: bool) -> Result<(), RemoteError> {
     match location {
         FileLocation::Local(path) if real_dir => fs::remove_dir(path)?,
         FileLocation::Local(path) => fs::remove_file(path)?,

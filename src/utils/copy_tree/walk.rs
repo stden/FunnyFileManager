@@ -97,6 +97,7 @@ pub(super) fn copy_tree(
     let source = fs::metadata(src)?;
     create_dir_all_checked(dst)?;
     for entry in fs::read_dir(src)? {
+        crate::progress::transfer_checkpoint()?;
         let entry = read_dir_entry(entry)?;
         let file_type = entry_file_type(&entry)?;
         let src_path = entry.path();

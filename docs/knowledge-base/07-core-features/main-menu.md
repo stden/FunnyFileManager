@@ -174,6 +174,11 @@ with their shortcuts. Additional operations are:
 
 The F9 row and its shortcut call the same `ops/menu` operation. Alt+F7 opens the Find file dialog, whose containing-text field narrows the name search. The text is matched case-insensitively and read in 64 KiB chunks, so a file of any size is searched (a file with a NUL byte counts as binary and is skipped). One search stops at the entry budget (Options → System) or after 10 seconds, and the status line says which limit cut the list short. A search that runs past 100 ms shows the Find progress dialog: the folder (or the file whose text is being read), the matches found, the entries checked and the elapsed time. See [overlays](../06-ui-and-interaction/overlays-and-modals.md).
 
+Extract publishes a new destination in one move when its filesystem supports a
+rename that refuses an occupied name. If a merge stops partway through, the
+status gives the path to the remaining staged files and `Ctrl+O` lists the
+entries that finished publishing. Use the retained files to finish the merge.
+
 User-menu files contain `Label<TAB>command` lines. Association files contain
 `extension<TAB>command`; extension matching ignores case and `{}` expands to
 the selected filename. Lines starting with `#` are comments. Commands selected

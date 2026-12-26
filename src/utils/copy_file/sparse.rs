@@ -45,6 +45,7 @@ pub(super) fn copy_keeping_holes(input: &fs::File, output: &mut fs::File) -> io:
     let mut block = Vec::with_capacity(HOLE_BLOCK_BYTES);
     let mut stream_offset = 0_u64;
     loop {
+        crate::progress::transfer_checkpoint()?;
         block.clear();
         let bytes_read = input.take(chunk_limit).read_to_end(&mut block)?;
         if bytes_read == 0 {

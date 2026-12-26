@@ -100,6 +100,7 @@ fn io_errors_and_display_messages_never_forward_sensitive_error_text() {
         (ErrorKind::WouldBlock, "remote operation timed out"),
         (ErrorKind::UnexpectedEof, "remote connection closed"),
         (ErrorKind::ConnectionReset, "remote connection closed"),
+        (ErrorKind::DirectoryNotEmpty, "directory is not empty"),
         (ErrorKind::Other, "remote file transfer failed"),
     ] {
         let error = RemoteError::from(io::Error::new(kind, "private details"));

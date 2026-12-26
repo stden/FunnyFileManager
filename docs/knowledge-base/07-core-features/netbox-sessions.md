@@ -51,6 +51,11 @@ dialog masks its password field.
   Remote panels support `F3` view, `F4` edit, `F5`/`F6` copy and move
   (between remote and local panels), `Shift+F6` rename, `F7` mkdir, `F8` delete,
   `Ctrl+A` Unix permissions, `Ctrl+R` refresh, and marking.
+  A move that copies across endpoints checks the byte count and removes only
+  confirmed source entries. New entries and files with changed metadata or
+  missing modification times stay at the source. A partial move reports the
+  destination and the first path that remained. Remote metadata checks and
+  deletion are separate operations.
 - **Import from Far's profile database, `pwd.json` or a KeePass vault.**
   Export the sessions from NetBox (*Export sessions*) and import the
   `.netbox` file.

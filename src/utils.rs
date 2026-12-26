@@ -16,7 +16,8 @@ mod unnamed_file;
 
 pub use copy_file::FileMode;
 pub(crate) use copy_file::{
-    copy_file, open_regular_file, open_regular_file_with_metadata, write_contents,
+    copy_error_after_cleanup, copy_file, open_regular_file, open_regular_file_with_metadata,
+    write_contents,
 };
 #[cfg(test)]
 use copy_tree::copy_symlink;

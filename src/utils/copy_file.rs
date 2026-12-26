@@ -33,6 +33,7 @@ pub enum FileMode {
 /// [`io::ErrorKind::AlreadyExists`]); and a copy that fails half-way is
 /// removed, because under its final name it would pass for a complete one.
 pub fn copy_file(src: &Path, dst: &Path, rules: CopyRules) -> io::Result<()> {
+    crate::progress::transfer_checkpoint()?;
     // A FIFO would wait for a writer on the event loop, and a device node
     // copy until the disk filled: only a regular file is opened.
     let (input, source) = open_regular_file_with_metadata(src)?;
@@ -54,14 +55,33 @@ pub fn copy_file(src: &Path, dst: &Path, rules: CopyRules) -> io::Result<()> {
     });
     drop(output);
     if let Err(error) = result {
-        // Ours to remove: the exclusive create above is what made it. The
-        // copy's own error is the one to report; a failed cleanup must not
-        // replace it.
-        drop(fs::remove_file(dst));
-        return Err(error);
+        // The exclusive create above claimed this name for the transfer.
+        return Err(copy_error_after_cleanup(dst, error, fs::remove_file(dst)));
     }
     crate::progress::file_copied();
     Ok(())
+}
+
+/// Report a retained incomplete destination if cleanup itself failed after a cancellation.
+pub fn copy_error_after_cleanup(
+    dest: &Path,
+    error: io::Error,
+    cleanup: io::Result<()>,
+) -> io::Error {
+    match cleanup {
+        Err(cleanup)
+            if crate::progress::is_transfer_cancellation(&error)
+                && cleanup.kind() != io::ErrorKind::NotFound =>
+        {
+            super::FailedAt::wrap(
+                dest,
+                io::Error::other(format!(
+                    "transfer cancelled; could not remove the incomplete copy: {cleanup}"
+                )),
+            )
+        }
+        _ => error,
+    }
 }
 
 /// Write `input`'s bytes into the new `output`, then give it its times and
@@ -136,6 +156,7 @@ fn copy_in_chunks(size_hint: u64, input: &fs::File, output: &mut fs::File) -> io
     #[cfg(not(target_os = "linux"))]
     let mut reader = io::BufReader::with_capacity(capacity, input);
     loop {
+        crate::progress::transfer_checkpoint()?;
         let copied = io::copy(&mut (&mut reader).take(PROGRESS_CHUNK), output)?;
         if copied == 0 {
             return Ok(());

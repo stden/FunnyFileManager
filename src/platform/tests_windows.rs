@@ -74,6 +74,32 @@ fn set_file_attributes_refuses_what_it_cannot_name() {
 
 #[cfg(windows)]
 #[test]
+fn rename_no_replace_publishes_only_to_a_vacant_name() {
+    use std::fs;
+
+    let temp = tempfile::TempDir::new().expect("temporary directory");
+    let source = temp.path().join("staged");
+    let destination = temp.path().join("destination");
+    fs::create_dir(&source).expect("source directory");
+    fs::create_dir(&destination).expect("destination directory");
+    fs::write(source.join("member"), b"new data").expect("source contents");
+    fs::write(destination.join("existing"), b"original data").expect("destination contents");
+
+    super::rename_no_replace(&source, &destination).expect_err("destination is taken");
+    assert_eq!(
+        fs::read(destination.join("existing")).unwrap(),
+        b"original data"
+    );
+    assert_eq!(fs::read(source.join("member")).unwrap(), b"new data");
+
+    fs::remove_dir_all(&destination).expect("make destination vacant");
+    super::rename_no_replace(&source, &destination).expect("publish to vacant destination");
+    assert_eq!(fs::read(destination.join("member")).unwrap(), b"new data");
+    assert!(!source.exists());
+}
+
+#[cfg(windows)]
+#[test]
 fn broadcast_environment_change_succeeds_for_broadcast_and_rejects_invalid_window() {
     super::broadcast_environment_change().expect("broadcast WM_SETTINGCHANGE");
     assert!(super::windows::broadcast_to(std::ptr::dangling_mut()).is_err());

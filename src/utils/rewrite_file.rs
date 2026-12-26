@@ -21,6 +21,9 @@ pub fn rewrite_file(input: &fs::File, dst: &Path, rules: CopyRules) -> io::Resul
     if rules.modes == FileMode::Source {
         output.set_permissions(existing.permissions())?;
     }
+    crate::progress::transfer_checkpoint()?;
+    // An overwrite through an existing inode cannot be undone once truncated.
+    let _finish_write = crate::progress::transfer_scope(None);
     output.set_len(0)?;
     write_contents(input, &mut output, rules)
 }

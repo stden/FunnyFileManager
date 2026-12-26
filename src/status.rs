@@ -150,6 +150,14 @@ pub enum Status {
     DeleteCancelled,
     WipeCancelled,
     TransferCancelled(Purpose),
+    TransferCancelledAfter {
+        purpose: Purpose,
+        count: usize,
+    },
+    TransferCancelledInFolder {
+        purpose: Purpose,
+        count: usize,
+    },
     NothingToWipe,
 
     Drive(DriveStatus),

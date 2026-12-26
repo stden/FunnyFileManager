@@ -53,6 +53,10 @@ This document tracks how closely FunnyFileManager matches classic Far Manager ke
 | Ctrl+F1 / Ctrl+F2 | Hide / show left / right panel | ✅         | The visible panel takes the whole width (Far leaves the console in the freed half); hiding the active panel makes the other active; Tab, Left / Right and the F9 bar never land on a hidden panel; the last panel cannot be hidden — the status line says so (Ctrl+O hides both)                                                                                                                                                                                                                                                                            |
 | Ctrl+T            | Tree panel                     | ✅         | The active panel becomes the folder tree, rooted at the filesystem root and opened on the panel's own folder; Enter turns it back into a file panel there. No `tree3.far` cache: folders are listed as they are opened                                                                                                                                                                                                                                                                                                                                      |
 
+Shift+F2 and the archive commands menu unpack into private staging first. If a
+merge stops partway through, the status gives the path to the remaining staged
+files and `Ctrl+O` lists the entries that finished publishing.
+
 ## 🌳 Tree Panel Keys
 
 | Key                                  | Far Action                               | FFM Status | Notes                                                                                                                                                   |

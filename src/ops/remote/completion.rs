@@ -27,6 +27,12 @@ pub fn apply(app: &mut App, request: RemoteRequest, answer: Result<RemoteOutcome
         Ok(outcome) if context::current(app, &request.target) => {
             publish(app, &request.target, outcome);
         }
+        Err(error @ RemoteError::MoveIncomplete { .. })
+            if context::current(app, &request.target) =>
+        {
+            refresh(app);
+            failure::apply(app, request, &error);
+        }
         Err(error) => failure::apply(app, request, &error),
         Ok(_) => {} // A late reply never changes a panel the user has left.
     }

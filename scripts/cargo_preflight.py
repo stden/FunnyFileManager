@@ -133,6 +133,17 @@ def report_failure(limit, timed_out, cargo_stderr):
     print("or restart the cache server (sccache --stop-server).", file=sys.stderr)
 
 
+def report_probe_result(limit, status, cargo_stderr):
+    """Report a completed probe from its exit status and captured diagnostics."""
+    if status == 0:
+        return 0
+    if LOCK_WAIT in cargo_stderr:
+        print("note: the compiler wrapper answered; another Cargo process holds the package cache", file=sys.stderr)
+        return 0
+    report_failure(limit, status is None, cargo_stderr)
+    return 1
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     # bash ignored its arguments; only -h or --help first shows this text.
@@ -156,13 +167,7 @@ def main(argv=None) -> int:
         probe = Path(directory)
         write_probe_crate(probe)
         status, cargo_stderr = ask_for_compiler_info(cargo, probe, seconds)
-    if status == 0:
-        return 0
-    if LOCK_WAIT in cargo_stderr:
-        print("note: the compiler wrapper answered; another Cargo process holds the package cache", file=sys.stderr)
-        return 0
-    report_failure(limit, status is None, cargo_stderr)
-    return 1
+    return report_probe_result(limit, status, cargo_stderr)
 
 
 if __name__ == "__main__":

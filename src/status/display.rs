@@ -124,6 +124,14 @@ impl Status {
             Self::DeleteCancelled => write!(f, "Delete cancelled"),
             Self::WipeCancelled => write!(f, "Wipe cancelled"),
             Self::TransferCancelled(purpose) => write!(f, "{} cancelled", purpose.title()),
+            Self::TransferCancelledAfter { purpose, count } => {
+                write!(f, "{} cancelled ({count} completed)", purpose.title())
+            }
+            Self::TransferCancelledInFolder { purpose, count } => write!(
+                f,
+                "{} cancelled ({count} selected items completed, current folder partially transferred)",
+                purpose.title()
+            ),
             Self::NothingToWipe => write!(f, "Nothing to wipe"),
             Self::Drive(drive) => write!(f, "{drive}"),
             _ => return None,

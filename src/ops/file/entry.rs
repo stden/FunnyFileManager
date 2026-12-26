@@ -42,6 +42,7 @@ pub(super) fn reject_transfer_into_itself(source: &Path, target_dir: &Path) -> i
 /// (an `AlreadyExists` means another process owns the name — leave it alone).
 /// Callers retry on [`io::ErrorKind::AlreadyExists`].
 pub(super) fn copy_entry(source: &Path, dest: &Path, rules: CopyRules) -> io::Result<()> {
+    crate::progress::transfer_checkpoint()?;
     #[cfg(any(test, tarpaulin))]
     if FORCE_TRANSFER_COLLISION.get() {
         return Err(io::Error::new(
@@ -73,9 +74,12 @@ fn copy_directory_entry(source: &Path, dest: &Path, rules: CopyRules) -> io::Res
     // is happy if `dest` already exists (it `create_dir_all`s).
     fs::create_dir(dest).map_err(crate::utils::FailedAt::for_path(dest))?;
     let result = copy_dir_all_with(source, dest, rules);
-    if result.is_err() {
-        // Best effort: the copy's own error is the one worth reporting.
-        drop(fs::remove_dir_all(dest));
+    if let Err(error) = result {
+        return Err(crate::utils::copy_error_after_cleanup(
+            dest,
+            error,
+            fs::remove_dir_all(dest),
+        ));
     }
     result
 }

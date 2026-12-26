@@ -4,7 +4,32 @@ use std::{fs, io::ErrorKind};
 
 use tempfile::TempDir;
 
-use super::{existing, plain_tree, settle};
+use super::{existing, plain_tree, settle, settle_with, Partial};
+
+mod portable;
+
+#[test]
+fn a_partial_report_returns_an_error_if_its_destination_rejects_the_header() {
+    use std::fmt;
+
+    struct RejectWrites;
+
+    impl fmt::Write for RejectWrites {
+        fn write_str(&mut self, _text: &str) -> fmt::Result {
+            Err(fmt::Error)
+        }
+    }
+
+    let partial = Partial {
+        published: Vec::new(),
+        error: ErrorKind::PermissionDenied.into(),
+    };
+
+    assert_eq!(
+        fmt::write(&mut RejectWrites, format_args!("{partial}")),
+        Err(fmt::Error)
+    );
+}
 
 #[test]
 fn settle_reports_a_missing_staging_directory() {
@@ -34,6 +59,41 @@ fn settle_keeps_staged_files_if_the_destination_disappears() {
 
     assert_eq!(error.kind(), ErrorKind::NotFound);
     assert_eq!(fs::read(file).expect("staged file"), b"staged");
+}
+
+#[test]
+fn a_destination_entry_that_appears_during_the_merge_is_kept() {
+    let staging = TempDir::new().expect("staging");
+    let destination = TempDir::new().expect("destination");
+    for name in ["one", "two"] {
+        fs::write(staging.path().join(name), b"archive file").expect("member");
+    }
+
+    let error = settle_with(staging.path(), destination.path(), |source, target| {
+        fs::rename(source, target)?;
+        let next = if source.ends_with("one") {
+            "two"
+        } else {
+            "one"
+        };
+        fs::write(destination.path().join(next), b"new destination contents")
+    })
+    .expect_err("new conflict");
+
+    assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+    let partial = error.get_ref().unwrap().downcast_ref::<Partial>().unwrap();
+    assert_eq!(partial.published().len(), 1);
+    assert!(partial.to_string().contains("already exists"));
+    let kept = fs::read_dir(staging.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .file_name();
+    assert_eq!(
+        fs::read(destination.path().join(kept)).unwrap(),
+        b"new destination contents"
+    );
 }
 
 #[test]

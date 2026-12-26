@@ -80,13 +80,15 @@ fn metadata_and_directory_creation_errors_do_not_change_the_source() {
     fs::write(&source, b"original").expect("source");
     assert!(copy_file(
         &FileLocation::Local(source.clone()),
-        &FileLocation::Local(temp.path().join("missing/file"))
+        &FileLocation::Local(temp.path().join("missing/file")),
+        None,
     )
     .is_err());
     let local_copy = temp.path().join("local_copy");
     copy_file(
         &FileLocation::Local(source.clone()),
         &FileLocation::Local(local_copy.clone()),
+        None,
     )
     .expect("local copy_file");
     assert_eq!(fs::read(local_copy).expect("local copy"), b"original");

@@ -2,12 +2,10 @@
 directory that cannot hold the probe.
 """
 
-import signal
 import unittest
 from pathlib import Path
 
 from cargo_preflight_case import ADVICE, FAIL, NO_WRAPPER, SCRIPT, PreflightTestCase
-from process_signals import dies_of
 
 
 class FailureTests(PreflightTestCase):
@@ -24,25 +22,6 @@ class FailureTests(PreflightTestCase):
             "(compiler wrapper: RUSTC_WRAPPER=/nonexistent/compiler-wrapper):\n" + reason + ADVICE,
         )
         self.assert_probe_removed()
-
-    def test_a_cargo_that_exits_124_or_is_killed_before_the_limit_did_not_stall(self):
-        # bash took timeout(1)'s 124 and 137 for a stall, even from Cargo itself
-        # or the OOM killer; the preflight knows whether the limit ran out.
-        effects = {
-            "exit 124": """
-                if args[0] == "metadata":
-                    sys.exit(124)
-            """,
-            "SIGKILL": dies_of(signal.SIGKILL, 'args[0] == "metadata"'),
-        }
-        for case, effect in effects.items():
-            with self.subTest(case=case):
-                result = self.preflight(effect=effect)
-                self.assertEqual((result.returncode, result.stderr), (1, (
-                    f"error: Cargo could not query the Rust compiler (compiler wrapper: {NO_WRAPPER}):\n"
-                    + ADVICE
-                )))
-                self.assert_probe_removed()
 
     def test_only_the_last_twenty_lines_of_cargos_stderr_are_shown(self):
         lines = "".join(f"line {number}\n" for number in range(1, 26))

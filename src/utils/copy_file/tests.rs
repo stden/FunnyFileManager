@@ -63,3 +63,37 @@ fn open_regular_file_with_metadata_reports_regular_length_and_refuses_dirs() {
     assert_eq!(meta.len(), 6);
     assert!(super::open_regular_file_with_metadata(temp.path()).is_err());
 }
+
+#[test]
+fn a_cancelled_copy_reports_the_path_when_cleanup_cannot_remove_it() {
+    use std::{
+        io,
+        path::Path,
+        sync::{atomic::AtomicBool, Arc},
+    };
+
+    let dest = Path::new("incomplete-copy");
+    let _scope = crate::progress::transfer_scope(Some(Arc::new(AtomicBool::new(true))));
+    let cancelled = || crate::progress::transfer_checkpoint().expect_err("cancelled");
+    let error = super::copy_error_after_cleanup(
+        dest,
+        cancelled(),
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "destination is read-only",
+        )),
+    );
+
+    assert_eq!(
+        crate::utils::FailedAt::of(&error)
+            .expect("destination path")
+            .path(),
+        dest
+    );
+    assert!(error
+        .to_string()
+        .contains("could not remove the incomplete copy"));
+    let gone =
+        super::copy_error_after_cleanup(dest, cancelled(), Err(io::ErrorKind::NotFound.into()));
+    assert!(crate::progress::is_transfer_cancellation(&gone));
+}

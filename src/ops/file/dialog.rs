@@ -12,9 +12,7 @@ use super::entry::reject_transfer_into_itself;
 use super::placement::{place, place_over_existing, Placed};
 use super::transfer::BatchOutcome;
 use super::{get_source_paths, refresh_after_operation};
-use crate::copy::Purpose;
 use crate::models::App;
-use crate::status::{Landed, Status};
 
 /// Carry out what the F5/F6 dialog was filled in with.
 ///
@@ -50,7 +48,13 @@ pub(super) fn run(
     settings: &crate::copy::CopyPrompt,
     choices: &[Choice],
 ) {
-    let outcome = transfer_choosing(sources, base, sources.len(), settings, choices);
+    let outcome = super::background::run(settings.purpose, sources, || {
+        transfer_choosing(sources, base, sources.len(), settings, choices)
+    })
+    .unwrap_or_else(|error| DialogOutcome {
+        batch: BatchOutcome::start_failed(sources, error),
+        ..DialogOutcome::default()
+    });
     let batch = &outcome.batch;
     let remaining = super::remaining(sources, batch.left);
     // An administrator's retry goes on as the user answered for each entry.
@@ -68,7 +72,8 @@ pub(super) fn run(
         selected: sources.len(),
         settings: Some(&retry_settings),
     });
-    report_copy_outcome(app, &outcome, settings.purpose);
+    app.get_active_panel().clear_marks();
+    app.set_status(batch.status(settings.purpose, outcome.skipped, outcome.renamed));
     if let Some(stopped) = &stopped {
         super::elevated::remember_context(choices, outcome.skipped, outcome.renamed);
         super::stop(app, stopped);
@@ -157,29 +162,13 @@ impl DialogOutcome {
     }
 }
 
-fn report_copy_outcome(app: &mut App, outcome: &DialogOutcome, purpose: Purpose) {
-    let batch = &outcome.batch;
-    app.get_active_panel().clear_marks();
-    if let Some(first_error) = batch.errors.first() {
-        let status =
-            super::transfer::stopped_status(purpose, batch.count, batch.errors.len(), first_error);
-        app.set_status(status);
-        return;
-    }
-    app.set_status(Status::Transferred {
-        purpose,
-        landed: Landed::of(batch.count, batch.first_dest.clone()),
-        skipped: outcome.skipped,
-        renamed: outcome.renamed,
-    });
-}
-
 /// Transfer one entry to where the dialog sends it.
 fn copy_one(
     source: &Path,
     destination: &Destination,
     settings: &crate::copy::CopyPrompt,
 ) -> io::Result<Placed> {
+    crate::progress::transfer_checkpoint()?;
     let (folder, name) = destination.for_source(source);
     reject_transfer_into_itself(source, folder)?;
     fs::create_dir_all(folder).map_err(crate::utils::FailedAt::for_path(folder))?;

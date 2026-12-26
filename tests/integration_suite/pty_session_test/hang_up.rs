@@ -9,7 +9,7 @@ use super::*;
 #[test]
 fn a_terminal_that_hangs_up_during_a_shell_command_stops_it_and_ends_ffm() {
     let mut ffm = Ffm::start();
-    let group = start_command(&mut ffm, b":echo $$ > shell.pid; sleep 30\r");
+    let group = start_command(&mut ffm, ":");
 
     ffm.hang_up();
 
@@ -23,7 +23,7 @@ fn a_terminal_that_hangs_up_during_a_shell_command_stops_it_and_ends_ffm() {
 #[test]
 fn a_hang_up_signal_during_a_command_stops_it_and_ends_ffm() {
     let mut ffm = Ffm::start();
-    let group = start_command(&mut ffm, b"echo $$ > shell.pid; sleep 301\r");
+    let group = start_command(&mut ffm, "");
 
     ffm.signal(Signal::HUP);
     ffm.hang_up();
@@ -37,7 +37,7 @@ fn a_hang_up_signal_during_a_command_stops_it_and_ends_ffm() {
 #[test]
 fn a_command_that_ignores_the_hang_up_is_killed_after_a_grace_period() {
     let mut ffm = Ffm::start();
-    let group = start_command(&mut ffm, b"trap '' HUP; echo $$ > shell.pid; sleep 301\r");
+    let group = start_command(&mut ffm, "trap '' HUP; ");
 
     ffm.signal(Signal::HUP);
     ffm.hang_up();
@@ -67,17 +67,16 @@ fn a_hang_up_during_the_first_draw_ends_ffm_cleanly() {
         (terminal, device),
     );
 
-    wait_for_draw_start(&mut reader);
+    wait_for_draw_start(&mut reader, &mut ffm.screen);
     drop(reader);
     ffm.hang_up();
-    assert_ended_cleanly(ffm.wait_for_exit());
+    assert_ended_cleanly(&mut ffm);
 }
 
-fn wait_for_draw_start(reader: &mut File) {
-    let mut prefix = Vec::new();
+fn wait_for_draw_start(reader: &mut File, prefix: &mut Vec<u8>) {
     let mut chunk = [0; 64];
     let start = Instant::now();
-    while !contains(&prefix, b"\x1b[?2026h") {
+    while !contains(prefix, b"\x1b[?2026h") {
         assert!(start.elapsed() < PATIENCE, "first draw never started");
         match reader.read(&mut chunk) {
             Ok(0) => panic!("ffm exited before drawing"),
@@ -99,7 +98,7 @@ fn a_terminal_that_hangs_up_while_ffm_waits_for_a_key_ends_it_cleanly() {
 
     ffm.hang_up();
 
-    assert_ended_cleanly(ffm.wait_for_exit());
+    assert_ended_cleanly(&mut ffm);
 }
 
 /// Caught, the signals still end the session, even with the terminal up:
@@ -111,47 +110,64 @@ fn a_hang_up_or_terminate_signal_ends_an_idle_ffm_cleanly() {
 
         ffm.signal(signal);
 
-        assert_ended_cleanly(ffm.wait_for_exit());
+        assert_ended_cleanly(&mut ffm);
     }
 }
 
-/// Type `command`, which writes the process group of its shell to
-/// `shell.pid`, and wait until it has.
-fn start_command(ffm: &mut Ffm, command: &[u8]) -> Pid {
+/// Wait for a member of the shell's process group to announce itself. The
+/// descendant writes the marker so the shell has already finished forking it.
+fn start_command(ffm: &mut Ffm, prefix: &str) -> Pid {
     let pid_file = ffm.work().join("shell.pid");
-    ffm.type_keys(command);
-    let started = ffm.wait_for(PATIENCE, |_| read_group(&pid_file).is_some());
+    let command =
+        format!("{prefix}sh -c 'echo \"$1\" > shell.pid; exec sleep 301' ffm-ready \"$$\"; :\r");
+    ffm.type_keys(command.as_bytes());
+    let started = ffm.wait_for(PATIENCE, |ffm| {
+        read_group(&pid_file).is_some() || ffm.process.try_wait().expect("ffm status").is_some()
+    });
     started
         .and_then(|_| read_group(&pid_file))
-        .expect("the shell never started")
+        .unwrap_or_else(|| {
+            panic!(
+                "the shell's descendant never started, ffm status {:?}, PTY tail: {:?}",
+                ffm.process.try_wait().expect("ffm status"),
+                ffm.screen_tail()
+            )
+        })
 }
 
 /// ffm ended the way F10 ends it, and took the command's group with it.
 fn assert_command_and_ffm_ended(ffm: &mut Ffm, group: Pid) {
+    let started = Instant::now();
     let status = ffm.wait_for_exit();
     let group_gone = ffm.wait_for(HANG_UP, |_| test_kill_process_group(group).is_err());
-    // A failed run must not leave the command behind either. After a passing
-    // one the group is already gone, and the kill fails as it should.
-    #[expect(
-        clippy::let_underscore_must_use,
-        reason = "best-effort cleanup: either outcome is fine; drop() of a Copy result is a no-op"
-    )]
-    let _ = kill_process_group(group, Signal::KILL);
-
-    assert_ended_cleanly(status);
-    assert!(group_gone.is_some(), "the shell command outlived ffm");
-}
-
-fn assert_ended_cleanly(status: Option<ExitStatus>) {
-    let status = status.expect("ffm kept running after its terminal hung up");
+    if group_gone.is_none() {
+        // A failed test must still clean up its shell group.
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort cleanup before reporting a test failure"
+        )]
+        let _ = kill_process_group(group, Signal::KILL);
+    }
     assert!(
-        status.success(),
-        "a hang-up ends the session the way F10 does, not as a failure: {status}"
+        status.is_some_and(|value| value.success()) && group_gone.is_some(),
+        "after terminal hang-up, ffm {} status {status:?}, shell group {group:?} disappearance {group_gone:?}, elapsed {:?}, PTY tail: {:?}",
+        ffm.process.id(),
+        started.elapsed(),
+        ffm.screen_tail(),
     );
 }
 
-/// The process group the shell wrote down: `$$` of `sh -c`, which ffm starts
-/// as the leader of its own group.
+fn assert_ended_cleanly(ffm: &mut Ffm) {
+    let status = ffm.wait_for_exit();
+    assert!(
+        status.is_some_and(|value| value.success()),
+        "ffm {} status after terminal hang-up: {status:?}, PTY tail: {:?}",
+        ffm.process.id(),
+        ffm.screen_tail(),
+    );
+}
+
+/// The outer shell's PID, which is also the ID of the group FFM created.
 fn read_group(path: &Path) -> Option<Pid> {
     let text = fs::read_to_string(path).ok()?;
     Pid::from_raw(text.trim().parse().ok()?)

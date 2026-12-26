@@ -1,14 +1,14 @@
 //! Purpose: The raw Win32 calls behind the Windows platform wrappers: the
 //! mounted-drive mask, a file's attribute bits, the environment broadcast,
 //! registry string values, UAC elevation, named pipes, and live process/network
-//! sampling and control.
+//! sampling and control. Filesystem wrappers also expose an exclusive rename.
 
 use std::ffi::OsStr;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use windows_sys::Win32::Storage::FileSystem::{GetLogicalDrives, SetFileAttributesW};
+use windows_sys::Win32::Storage::FileSystem::{GetLogicalDrives, MoveFileExW, SetFileAttributesW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
 };
@@ -82,6 +82,32 @@ pub fn set_file_attributes(path: &Path, attributes: u32) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+/// Move an entry on its own volume while leaving any existing destination intact.
+#[allow(
+    unsafe_code,
+    reason = "std's Windows rename always requests replacement"
+)]
+pub fn rename_no_replace(source: &Path, destination: &Path) -> io::Result<()> {
+    let source = nul_terminated(verbatim_entry(source)?.as_os_str())?;
+    let destination = nul_terminated(verbatim_entry(destination)?.as_os_str())?;
+    // SAFETY: Both NUL-terminated UTF-16 paths outlive the Win32 call. Zero
+    // flags disallow replacing a destination or copying across volumes.
+    if unsafe { MoveFileExW(source.as_ptr(), destination.as_ptr(), 0) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// Canonicalizing the parent gives Win32 a long-path-capable verbatim path
+/// without resolving the final entry or requiring the destination to exist.
+fn verbatim_entry(path: &Path) -> io::Result<PathBuf> {
+    let (parent, name) = path
+        .parent()
+        .zip(path.file_name())
+        .ok_or(io::ErrorKind::InvalidInput)?;
+    Ok(parent.canonicalize()?.join(name))
 }
 
 /// `text` as the NUL-terminated UTF-16 a Win32 call reads.

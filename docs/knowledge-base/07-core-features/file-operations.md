@@ -49,14 +49,13 @@ path, relative to the active panel. What was typed means, following Far
   block of zeros is skipped with a seek instead of written, so a 5 GiB disk
   image that allocates nothing still allocates nothing once copied. Other
   files go through `io::copy`, which lets the kernel copy (or share) the
-  blocks. The copy itself still runs on the event-loop thread.
+  blocks. A worker copies the files while the terminal handles progress and cancellation.
 - Refuses to copy a directory into itself or one of its descendants, even
   when the nested destination does not exist yet.
 - Refuses a FIFO, socket or device node with "not a regular file", whether it
   is the entry under the cursor or inside a copied folder. The type is checked
   before the source is opened and before the destination is created, because
-  `open` on a FIFO waits for a writer and the copy runs on the event-loop
-  thread (`utils::copy_file`).
+  `open` on a FIFO waits for a writer (`utils::copy_file`).
 - Refuses to copy or move a file or folder onto itself, whatever the
   "Already existing files" choice (Far's "copy/move onto itself" error): both
   panels start in the same directory, so this is the dialog's default.
@@ -225,11 +224,17 @@ so the file name changes at most ten times a second.
 - A folder tree is deleted entry by entry inside `ops/file/removal/parallel.rs`
   (never following a link and never falling back to `remove_dir_all`), reporting
   the first refusing inner entry.
-- Deletion (`handle_delete`) supports `Esc` / `Ctrl+C` cancellation via
-  `live_cancel` (`Status::DeleteCancelled`); copy and move still run on the UI
-  thread without mid-transfer cancellation.
-- The reports are thread-local and cost nothing without a painter, which only
-  the production session installs: tests install a recording painter
+- Once the progress dialog is visible, `Esc` or `Ctrl+C` requests cancellation
+  of a deletion, copy or move. A transfer checks cancellation between entries
+  and chunks of a file. A replacement keeps its old contents until the staged
+  copy is ready to publish. A write through an existing inode finishes once it
+  truncates the old contents. Completed entries stay at the destination. The status
+  names a partially transferred folder or the path of any incomplete copy
+  that FFM could not remove.
+- One worker handles a copy or move batch. The session thread draws the
+  progress dialog from the worker's reports and polls for cancellation.
+  Panel navigation resumes when the batch returns. Other keys typed during
+  the operation are discarded. Tests can install a recording painter
   (`ops/file/tests_progress.rs`).
 
 ## ⛔ Stopped by an error (F5, F6, F8)

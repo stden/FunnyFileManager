@@ -9,6 +9,10 @@ use std::path::{Path, PathBuf};
 use crate::copy::{CopyPrompt, ExistingFiles, Purpose};
 use crate::utils::LinkPolicy;
 
+mod tracking;
+use tracking::MergeGuard;
+pub(super) use tracking::PartialMerge;
+
 /// One end of a transfer, as far as taking the other's place goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Shape {
@@ -81,46 +85,7 @@ pub(super) fn reject_merge_into_holder(source: &Path, dest: &Path) -> io::Result
 /// something in it was skipped.
 pub(super) fn merge_into(source: &Path, dest: &Path, settings: &CopyPrompt) -> io::Result<usize> {
     let mut guard = MergeGuard::new(source, dest, settings.rules().links);
-    merge_tree(source, dest, settings, &mut guard)
-}
-
-#[derive(Default)]
-struct MergeGuard {
-    entered: Vec<PathBuf>,
-    output: Option<PathBuf>,
-}
-
-impl MergeGuard {
-    fn new(source: &Path, dest: &Path, links: LinkPolicy) -> Self {
-        if links == LinkPolicy::Recreate {
-            return Self::default();
-        }
-        Self {
-            entered: source.canonicalize().ok().into_iter().collect(),
-            output: dest.canonicalize().ok(),
-        }
-    }
-
-    fn check(&self, source: &Path) -> io::Result<PathBuf> {
-        let real = source.canonicalize()?;
-        if self
-            .output
-            .as_ref()
-            .is_some_and(|out| real.starts_with(out) || out.starts_with(&real))
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{} leads into the copy itself", source.display()),
-            ));
-        }
-        if self.entered.iter().any(|open| open.starts_with(&real)) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("symbolic link loop at {}", source.display()),
-            ));
-        }
-        Ok(real)
-    }
+    merge_tree(source, dest, settings, &mut guard).map_err(|error| guard.report(error))
 }
 
 fn merge_tree(
@@ -136,6 +101,12 @@ fn merge_tree(
             entry.and_then(|e| merge_entry(&e.path(), &dest.join(e.file_name()), settings, guard));
         match result {
             Ok(left) => skipped = skipped.saturating_add(left),
+            Err(error)
+                if crate::progress::is_transfer_cancellation(&error)
+                    || PartialMerge::is_in(&error) =>
+            {
+                return Err(first_error.unwrap_or(error));
+            }
             Err(error) => {
                 first_error.get_or_insert(error);
             }
@@ -157,6 +128,7 @@ fn merge_entry(
     settings: &CopyPrompt,
     guard: &mut MergeGuard,
 ) -> io::Result<usize> {
+    crate::progress::transfer_checkpoint()?;
     let checked = (settings.rules().links == LinkPolicy::Follow
         && Shape::of_source(source, settings) == Shape::Folder)
         .then(|| guard.check(source))
@@ -168,20 +140,37 @@ fn merge_entry(
                 Shape::of_existing(dest)?,
             ) == (Shape::Folder, Shape::Folder)
         {
-            super::placement::reject_transfer_onto_itself(source, dest)?;
-            reject_merge_into_holder(source, dest)?;
-            if let Some(real) = checked {
-                guard.entered.push(real);
-                let res = merge_tree(source, dest, settings, guard);
-                guard.entered.pop();
-                return res;
-            }
-            return merge_tree(source, dest, settings, guard);
+            return merge_folder(source, dest, settings, guard, checked);
         }
-        super::place_over_existing(source, dest, settings).map(|placed| placed.skipped())
+        let placed = super::place_over_existing(source, dest, settings)?;
+        guard.published |= matches!(
+            placed,
+            super::placement::Placed::AsSent(_) | super::placement::Placed::Beside(_)
+        );
+        Ok(placed.skipped())
     } else {
-        super::place(source, dest, settings).map(|()| 0)
+        super::place(source, dest, settings)?;
+        guard.published = true;
+        Ok(0)
     }
+}
+
+fn merge_folder(
+    source: &Path,
+    dest: &Path,
+    settings: &CopyPrompt,
+    guard: &mut MergeGuard,
+    checked: Option<PathBuf>,
+) -> io::Result<usize> {
+    super::placement::reject_transfer_onto_itself(source, dest)?;
+    reject_merge_into_holder(source, dest)?;
+    let Some(real) = checked else {
+        return merge_tree(source, dest, settings, guard);
+    };
+    guard.entered.push(real);
+    let outcome = merge_tree(source, dest, settings, guard);
+    guard.entered.pop();
+    outcome
 }
 
 fn remove_if_emptied(folder: &Path) -> io::Result<()> {

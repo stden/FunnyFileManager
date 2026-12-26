@@ -1,6 +1,6 @@
 //! Purpose: Mutating operations on the in-memory test host owned by test support.
 
-use super::{entry, FakeRemoteFs, Node, RemoteError, RemoteFs};
+use super::{entry, FakeRemoteFs, Modified, Node, RemoteError, RemoteFs};
 use crate::remote::{RemoteMetadata, UnixMode, WriteMode};
 use crate::values::entry::DirEntry;
 use crate::values::remote_path::RemotePath;
@@ -22,6 +22,7 @@ impl RemoteFs for FakeRemoteFs {
             .node(path)
             .ok_or_else(|| RemoteError::NotFound(path.clone()))?;
         let mut metadata = RemoteMetadata::from_entry(&entry(path, node));
+        metadata.modified = self.modified.get(path).copied().unwrap_or_default();
         metadata.mode = Some(self.modes.get(path).copied().unwrap_or_else(|| {
             UnixMode::from_mode(if metadata.kind.is_dir() { 0o755 } else { 0o644 })
         }));
@@ -60,6 +61,8 @@ impl RemoteFs for FakeRemoteFs {
             u64::try_from(size).map_err(|_protocol_error| RemoteError::Failed("file too large"))?;
         self.nodes.insert(path.clone(), Node::File(size));
         self.contents.insert(path.clone(), bytes);
+        self.modified
+            .insert(path.clone(), Modified::new(std::time::SystemTime::now()));
         Ok(size)
     }
 
@@ -169,7 +172,10 @@ impl FakeRemoteFs {
             self.contents.insert(new.clone(), bytes);
         }
         if let Some(mode) = self.modes.remove(old) {
-            self.modes.insert(new, mode);
+            self.modes.insert(new.clone(), mode);
+        }
+        if let Some(modified) = self.modified.remove(old) {
+            self.modified.insert(new, modified);
         }
     }
 
@@ -177,5 +183,6 @@ impl FakeRemoteFs {
         self.nodes.remove(path);
         self.contents.remove(path);
         self.modes.remove(path);
+        self.modified.remove(path);
     }
 }

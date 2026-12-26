@@ -6,6 +6,8 @@ use crate::remote::{fake::FakeRemoteFs, RemoteLink};
 
 mod errors;
 mod more;
+mod moving;
+mod short_copy;
 
 fn remote() -> FileLocation {
     FileLocation::Remote {

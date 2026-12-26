@@ -42,6 +42,27 @@ fn refreshing_deleted_local_panels_recovers_to_an_existing_parent() {
 }
 
 #[test]
+fn a_partial_move_refreshes_panels_and_shows_where_the_copy_is() {
+    let (_dir, mut app, link, _) = host();
+    completion::apply(
+        &mut app,
+        request(&link),
+        Err(RemoteError::MoveIncomplete {
+            destination: "/copied".to_owned(),
+            source: "/original".to_owned(),
+            reason: Box::new(RemoteError::Failed("the source file changed while copying")),
+        }),
+    );
+
+    assert!(matches!(app.status, Status::Error(_)));
+    assert!(app.status_text().contains("copied to /copied"));
+    assert!(matches!(
+        app.remote_requests.take().expect("refresh queued").task,
+        RemoteTask::Refresh(_)
+    ));
+}
+
+#[test]
 fn s3_connect_error_reports_status_without_opening_login() {
     let mut app = App::new().expect("app");
     let request = RemoteRequest {

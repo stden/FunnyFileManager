@@ -27,7 +27,10 @@ pub(super) fn measure(root: &Path, operation: Operation) {
         return;
     }
     let mut folders = vec![root.to_path_buf()];
-    while let Some(folder) = folders.pop() {
+    while let Some(folder) = folders
+        .pop()
+        .filter(|_| !super::super::transfer_is_cancelled())
+    {
         entering(&folder);
         // Unreadable folders are the operation's to report; the count only
         // comes out short.
@@ -45,7 +48,10 @@ fn measure_folder(
 ) {
     let mut files = 0_u64;
     let mut bytes = 0_u64;
-    for entry in entries.flatten() {
+    for entry in entries
+        .flatten()
+        .take_while(|_| !super::super::transfer_is_cancelled())
+    {
         let Ok((kind, size)) = measure_entry(&entry, operation) else {
             continue;
         };

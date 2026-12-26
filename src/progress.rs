@@ -7,8 +7,9 @@
 //! Ambient, like the fault injection in `ops::file`: the reports come from
 //! deep inside the folder walk and the file copy, and threading a sink through
 //! every signature between `copy_with` and `copy_file` would change a dozen of
-//! them for one side effect. Everything is thread-local — the operations run
-//! on the UI thread — and a report is one thread-local read while nothing is
+//! them for one side effect. The painter belongs to the calling thread: file
+//! transfer workers relay snapshots to the terminal or automation session.
+//! A report is one thread-local read while nothing is
 //! being shown: no painter (every test, unless it installs one) or no
 //! operation running.
 //!
@@ -136,6 +137,7 @@ pub trait Painter {
 
 mod engine;
 mod file;
+mod transfer_scope;
 
 pub(crate) use engine::with_destination;
 pub use engine::{
@@ -144,6 +146,10 @@ pub use engine::{
     source_done, take_painted, tick, DirectoryRead, DirectoryReadRun, Installed, PanelHeader, Run,
 };
 pub use file::{FileProgress, Transfer};
+pub(crate) use transfer_scope::{
+    background_transfers, install_session, is_transfer_cancellation, transfer_checkpoint,
+    transfer_is_cancelled, transfer_scope,
+};
 
 #[cfg(test)]
 mod tests;

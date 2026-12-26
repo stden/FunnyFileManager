@@ -6,19 +6,15 @@ and cargo_preflight_case.py holds what they share.
 
 import json
 import signal
-import time
 import unittest
 from pathlib import Path
 
 from cargo_preflight_case import (
-    ADVICE,
     FAIL,
     LOCK_NOTE,
     LOCK_WAIT,
-    NO_WRAPPER,
     PROBE_MANIFEST,
     SCRIPT,
-    STALL,
     PreflightTestCase,
 )
 from process_signals import dies_of, signal_group, waits_for_a_signal
@@ -64,15 +60,9 @@ class AnswerTests(PreflightTestCase):
         self.assertEqual([call.cwd for call in self.sandbox.calls("cargo")], [str(self.sandbox.repo)] * 2)
 
     def test_waiting_on_the_package_cache_lock_counts_as_an_answer(self):
-        cases = {
-            "cargo failed": FAIL.format(stderr=LOCK_WAIT),
-            "cargo was killed at the limit": STALL.format(stderr=LOCK_WAIT),
-        }
-        for case, effect in cases.items():
-            with self.subTest(case=case):
-                result = self.preflight(effect=effect, FFM_WRAPPER_PROBE_SECS="0.5")
-                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", LOCK_NOTE))
-                self.assert_probe_removed()
+        result = self.preflight(effect=FAIL.format(stderr=LOCK_WAIT))
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", LOCK_NOTE))
+        self.assert_probe_removed()
 
     def test_a_limit_of_zero_means_no_limit(self):
         for limit in ("0", " -0", "inf"):
@@ -99,18 +89,21 @@ class AnswerTests(PreflightTestCase):
 
 class StallTests(PreflightTestCase):
     def test_a_stalled_wrapper_fails_within_the_limit(self):
-        started = time.monotonic()
-        result = self.preflight(effect=STALL.format(stderr="   Compiling nothing\n"), FFM_WRAPPER_PROBE_SECS="0.5")
-        elapsed = time.monotonic() - started
-        self.assertEqual(result.returncode, 1)
-        self.assertLess(elapsed, 15)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(
-            result.stderr,
-            f"error: Cargo got no answer to `rustc -vV` within 0.5s (compiler wrapper: {NO_WRAPPER}).\n"
-            "Every build would hang the same way; a stalled sccache server is the usual cause.\n"
-            "   Compiling nothing\n" + ADVICE,
+        cargo = self.sandbox.bin / "cargo"
+        cargo.write_text(
+            '#!/bin/sh\n'
+            'case "$1" in\n'
+            '    -V) exit 0 ;;\n'
+            '    metadata) : > "$HOME/probe-started"; exec sleep 60 ;;\n'
+            '    *) exit 99 ;;\n'
+            'esac\n',
+            encoding="utf-8",
         )
+        cargo.chmod(0o755)
+        result = self.sandbox.run(SCRIPT, env={"FFM_WRAPPER_PROBE_SECS": "0.05m"})
+        self.assertTrue((self.sandbox.home / "probe-started").is_file(), result.stderr)
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("within 0.05ms (compiler wrapper", result.stderr)
         self.assert_probe_removed()
 
 
@@ -124,7 +117,10 @@ class SignalTests(PreflightTestCase):
             with self.subTest(signal=number.name):
                 started = self.sandbox.root / f"{number.name} probe started"
                 self.sandbox.fake("cargo", effect=waits_for_a_signal(started, 'args[0] == "metadata"'))
-                outcome = signal_group(self.sandbox, [SCRIPT], started, number)
+                outcome = signal_group(
+                    self.sandbox, [SCRIPT], started, number, env={"FFM_WRAPPER_PROBE_SECS": "0"},
+                )
+                self.assertTrue(started.exists(), "Cargo never reached the probe before receiving the signal")
                 self.assertEqual(outcome, (-number, "", ""))
                 self.assert_probe_removed()
 

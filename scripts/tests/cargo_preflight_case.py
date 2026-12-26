@@ -19,14 +19,7 @@ ADVICE = (
 )
 LOCK_NOTE = "note: the compiler wrapper answered; another Cargo process holds the package cache\n"
 LOCK_WAIT = "    Blocking waiting for file lock on package cache\n"
-# Fake Cargo effects for `cargo metadata`, the timed probe.
-STALL = """
-    if args[0] == "metadata":
-        sys.stderr.write({stderr!r})
-        sys.stderr.flush()
-        import time
-        time.sleep(60)
-"""
+# A fake Cargo failure during `cargo metadata`, the timed probe.
 FAIL = """
     if args[0] == "metadata":
         sys.stderr.write({stderr!r})
@@ -35,7 +28,7 @@ FAIL = """
 
 
 def load_preflight():
-    """The preflight as a module, for the one check no process can show quickly."""
+    """The preflight as a module for tests that exercise it within this process."""
     spec = importlib.util.spec_from_file_location("cargo_preflight", REPO / SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

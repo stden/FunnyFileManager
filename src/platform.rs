@@ -33,6 +33,8 @@ pub use unix::{set_niceness, signal_process};
 #[cfg(all(windows, test))]
 use windows::now_filetime_ticks;
 #[cfg(windows)]
+pub(crate) use windows::rename_no_replace;
+#[cfg(windows)]
 pub use windows::{accept, client_process_id, create_pipe, open_pipe, server_process_id};
 #[cfg(windows)]
 pub use windows::{

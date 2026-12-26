@@ -1,22 +1,60 @@
-//! Purpose: Move what unpacked in the private staging folder into the
-//! destination as a whole — never replacing an entry, never through a link —
-//! or not at all.
+//! Purpose: Check a staged tree before merging it and record published entries.
 
+use super::rename;
+use std::fmt;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// Move what unpacked in `staging` into `destination`, or nothing at all.
+mod publish;
+
+/// Move what unpacked in `staging` into `destination` after checking clashes.
 pub(super) fn settle(staging: &Path, destination: &Path) -> io::Result<()> {
+    settle_with(staging, destination, rename::exclusive)
+}
+
+pub(super) fn settle_with(
+    staging: &Path,
+    destination: &Path,
+    rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
     plain_tree(staging)?;
     check_clashes(staging, destination, Path::new(""))?;
-    move_in(staging, destination)
+    publish::merge(staging, destination, rename)
 }
+
+#[derive(Debug)]
+pub(super) struct Partial {
+    published: Vec<PathBuf>,
+    error: io::Error,
+}
+
+impl Partial {
+    pub(super) fn published(&self) -> &[PathBuf] {
+        &self.published
+    }
+}
+
+impl fmt::Display for Partial {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            out,
+            "extraction stopped after publishing {} item(s): ",
+            self.published.len()
+        )?;
+        if let Some(failure) = crate::utils::FailedAt::of(&self.error) {
+            write!(out, "{}: ", failure.path().display())?;
+        }
+        self.error.fmt(out)
+    }
+}
+
+impl std::error::Error for Partial {}
 
 /// Refuse a staged tree holding anything but plain files and folders. The
 /// listing already refused links; this is what stands if one got past it,
 /// because every later entry could be written through it.
-fn plain_tree(staging: &Path) -> io::Result<()> {
+pub(super) fn plain_tree(staging: &Path) -> io::Result<()> {
     plain_below(staging, Path::new(""))
 }
 
@@ -85,7 +123,7 @@ fn clash(relative: &Path, existing: &fs::Metadata) -> io::Error {
     };
     io::Error::new(
         io::ErrorKind::AlreadyExists,
-        format!("{} {why}; nothing was extracted", relative.display()),
+        format!("{} {why}", relative.display()),
     )
 }
 
@@ -96,21 +134,6 @@ fn existing(path: &Path) -> io::Result<Option<fs::Metadata>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
-}
-
-/// Rename each staged entry into place, going down only into the folders
-/// both sides have; `check_clashes` has made sure nothing is replaced.
-fn move_in(staged: &Path, destination: &Path) -> io::Result<()> {
-    for entry in fs::read_dir(staged)? {
-        let entry = entry?;
-        let target = destination.join(entry.file_name());
-        if existing(&target)?.is_some_and(|metadata| metadata.is_dir()) {
-            move_in(&entry.path(), &target)?;
-        } else {
-            fs::rename(entry.path(), &target)?;
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

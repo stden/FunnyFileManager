@@ -37,6 +37,12 @@ pub enum RemoteError {
     AuthenticationRequired,
     HostKey(String),
     Conflict,
+    /// The destination is complete, but something stayed at the source.
+    MoveIncomplete {
+        destination: String,
+        source: String,
+        reason: Box<Self>,
+    },
 }
 
 impl fmt::Display for RemoteError {
@@ -55,6 +61,16 @@ impl fmt::Display for RemoteError {
             Self::AuthenticationRequired => f.write_str("enter the remote username and password"),
             Self::HostKey(fingerprint) => write!(f, "SSH host key is not trusted: {fingerprint}"),
             Self::Conflict => f.write_str("the remote file changed since it was opened"),
+            Self::MoveIncomplete {
+                destination,
+                source,
+                reason,
+            } => {
+                write!(
+                    f,
+                    "copied to {destination}; move incomplete at {source}: {reason}"
+                )
+            }
         }
     }
 }
@@ -68,6 +84,7 @@ impl From<std::io::Error> for RemoteError {
             ErrorKind::PermissionDenied => "remote operation: permission denied",
             ErrorKind::TimedOut | ErrorKind::WouldBlock => "remote operation timed out",
             ErrorKind::UnexpectedEof | ErrorKind::ConnectionReset => "remote connection closed",
+            ErrorKind::DirectoryNotEmpty => "directory is not empty",
             _ => "remote file transfer failed",
         })
     }

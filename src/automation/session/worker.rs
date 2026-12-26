@@ -26,7 +26,8 @@ pub(super) fn run(
     started: &SyncSender<Result<(), String>>,
 ) {
     let _host = host.enter();
-    let _progress = crate::progress::install(Box::new(super::progress::Reporter(shared.clone())));
+    let _progress =
+        crate::progress::install_session(Box::new(super::progress::Reporter(shared.clone())));
     let Some(mut runtime) = initialize(options, shared, started) else {
         return;
     };

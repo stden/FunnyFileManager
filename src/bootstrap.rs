@@ -29,7 +29,8 @@ fn main_impl() -> Result<(), Box<dyn Error>> {
     }
     let (mut input, disabled) = Input::from_args(&args, crossterm::terminal::size()?)?;
     // Long copies, moves and deletes draw their progress on this terminal.
-    let _progress = crate::progress::install(Box::new(crate::terminal::ProgressScreen::stdout()));
+    let _progress =
+        crate::progress::install_session(Box::new(crate::terminal::ProgressScreen::stdout()));
     run_session(&mut input, disabled)
 }
 

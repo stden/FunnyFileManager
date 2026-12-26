@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::values::entry::{DirEntry, EntryKind, FileSize};
+use crate::values::entry::{DirEntry, EntryKind, FileSize, Modified};
 use crate::values::remote_path::RemotePath;
 
 use crate::remote::{RemoteError, RemoteFs, UnixMode};
@@ -25,6 +25,7 @@ pub struct FakeRemoteFs {
     nodes: BTreeMap<RemotePath, Node>,
     contents: BTreeMap<RemotePath, Vec<u8>>,
     modes: BTreeMap<RemotePath, UnixMode>,
+    modified: BTreeMap<RemotePath, Modified>,
 }
 
 impl FakeRemoteFs {
