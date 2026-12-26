@@ -59,7 +59,7 @@ fn startup_refuses_a_missing_server_root() {
         .unwrap();
 
     assert!(!result.status.success());
-    assert!(result.stdout.is_empty());
+    assert_eq!(result.stdout, b"");
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(stderr.contains("cannot resolve FFM_MCP_ROOT"), "{stderr}");
     assert!(stderr.contains("missing-server-root"), "{stderr}");
