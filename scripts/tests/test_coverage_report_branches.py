@@ -69,6 +69,15 @@ class PythonBranchReportTests(unittest.TestCase):
             with self.subTest(report=bad), self.assertRaises(ValueError):
                 self.check(bad)
 
+    def test_an_uncovered_function_exit_is_reported_not_rejected(self):
+        # coverage.py writes a function's exit as minus the line of its `def`.
+        report = python_branch_report(1, 2, missing=[[4, -3]])
+        self.path.write_text(json.dumps(report), encoding="utf-8")
+        output = StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            self.assertFalse(self.checker.check_python(self.path))
+        self.assertIn("4->exit", output.getvalue())
+
     def test_missing_branches_null_or_omitted(self):
         report = python_branch_report(2, 2)
         del report["files"]["ffm.py"]["missing_branches"]

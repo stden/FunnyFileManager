@@ -139,7 +139,7 @@ def valid_branch_pair(pair):
         and type(pair[0]) is int
         and type(pair[1]) is int
         and pair[0] >= 1
-        and pair[1] >= -1
+        # A negative target is an exit: minus the line of the enclosing `def`.
         and pair[1] != 0
     )
 
@@ -153,7 +153,7 @@ def missing_branches(entry, uncovered):
     unique = {(pair[0], pair[1]) for pair in missing}
     if len(unique) != len(missing) or len(missing) != uncovered:
         raise ValueError("Python missing branches disagree with branch counts")
-    return [f"{start}->{end}" for start, end in sorted(unique)]
+    return [f"{start}->{'exit' if end < 0 else end}" for start, end in sorted(unique)]
 
 
 def python_branch_rows(files):
