@@ -29,6 +29,9 @@ CONFIGURATIONS = (
     ("mcp-all", "mcp/Cargo.toml", ("--all-features",)),
     ("colorer-sys-all", "colorer-sys/Cargo.toml", ("--all-features",)),
 )
+# A process stopped by force can leave a truncated .profraw behind. Merge the
+# readable ones: lost data only lowers coverage, so the gate cannot pass on it.
+MERGE_OPTIONS = ("--failure-mode", "all")
 
 
 WINDOWS_WRAPPER_SOURCE = (
@@ -132,7 +135,7 @@ def run(directory: Path) -> list[Path]:
             "cargo", "llvm-cov", "test",
             "--manifest-path", str(lint_steps.ROOT / manifest),
             *features,
-            "--no-cfg-coverage", "--no-fail-fast", "--include-build-script",
+            "--no-cfg-coverage", "--no-fail-fast", "--include-build-script", *MERGE_OPTIONS,
             "--ignore-filename-regex", ignore_pattern,
             "--json", "--skip-functions", "--output-path", str(report),
         ]
@@ -163,7 +166,7 @@ def export_lines(report, manifest, ignore_pattern, environment):
     trace = report.with_suffix(".lcov")
     execute([
         "cargo", "llvm-cov", "report", "--manifest-path", str(lint_steps.ROOT / manifest),
-        "--lcov", "--skip-functions", "--include-build-script",
+        "--lcov", "--skip-functions", "--include-build-script", *MERGE_OPTIONS,
         "--ignore-filename-regex", ignore_pattern, "--output-path", str(trace),
     ], environment)
     return trace

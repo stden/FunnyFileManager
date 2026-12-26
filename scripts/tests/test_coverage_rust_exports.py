@@ -42,6 +42,14 @@ class RustLineExportTests(SandboxTestCase):
         self.assertEqual(result.returncode, 42, result.stderr)
         self.assertEqual([call.args[1] for call in self.sandbox.calls("cargo")], ["test", "report"])
 
+    def test_a_truncated_profile_from_a_killed_process_does_not_discard_the_run(self):
+        result = self.sandbox.run("run_coverage.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for call in self.sandbox.calls("cargo"):
+            with self.subTest(command=call.args[:4]):
+                self.assertIn("--failure-mode", call.args)
+                self.assertEqual(call.args[call.args.index("--failure-mode") + 1], "all")
+
     def test_suite_selection_runs_requested_configurations_in_canonical_order(self):
         result = self.sandbox.run(
             "run_coverage.py",
