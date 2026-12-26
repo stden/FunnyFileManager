@@ -125,8 +125,8 @@ class CoverageReportTests(unittest.TestCase):
         self.assertTrue(self.check_rust_pair())
         self.assertTrue(self.check_rust_pair(raw_json={"data": [{}]}))
         self.assertTrue(self.check_rust_pair(raw_json={"data": [{"totals": {"lines": {}}}]}))
-        self.assertTrue(self.check_rust_pair(regions={"covered": 95, "count": 100}))
-        self.assertFalse(self.check_rust_pair(regions={"covered": 94, "count": 100}))
+        self.assertTrue(self.check_rust_pair(regions={"covered": 9700, "count": 10000}))
+        self.assertFalse(self.check_rust_pair(regions={"covered": 9699, "count": 10000}))
 
     def test_invalid_rust_companion_region_payloads_fail(self):
         bad_payloads = (

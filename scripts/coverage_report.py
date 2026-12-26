@@ -35,28 +35,39 @@ def filename(name):
     return name
 
 
-def verdict(label, totals, rows):
+def empty_verdict(label, unit, allow_empty):
+    if not allow_empty:
+        raise ValueError(f"coverage measured no {unit}")
+    print(f"✓ {label}: 100.00% {unit} coverage (0/0); 100% required")
+    return True
+
+
+def report_missing_rows(label, rows, plural):
+    for name, file_covered, file_count, missing in rows:
+        if file_covered != file_count:
+            suffix = f"; missing {plural}: {', '.join(map(str, missing))}" if missing else ""
+            print(f"✗ {label}: {name}: {file_covered}/{file_count} {plural}{suffix}", file=sys.stderr)
+    return sum(row[1] for row in rows), sum(row[2] for row in rows)
+
+
+def verdict(label, totals, rows, *, unit="line", plural="lines", allow_empty=False):
     """Check file counts as well as totals; never trust rounded percentages."""
     covered, count = totals
     if count == 0:
-        raise ValueError("coverage measured no lines")
-    for name, file_covered, file_count, missing in rows:
-        if file_covered != file_count:
-            suffix = f"; missing lines: {', '.join(map(str, missing))}" if missing else ""
-            print(f"✗ {label}: {name}: {file_covered}/{file_count} lines{suffix}", file=sys.stderr)
-    measured = (sum(row[1] for row in rows), sum(row[2] for row in rows))
+        return empty_verdict(label, unit if allow_empty else plural, allow_empty)
+    measured = report_missing_rows(label, rows, plural)
     if totals != measured:
         raise ValueError(f"inconsistent totals {covered}/{count}; file counts {measured[0]}/{measured[1]}")
     passed = covered == count
     hundredths = covered * 10000 // count
     share = f"{hundredths // 100}.{hundredths % 100:02d}%"
     mark = "✓" if passed else "✗"
-    message = f"{mark} {label}: {share} line coverage ({covered}/{count}); 100% required"
+    message = f"{mark} {label}: {share} {unit} coverage ({covered}/{count}); 100% required"
     print(message, file=sys.stdout if passed else sys.stderr)
     return passed
 
 
-MIN_RUST_REGION_BASIS_POINTS = 9500
+MIN_RUST_REGION_BASIS_POINTS = 9700
 
 
 def rust_regions(path):
@@ -121,8 +132,49 @@ def python_rows(files):
     return rows
 
 
+def valid_branch_pair(pair):
+    return (
+        isinstance(pair, list)
+        and len(pair) == 2
+        and type(pair[0]) is int
+        and type(pair[1]) is int
+        and pair[0] >= 1
+        and pair[1] >= -1
+        and pair[1] != 0
+    )
+
+
+def missing_branches(entry, uncovered):
+    if "missing_branches" not in entry:
+        return []
+    missing = entry["missing_branches"]
+    if not isinstance(missing, list) or any(not valid_branch_pair(pair) for pair in missing):
+        raise ValueError("invalid Python missing branches")
+    unique = {(pair[0], pair[1]) for pair in missing}
+    if len(unique) != len(missing) or len(missing) != uncovered:
+        raise ValueError("Python missing branches disagree with branch counts")
+    return [f"{start}->{end}" for start, end in sorted(unique)]
+
+
+def python_branch_rows(files):
+    rows = []
+    for name, entry in files.items():
+        covered, count = counts(entry.get("summary"), ("covered_branches", "num_branches"))
+        missing = missing_branches(entry, count - covered)
+        rows.append((filename(name), covered, count, missing))
+    return rows
+
+
 def check_python(path):
     report = read_report(path)
-    rows = python_rows(report.get("files"))
-    totals = counts(report.get("totals"), ("covered_lines", "num_statements"))
-    return verdict(f"Python ({Path(path).name})", totals, rows)
+    files = report.get("files")
+    rows = python_rows(files)
+    totals_raw = report.get("totals")
+    totals = counts(totals_raw, ("covered_lines", "num_statements"))
+    label = f"Python ({Path(path).name})"
+    lines_ok = verdict(label, totals, rows)
+    if "num_branches" not in totals_raw:
+        return lines_ok
+    branch_rows = python_branch_rows(files)
+    branch_totals = counts(totals_raw, ("covered_branches", "num_branches"))
+    return verdict(label, branch_totals, branch_rows, unit="branch", plural="branches", allow_empty=True) and lines_ok
