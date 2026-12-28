@@ -50,6 +50,14 @@ Windows and native Colorer CI jobs measure code compiled only in those environme
 - Complexity thresholds in `clippy.toml` — do not raise them.
 - `tests/module_boundaries_test.rs` — any file it names is a two-file change (file + test).
 
+## Rust Best Practices
+
+- **Errors & panics**: Propagate with `?` and typed `thiserror` enums; never `unwrap()`, `expect()`, `panic!()`, `as` casts (`cast_possible_truncation` / `as_conversions` — use `TryFrom`/`from`), direct slice indexing (`slice.get(...)` instead), or swallowed `Result`s (`unused_result_ok` / `let_underscore_must_use`).
+- **Types, scope & allocations**: Model mutually exclusive states with enums and validated domain values with newtypes; default visibility to `pub(crate)` (keep helpers private/`pub(super)`); keep functions `<= 30` lines and shallow; borrow (`&str`, `&[T]`) instead of cloning; avoid `to_string()` on literals, `format_push_string`, `PathBuf::new()` + `.push()`, and `clone_on_ref_ptr`.
+- **Security & bounded I/O**: Cap config/network reads, retries, and pagination (`take` / `collect_bounded_body`); traverse directories with `symlink_metadata` without following symlinks; on Windows resolve tools via `platform::system_directory()` and decode console output via `platform::decode_oem`. Never print raw `stdout`/`stderr` or `{:?}` in production (`print_stdout`/`use_debug`).
+- **`unsafe` discipline**: `mcp/` uses `unsafe_code = "forbid"`. Root allowlists FFI files via `tests/unsafe_boundary_test.rs`; keep every `unsafe` fn body guarded by `unsafe_op_in_unsafe_fn`, one operation per `unsafe {}` block, and an accurate `// SAFETY:` comment above each block.
+- **Linter enforcement**: Keep `[lints.rust]`, `[lints.clippy]`, and `[lints.rustdoc]` in `Cargo.toml`, `mcp/Cargo.toml`, and `colorer-sys/Cargo.toml` synchronized with `scripts/lint_policy.py` and run `python scripts/lint.py clippy`, `python scripts/lint.py doc`, and `python scripts/test_lint_policy.py` after lint or manifest changes. Also run `python scripts/lint.py config` (TOML/JSON syntax, duplicate keys, trailing spaces, and MSRV) and `python scripts/lint.py python` (`ruff` with security `S` rules + `mypy`) after Python or config edits.
+
 ## Where Changes Belong (quick map)
 
 | Change                       | Owner                                           |
