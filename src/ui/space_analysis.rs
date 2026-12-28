@@ -52,13 +52,19 @@ pub(super) fn render(
     let overhead = 11 + usize::from(!dialog.note.is_empty());
     let visible = usize::from(f.area().height).saturating_sub(overhead);
     let first = (dialog.cursor + 1).saturating_sub(visible);
+    let width = match f.area().width {
+        100.. => 12,
+        80.. => 8,
+        60.. => 4,
+        _ => 0,
+    };
     let lines: Vec<String> = dialog
         .rows
         .iter()
         .enumerate()
         .skip(first)
         .take(visible)
-        .map(|(index, row)| line(index == dialog.cursor, row))
+        .map(|(index, row)| line(index == dialog.cursor, row, dialog.total.bytes(), width))
         .collect();
     let mut rows = vec![Row::Path(&folder), Row::Plain(&totals), Row::Divider];
     rows.extend(lines.iter().map(|line| Row::Plain(line.as_str())));
@@ -70,12 +76,40 @@ pub(super) fn render(
 }
 
 /// One entry: the cursor's mark, size, share, name, then the verdict and why.
-fn line(selected: bool, row: &SpaceRow) -> String {
+fn line(selected: bool, row: &SpaceRow, total: u64, width: u8) -> String {
     let mark = if selected { '>' } else { ' ' };
     let size = FileSize::from_bytes(row.bytes).to_string();
     let name = crate::ui::printable_name(&row.name);
     let verdict = format!("{} {}", row.verdict.label(), row.verdict.reason());
-    format!("{mark} {size:>10}  {:>3}%  {name}  {verdict}", row.share)
+    let bar = usage_bar(row.bytes, total, width);
+    format!(
+        "{mark} {size:>10}  {:>3}%  {bar}{name}  {verdict}",
+        row.share
+    )
+}
+
+/// Scale by measured bytes so even a nonempty entry rounded to 0% has a mark.
+fn usage_bar(bytes: u64, total: u64, width: u8) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    let units = (u128::from(bytes) * u128::from(width) * 8).div_ceil(u128::from(total.max(1)));
+    let mut bar = String::new();
+    for column in 0..width {
+        bar.push(match units.saturating_sub(u128::from(column) * 8) {
+            0 => '░',
+            1 => '▏',
+            2 => '▎',
+            3 => '▍',
+            4 => '▌',
+            5 => '▋',
+            6 => '▊',
+            7 => '▉',
+            _ => '█',
+        });
+    }
+    bar.push_str("  ");
+    bar
 }
 
 #[cfg(test)]
