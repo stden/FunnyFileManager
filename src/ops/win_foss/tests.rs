@@ -98,6 +98,17 @@ fn install_confirm_toggles_and_cancels_cleanly() {
     assert!(matches!(current_mode(&app), Some(WinFossMode::List)));
 }
 
+#[cfg(not(windows))]
+#[test]
+fn confirming_a_windows_install_reports_an_unsupported_operation() {
+    let (_temp, mut app) = fixture();
+    open_with(&mut app, vec![app_record("Microsoft Edge")]);
+    request_install(&mut app);
+    answer_confirm(&mut app, Confirm::Yes);
+    assert_eq!(current_mode(&app), Some(WinFossMode::List));
+    assert!(app.status_text().contains("winget requires Windows"));
+}
+
 #[test]
 fn install_confirm_runs_winget_and_reports_errors() {
     let (_temp, mut app) = fixture();

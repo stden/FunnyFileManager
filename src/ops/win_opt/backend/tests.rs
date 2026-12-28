@@ -1,10 +1,15 @@
 //! Purpose: Check Windows command construction and result handling without changing system settings.
 
 use super::*;
+#[cfg(unix)]
+use std::os::unix::process::ExitStatusExt;
+#[cfg(windows)]
 use std::os::windows::process::ExitStatusExt;
 use std::process::ExitStatus;
 
 fn output(code: u32, stdout: &str, stderr: &str) -> Output {
+    #[cfg(unix)]
+    let code = i32::try_from(code).unwrap() << 8;
     Output {
         status: ExitStatus::from_raw(code),
         stdout: stdout.as_bytes().to_vec(),
@@ -108,6 +113,7 @@ fn unsuccessful_changes_report_command_output_or_status() {
     assert_eq!(error.kind(), io::ErrorKind::NotFound);
 }
 
+#[cfg(windows)]
 #[test]
 fn system_runner_launches_a_read_only_command() {
     let result = run_system("cmd.exe", &["/d", "/c", "echo", "ffm-probe"]).expect("cmd.exe");

@@ -40,7 +40,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq shellcheck
           go install github.com/rhysd/actionlint/cmd/actionlint@latest
-          go install github.com/gitleaks/gitleaks/v8@latest
+          # The module still declares its path as zricethezav/gitleaks/v8, so
+          # `go install` rejects the gitleaks/gitleaks import path.
+          go install github.com/zricethezav/gitleaks/v8@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Python linters (ruff + mypy)

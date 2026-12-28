@@ -2,7 +2,6 @@
 //!
 //! Each child module covers one operation; the mode probe they share lives here.
 
-#[cfg(unix)]
 use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
@@ -37,19 +36,19 @@ fn read_bounded_token_validates_missing_invalid_utf8_empty_and_bounded_files() {
     assert!(super::read_bounded_token(&dir.path().join("missing")).is_err());
 
     let bad_utf8 = dir.path().join("bad.tok");
-    std::fs::write(&bad_utf8, [0xff_u8, 0xfe]).unwrap();
+    fs::write(&bad_utf8, [0xff_u8, 0xfe]).unwrap();
     assert!(super::read_bounded_token(&bad_utf8)
         .unwrap_err()
         .contains("failed to read"));
 
     let empty = dir.path().join("empty.tok");
-    std::fs::write(&empty, "  \n ").unwrap();
+    fs::write(&empty, "  \n ").unwrap();
     assert!(super::read_bounded_token(&empty)
         .unwrap_err()
         .contains("is empty"));
 
     let ok = dir.path().join("good.tok");
-    std::fs::write(&ok, format!("  {}\n", "a".repeat(5000))).unwrap();
+    fs::write(&ok, format!("  {}\n", "a".repeat(5000))).unwrap();
     let tok = super::read_bounded_token(&ok).unwrap();
     assert_eq!(tok.len(), 4094);
 }

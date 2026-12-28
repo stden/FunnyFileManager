@@ -4,6 +4,7 @@
 mod tuned_host;
 
 use super::*;
+#[cfg(windows)]
 use crate::models::win_bottlenecks::BottleneckSeverity;
 use std::cell::RefCell;
 #[cfg(unix)]

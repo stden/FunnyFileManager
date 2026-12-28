@@ -31,6 +31,33 @@ confidence-threshold = 0.9
 name = "webpki-root-certs"
 allow = ["CDLA-Permissive-2.0"]
 
+# Scope MPL-2.0 to the specific versions used by scraper (CSS parsing)
+# and directories (option-ext). Review upgrades individually.
+[[licenses.exceptions]]
+name = "cssparser"
+version = "=0.35.0"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+name = "cssparser-macros"
+version = "=0.6.1"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+name = "dtoa-short"
+version = "=0.3.5"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+name = "option-ext"
+version = "=0.2.0"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+name = "selectors"
+version = "=0.31.0"
+allow = ["MPL-2.0"]
+
 [bans]
 # Duplicate versions of the same crate are noise in this tree — the AWS SDK and
 # ratatui each pull their own — so they are a warning rather than a failure.
@@ -57,3 +84,10 @@ ignore = []
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# Both git sources are pinned by commit in Cargo.toml: this project's own fork
+# of the rqbit torrent engine, and the upstream uTP commit that carries the
+# RUSTSEC-2026-0293 fix until it is released. Any other git source still fails.
+allow-git = [
+    "https://github.com/stden/rqbit.git",
+    "https://github.com/ikatson/librqbit-utp",
+]

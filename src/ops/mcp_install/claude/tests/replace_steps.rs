@@ -133,7 +133,7 @@ fn preflight_blocks_remove_when_batch_add_arg_has_cmd_metacharacters() {
     fs::write(&config, before.to_string()).unwrap();
     let bin = fixture.machine.home().join("cmdbin");
     fs::create_dir(&bin).unwrap();
-    fs::write(bin.join("claude.cmd"), "").unwrap();
+    crate::test_support::write_executable(&bin.join("claude.cmd"), b"").unwrap();
     let mut host = fixture.host.clone();
     host.search_path = vec![bin];
     host.program_suffixes = vec![".cmd".to_owned()];

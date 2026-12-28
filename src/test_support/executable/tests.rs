@@ -15,16 +15,16 @@ use super::write_executable;
 #[test]
 fn a_fixture_runs_at_once_while_other_threads_fork() {
     let stop = Arc::new(AtomicBool::new(false));
-    let forkers: Vec<_> = (0..4)
-        .map(|_| {
-            let stop = Arc::clone(&stop);
-            thread::spawn(move || {
-                while !stop.load(Ordering::Relaxed) {
-                    drop(Command::new("/bin/true").status());
-                }
-            })
+    let forkers: Vec<_> = std::iter::repeat_with(|| {
+        let stop = Arc::clone(&stop);
+        thread::spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                drop(Command::new("/bin/true").status());
+            }
         })
-        .collect();
+    })
+    .take(4)
+    .collect();
 
     let dir = TempDir::new().expect("temp dir");
     let runs: Vec<_> = (0..200)

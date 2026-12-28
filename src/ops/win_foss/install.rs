@@ -53,7 +53,12 @@ pub fn confirm_install(app: &mut App) {
     #[cfg(windows)]
     confirm_with_tools(app, &backend::run_winget);
     #[cfg(not(windows))]
-    super::back_to_list(app);
+    confirm_install_with(app, |_| {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "winget requires Windows",
+        ))
+    });
 }
 
 #[cfg(any(windows, test))]

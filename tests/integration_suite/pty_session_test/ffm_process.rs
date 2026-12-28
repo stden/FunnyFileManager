@@ -58,6 +58,8 @@ impl Ffm {
             .env("TMPDIR", &tmp)
             .env("TERM", "xterm-256color")
             .env("LANG", "C.UTF-8")
+            // Seasonal snow can replace spaces in the status text read from the PTY.
+            .env("FFM_HOLIDAY", "off")
             .envs(std::env::var_os("LLVM_PROFILE_FILE").map(|value| ("LLVM_PROFILE_FILE", value)))
             .envs(env.iter().copied())
             .stdin(Stdio::from(device.try_clone().expect("terminal for stdin")))

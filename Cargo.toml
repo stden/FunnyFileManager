@@ -26,7 +26,7 @@ path = "src/main.rs"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 regex = "1.13.2"
 directories = "6.0.0"
-librqbit = { git = "https://github.com/stden/rqbit.git", rev = "f925f66251db3d39211c76d580e8e3a0444c4103", default-features = false, features = ["rust-tls", "disable-upload"] }
+librqbit = { version = "9.1", git = "https://github.com/stden/rqbit.git", rev = "f925f66251db3d39211c76d580e8e3a0444c4103", default-features = false, features = ["rust-tls", "disable-upload"] }
 scraper = { version = "0.24", default-features = false }
 portable-pty = "0.9.0"
 file-id = "0.2.3"
@@ -139,6 +139,13 @@ http_1x = { package = "http", version = "1.6.0" }
 # `span-locations` gives the violations their line numbers.
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 syn = { version = "3.0.10", features = ["full", "visit"] }
+
+# librqbit-utp 0.7.0 (crates.io) depends on ringbuf 0.4, which has the
+# double-free RUSTSEC-2026-0293 fixed only in 0.5.2. Upstream moved to
+# ringbuf 0.5.2 (ikatson/librqbit-utp PR #3) but has not released it yet, so use
+# that merge commit. Drop this patch once a librqbit-utp release carries the fix.
+[patch.crates-io]
+librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp", rev = "06e1c53c8df6edb2830d6aab64a6d4bed8479908" }
 
 [features]
 # Colorer is how the editor prefers to highlight, so it is on. The build script

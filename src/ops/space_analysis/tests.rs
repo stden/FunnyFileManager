@@ -168,7 +168,10 @@ fn allocated_scan_counts_directory_blocks_and_hard_links_once_and_skips_link_tar
         dialog.total.bytes(),
         dialog.rows[0].bytes + bytes("sparse") + bytes("loop")
     );
-    assert!(full_scan(&root.join("loop"), &AtomicBool::new(false)).is_err());
+    // A selected root may be a symlink, but its children must still be counted once.
+    let linked = full_scan(&root.join("loop"), &AtomicBool::new(false)).expect("linked root");
+    assert_eq!(linked.total.bytes(), dialog.total.bytes());
+    assert_eq!(linked.rows.len(), dialog.rows.len());
     assert_eq!(
         full_scan(root, &AtomicBool::new(true)).unwrap_err().kind(),
         io::ErrorKind::Interrupted

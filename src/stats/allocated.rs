@@ -69,7 +69,7 @@ fn visit(
         Ok(entry) => entry,
         Err(err) => {
             stack.pop();
-            return Err(err);
+            return Err(err.into());
         }
     };
     let name = entry.file_name();

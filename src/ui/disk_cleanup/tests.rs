@@ -134,8 +134,15 @@ fn every_default_row_shows_the_path_it_scans() {
     let temp = TempDir::new().unwrap();
     let rows = DiskCleanupDialog::new().candidates;
     let mut app = app(temp.path(), rows.clone());
-    // Fit all default rows in one frame.
-    let mut terminal = Terminal::new(WritableTestBackend::new(100, 60)).unwrap();
+    // Allow room for the checkbox and frame even with a long Cargo cache path.
+    let width = rows
+        .iter()
+        .map(|row| Cells::of(&super::row_text(row)).get() + 16)
+        .max()
+        .unwrap()
+        .max(100);
+    let mut terminal =
+        Terminal::new(WritableTestBackend::new(u16::try_from(width).unwrap(), 60)).unwrap();
     terminal
         .draw(|frame| crate::ui::ui(frame, &mut app))
         .unwrap();

@@ -13,9 +13,20 @@ fn measure_resolves_relative_paths_against_the_base() {
     disk_cleanup::measure(&mut dialog, temp.path());
 
     let measured = &dialog.candidates[0];
-    assert_eq!(
-        measured.path, target,
+    // `measure` resolves the base through `canonicalize`, so a Temp folder
+    // reached through an 8.3 short name (`RUNNER~1`) comes back in long form:
+    // compare the folders they name, not the spelling of the path.
+    assert!(
+        measured.path.is_absolute(),
         "the relative path is stored back as an absolute one"
+    );
+    assert_eq!(
+        measured
+            .path
+            .canonicalize()
+            .expect("measured folder exists"),
+        target.canonicalize().expect("test setup"),
+        "the stored path names the folder under the base"
     );
     assert!(measured.exists());
     assert_eq!(measured.size().map(FileSize::bytes), Some(512));
