@@ -122,11 +122,19 @@ fn text_format_covers_empty_utf16be_and_lone_cr() {
     );
 }
 
+fn kdbx_rw_server(root: std::path::PathBuf) -> crate::FfmServer {
+    crate::FfmServer::with_config(
+        root,
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Enabled,
+    )
+}
+
 #[test]
-fn file_stats_cap_and_keepass_tool_errors_reject_invalid_inputs() {
+fn file_stats_rejects_files_above_size_cap() {
     let dir = TempDir::new().expect("temp");
     let root = dir.path().canonicalize().unwrap();
-    let server = crate::FfmServer::with_config(root.clone(), false, true);
+    let server = kdbx_rw_server(root.clone());
     let big = root.join("big.log");
     fs::File::create(&big)
         .unwrap()
@@ -135,6 +143,14 @@ fn file_stats_cap_and_keepass_tool_errors_reject_invalid_inputs() {
     assert!(server
         .file_stats(p(json!({"path": big.display().to_string()})))
         .is_err());
+    drop(server);
+}
+
+#[test]
+fn keepass_tool_errors_reject_invalid_inputs() {
+    let dir = TempDir::new().expect("temp");
+    let root = dir.path().canonicalize().unwrap();
+    let server = kdbx_rw_server(root.clone());
     let vault = root.join("bad.kdbx");
     fs::write(&vault, b"not-a-vault").unwrap();
     let sub = root.join("sub");

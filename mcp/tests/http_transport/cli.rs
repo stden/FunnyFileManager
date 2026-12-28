@@ -50,6 +50,28 @@ fn http_start_reports_an_occupied_port() {
 }
 
 #[test]
+fn http_log_json_token_warning_and_token_file_paths_execute_cleanly() {
+    let dir = TempDir::new().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let tok_path = dir.path().join("tok.txt");
+    std::fs::write(&tok_path, "secret-from-file\n").unwrap();
+    let json_tok = Command::new(env!("CARGO_BIN_EXE_ffm-mcp"))
+        .args(["--http", &address, "--token=cli-secret", "--log-json"])
+        .env("FFM_MCP_ROOT", dir.path())
+        .output()
+        .unwrap();
+    assert!(!json_tok.status.success());
+    let file_tok = Command::new(env!("CARGO_BIN_EXE_ffm-mcp"))
+        .args(["--http", &address, "--token-file"])
+        .arg(&tok_path)
+        .env("FFM_MCP_ROOT", dir.path())
+        .output()
+        .unwrap();
+    assert!(!file_tok.status.success());
+}
+
+#[test]
 fn startup_refuses_a_missing_server_root() {
     let root = TempDir::new().unwrap();
     let missing_root = root.path().join("missing-server-root");

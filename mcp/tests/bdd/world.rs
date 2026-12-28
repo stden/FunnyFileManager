@@ -18,6 +18,15 @@ pub struct McpWorld {
     pub last_error: Option<String>,
     /// How the server process of the last tool call terminated.
     pub server_exit: Option<ExitStatus>,
+    pub extra_args: Vec<String>,
+    pub extra_env: Vec<(String, String)>,
+    pub cli_stdout: String,
+    pub cli_stderr: String,
+    pub cli_exit_code: Option<i32>,
+    pub tools_list: Vec<String>,
+    pub http_server: Option<crate::http_steps::HttpServerGuard>,
+    pub http_status: Option<u16>,
+    pub http_body: String,
 }
 
 impl McpWorld {

@@ -29,7 +29,9 @@ impl FfmServer {
         let home = dirs_home();
         #[cfg(unix)]
         let hostname = fs::read_to_string("/etc/hostname").ok();
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        let hostname = std::env::var("COMPUTERNAME").ok();
+        #[cfg(not(any(unix, windows)))]
         let hostname: Option<String> = None;
         #[cfg(unix)]
         let root_disk = root_disk_usage();

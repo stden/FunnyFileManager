@@ -10,6 +10,9 @@ mod tests;
 /// the server root — the only sanctioned way to build a path from an argument
 /// the sandbox never inspected.
 pub fn join_child(base: &Path, name: &str) -> Result<PathBuf, String> {
+    if name.contains('\0') {
+        return Err("file name must not contain NUL bytes".to_owned());
+    }
     let mut components = Path::new(name).components();
     match (components.next(), components.next()) {
         (Some(Component::Normal(single)), None) => Ok(base.join(single)),
@@ -84,22 +87,36 @@ impl<'a> NameTemplate<'a> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SlotState {
+    Free,
+    Occupied,
+}
+
 /// Generate a unique file path to avoid overwriting existing files.
 /// If `test.txt` already exists, returns `test_1.txt`, `test_2.txt`, etc.
 pub fn unique_destination(base: &Path, file_name: &str) -> Result<PathBuf, String> {
     let dest = join_child(base, file_name)?;
-    if dest.symlink_metadata().is_err() {
+    if slot_state(&dest)? == SlotState::Free {
         return Ok(dest);
     }
 
     let template = NameTemplate::split(file_name);
     for counter in 1..=FAST_PROBES {
         let candidate = template.numbered_path(base, counter);
-        if candidate.symlink_metadata().is_err() {
+        if slot_state(&candidate)? == SlotState::Free {
             return Ok(candidate);
         }
     }
     probe_with_snapshot(base, file_name, template, FAST_PROBES + 1, MAX_ATTEMPTS)
+}
+
+fn slot_state(path: &Path) -> Result<SlotState, String> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(SlotState::Occupied),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(SlotState::Free),
+        Err(err) => Err(format!("cannot inspect '{}': {err}", path.display())),
+    }
 }
 
 fn probe_with_snapshot(
@@ -110,13 +127,15 @@ fn probe_with_snapshot(
     max_attempts: usize,
 ) -> Result<PathBuf, String> {
     let occupied = scan_occupied_counters(base, template, max_attempts);
-    (start..=max_attempts)
-        .filter(|&counter| occupied.is_free(counter))
-        .map(|counter| template.numbered_path(base, counter))
-        .find(|candidate| candidate.symlink_metadata().is_err())
-        .ok_or_else(|| {
-            format!("could not find unique name for '{file_name}' after {max_attempts} attempts")
-        })
+    for counter in (start..=max_attempts).filter(|&counter| occupied.is_free(counter)) {
+        let candidate = template.numbered_path(base, counter);
+        if slot_state(&candidate)? == SlotState::Free {
+            return Ok(candidate);
+        }
+    }
+    Err(format!(
+        "could not find unique name for '{file_name}' after {max_attempts} attempts"
+    ))
 }
 
 fn scan_occupied_counters(

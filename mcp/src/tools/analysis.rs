@@ -2,7 +2,6 @@
 //! duplicates, the largest files and recently modified ones.
 
 use super::json_response;
-use crate::walk::{collect_files, CollectedFile, WALK_BUDGET};
 use crate::{conversions::format_size, reports, FfmServer};
 use rmcp::{
     handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router,
@@ -11,6 +10,9 @@ use rmcp::{
 use serde::Deserialize;
 use serde_json::json;
 use std::time::{Duration, SystemTime};
+
+mod top_k;
+use top_k::{stream_largest, stream_recent};
 
 /// A JSON `days` value is unbounded; the window is capped at a century.
 const MAX_RECENT_DAYS: u64 = 36_500;
@@ -94,11 +96,7 @@ impl FfmServer {
         let cutoff = SystemTime::now()
             .checked_sub(Duration::from_secs(days.saturating_mul(86_400)))
             .unwrap_or(SystemTime::UNIX_EPOCH);
-
-        let mut files = Vec::new();
-        collect_files(&root, &root, &mut files, WALK_BUDGET);
-
-        let recent = recent_entries(&files, cutoff, params.limit.unwrap_or(50).min(10_000));
+        let recent = stream_recent(&root, cutoff, params.limit.unwrap_or(50).min(10_000));
 
         let result = json!({
             "path": root.display().to_string(),
@@ -130,22 +128,14 @@ impl FfmServer {
         let root = self.safe_dir(&params.path)?;
         let limit = params.limit.unwrap_or(20);
         let min_size = params.min_size.unwrap_or(1);
-
-        let mut files = Vec::new();
-        collect_files(&root, &root, &mut files, WALK_BUDGET);
-        // Judged before the size filter, which hides how far the walk got.
-        let truncated = files.len() >= WALK_BUDGET;
-        files.retain(|file| file.size >= min_size);
-        let total: u64 = files.iter().map(|file| file.size).sum();
-        let considered = files.len();
-        select_largest(&mut files, limit);
+        let summary = stream_largest(&root, limit, min_size);
 
         let result = json!({
             "path": root.display().to_string(),
-            "files_considered": considered,
-            "total_bytes": total,
-            "truncated": truncated,
-            "files": files
+            "files_considered": summary.considered,
+            "total_bytes": summary.total_bytes,
+            "truncated": summary.truncated,
+            "files": summary.files
                 .iter()
                 .map(|file| json!({
                     "path": file.relative,
@@ -157,41 +147,3 @@ impl FfmServer {
         Ok(json_response(&result))
     }
 }
-
-fn select_largest(files: &mut Vec<CollectedFile>, limit: usize) {
-    let cmp = |a: &CollectedFile, b: &CollectedFile| {
-        b.size
-            .cmp(&a.size)
-            .then_with(|| a.relative.cmp(&b.relative))
-    };
-    if files.len() > limit && limit > 0 {
-        files.select_nth_unstable_by(limit - 1, cmp);
-    }
-    files.truncate(limit);
-    files.sort_by(cmp);
-}
-
-fn recent_entries(
-    files: &[CollectedFile],
-    cutoff: SystemTime,
-    limit: usize,
-) -> Vec<(SystemTime, &CollectedFile)> {
-    let mut recent: Vec<(SystemTime, &CollectedFile)> = files
-        .iter()
-        .filter_map(|file| {
-            let modified = file.modified?;
-            (modified >= cutoff).then_some((modified, file))
-        })
-        .collect();
-    let cmp = |(left, _): &(SystemTime, &CollectedFile),
-               (right, _): &(SystemTime, &CollectedFile)| right.cmp(left);
-    if recent.len() > limit && limit > 0 {
-        recent.select_nth_unstable_by(limit - 1, cmp);
-    }
-    recent.truncate(limit);
-    recent.sort_by(cmp);
-    recent
-}
-
-#[cfg(test)]
-mod tests;

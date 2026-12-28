@@ -51,7 +51,11 @@ fn keyfile_paths_are_confined_and_directories_are_refused_before_decryption() {
     let root = tempfile::tempdir().unwrap();
     let vault = root.path().join("vault.kdbx");
     std::fs::write(&vault, "invalid encrypted fixture").unwrap();
-    let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, true);
+    let server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Enabled,
+    );
     let result = server
         .kbdx(Parameters(KdbxParams {
             path: vault.display().to_string(),

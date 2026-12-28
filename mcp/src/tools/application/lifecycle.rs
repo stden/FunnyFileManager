@@ -27,10 +27,11 @@ impl FfmServer {
         self.require_application()?;
         let size = Size::new(params.width, params.height).map_err(automation_error)?;
         let root = params.path.as_deref().map_or_else(
-            || self.safe_dir(&self.root.to_string_lossy()),
+            || self.safe_dir(&self.root().to_string_lossy()),
             |path| self.safe_dir(path),
         )?;
         let started = self
+            .inner
             .application
             .start(&root, size, params.profile)
             .await
@@ -57,6 +58,7 @@ impl FfmServer {
     ) -> Result<CallToolResult, McpError> {
         self.require_application()?;
         let result = self
+            .inner
             .application
             .close(&params.session_id)
             .await

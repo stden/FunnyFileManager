@@ -66,7 +66,7 @@ fn batch_copy_and_move_report_blocked_destination_directories() {
 }
 
 #[test]
-fn invalid_utf8_files_surface_internal_errors() {
+fn invalid_utf8_files_reject_text_requests() {
     let dir = TempDir::new().expect("temp");
     let (server, root) = server_at(&dir);
     fs::write(root.join("raw.bin"), [0xff, b'\n']).expect("write bytes");
@@ -77,6 +77,6 @@ fn invalid_utf8_files_surface_internal_errors() {
         .read_lines(params(json!({"path": "raw.bin", "from": 1, "to": 2})))
         .unwrap_err();
     drop(server);
-    assert_eq!(view.code, ErrorCode::INTERNAL_ERROR);
+    assert_eq!(view.code, ErrorCode::INVALID_PARAMS);
     assert_eq!(lines.code, ErrorCode::INTERNAL_ERROR);
 }

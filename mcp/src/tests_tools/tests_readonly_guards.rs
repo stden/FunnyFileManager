@@ -23,7 +23,11 @@ fn assert_ro(result: Result<rmcp::model::CallToolResult, rmcp::ErrorData>, name:
 fn ro_server() -> (TempDir, FfmServer) {
     let dir = TempDir::new().expect("temp dir");
     let root = dir.path().canonicalize().expect("canonicalize");
-    let server = FfmServer::with_config(root, true, false);
+    let server = FfmServer::with_config(
+        root,
+        crate::WriteAccess::ReadOnly,
+        crate::KdbxAccess::Disabled,
+    );
     (dir, server)
 }
 

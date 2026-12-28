@@ -42,10 +42,14 @@ async fn echo_peer(stream: DuplexStream) {
 }
 
 fn enabled_server(root: &Path) -> FfmServer {
-    let mut server = FfmServer::with_config(root.canonicalize().unwrap(), false, false);
-    server.application_allowed = true;
-    server.application = Arc::new(SessionManager::with_launcher(Arc::new(EchoLauncher)));
-    server
+    FfmServer::with_config(
+        root.canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    )
+    .with_application_manager(Arc::new(SessionManager::with_launcher(Arc::new(
+        EchoLauncher,
+    ))))
 }
 
 fn args<T: DeserializeOwned>(value: Value) -> Parameters<T> {

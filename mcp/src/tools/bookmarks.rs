@@ -1,6 +1,6 @@
 //! Purpose: Named bookmarks for directories, kept in `~/.ffm/bookmarks.json`.
 
-use super::{json_response, system::dirs_home};
+use super::json_response;
 use crate::FfmServer;
 use rmcp::{
     handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router,
@@ -8,8 +8,12 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::json;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+mod store;
+#[cfg(test)]
+use store::write_new_bookmark_file;
+use store::{load_bookmarks, save_bookmarks};
 
 #[cfg(test)]
 mod tests;
@@ -45,10 +49,10 @@ impl FfmServer {
             .ok_or_else(|| McpError::invalid_params("path is required for set_bookmark", None))?;
         let path = self.safe_dir(path_str)?;
 
-        let mut bookmarks = load_bookmarks();
+        let mut bookmarks = load_bookmarks()?;
         if let Some(existing) = bookmarks.get(&params.name) {
             let existing_str = existing.as_str().unwrap_or("");
-            self.safe_path_create(existing_str)?;
+            self.confine_bookmark_path(existing_str)?;
         } else if bookmarks.len() >= 1000 {
             return Err(McpError::invalid_params(
                 "maximum of 1000 bookmarks reached",
@@ -71,11 +75,11 @@ impl FfmServer {
         &self,
         Parameters(params): Parameters<BookmarkParams>,
     ) -> Result<CallToolResult, McpError> {
-        let bookmarks = load_bookmarks();
+        let bookmarks = load_bookmarks()?;
         match bookmarks.get(&params.name) {
             Some(path) => {
                 let path_str = path.as_str().unwrap_or("");
-                let resolved = self.safe_path_create(path_str)?;
+                let resolved = self.confine_bookmark_path(path_str)?;
                 let result = json!({
                     "bookmark": params.name,
                     "path": path,
@@ -92,15 +96,15 @@ impl FfmServer {
 
     /// List all saved bookmarks.
     #[tool(description = "List all saved bookmarks with their paths.")]
-    pub(crate) fn list_bookmarks(&self) -> CallToolResult {
-        let bookmarks = load_bookmarks();
+    pub(crate) fn list_bookmarks(&self) -> Result<CallToolResult, McpError> {
+        let bookmarks = load_bookmarks()?;
         let entries = self.visible_bookmarks(&bookmarks);
 
         let result = json!({
             "count": entries.len(),
             "bookmarks": entries,
         });
-        json_response(&result)
+        Ok(json_response(&result))
     }
 
     /// Delete a named bookmark.
@@ -110,7 +114,7 @@ impl FfmServer {
         Parameters(params): Parameters<BookmarkParams>,
     ) -> Result<CallToolResult, McpError> {
         self.require_readwrite()?;
-        let mut bookmarks = load_bookmarks();
+        let mut bookmarks = load_bookmarks()?;
         self.remove_confined_bookmark(&mut bookmarks, &params.name)?;
         save_bookmarks(&bookmarks).map_err(|e| McpError::internal_error(e, None))?;
 
@@ -148,40 +152,14 @@ impl FfmServer {
             ));
         };
         let path_str = stored.as_str().unwrap_or("");
-        self.safe_path_create(path_str)?;
+        self.confine_bookmark_path(path_str)?;
         bookmarks.remove(name);
         Ok(())
     }
-}
 
-/// Bookmarks storage path: ~/.ffm/bookmarks.json
-fn bookmarks_path() -> Option<PathBuf> {
-    dirs_home().map(|h| h.join(".ffm").join("bookmarks.json"))
-}
-
-fn load_bookmarks() -> serde_json::Map<String, serde_json::Value> {
-    bookmarks_path()
-        .and_then(|p| fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
-}
-
-fn save_bookmarks(bookmarks: &serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
-    let path = bookmarks_path().ok_or("cannot determine home directory")?;
-    fs::create_dir_all(path.with_file_name("")).map_err(|e| e.to_string())?;
-    let json = serde_json::to_string_pretty(bookmarks).map_err(|e| e.to_string())?;
-    if fs::symlink_metadata(&path).is_ok() {
-        crate::fsops::write_replaced(&path, json.as_bytes()).map_err(|e| e.to_string())
-    } else {
-        write_new_bookmark_file(&path, json.as_bytes())
+    fn confine_bookmark_path(&self, raw: &str) -> Result<PathBuf, McpError> {
+        self.safe_path_create(raw).map_err(|_err| {
+            McpError::invalid_params("bookmark points outside the allowed root", None)
+        })
     }
-}
-
-fn write_new_bookmark_file(path: &Path, json: &[u8]) -> Result<(), String> {
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|e| e.to_string())?;
-    std::io::Write::write_all(&mut file, json).map_err(|e| e.to_string())
 }

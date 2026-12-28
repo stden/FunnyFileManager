@@ -94,6 +94,7 @@ fn batch_copy_refuses_a_taken_name_and_copies_the_rest() {
             paths: vec!["a.txt".to_owned(), "c.txt".to_owned()],
             destination: Some("out".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
         .expect("a batch reports per-path failures instead of aborting");
     let payload = tool_json(&result);

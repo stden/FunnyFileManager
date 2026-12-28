@@ -54,11 +54,28 @@ fn compare_file_pair_reports_single_side_eof_offset_without_hashing() {
     ));
 
     let mut hasher = sha2::Sha256::new();
-    stream::update_shared_prefix(&mut hasher, true, b"ab", 10);
+    stream::update_shared_prefix(&mut hasher, b"ab", 10);
     assert_eq!(
         crate::checksum::hex_digest(hasher),
         crate::checksum::hex_digest(sha2::Sha256::new())
     );
+}
+
+#[test]
+fn identical_streams_with_mismatched_size_hints_still_produce_content_hash() {
+    let payload = b"concurrently grown content";
+    let ComparisonOutcome::Identical(digest) = compare_streams(
+        io::Cursor::new(payload),
+        io::Cursor::new(payload),
+        u64::try_from(payload.len()).unwrap(),
+        0,
+    )
+    .unwrap() else {
+        panic!("expected Identical");
+    };
+    let mut expected = sha2::Sha256::new();
+    expected.update(payload);
+    assert_eq!(digest, crate::checksum::hex_digest(expected));
 }
 
 struct FailAfter {

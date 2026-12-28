@@ -57,6 +57,46 @@ fn unique_destination_skips_occupied_runs_for_extended_and_extensionless_names()
 }
 
 #[test]
+fn join_child_rejects_nul_bytes_and_unique_destination_checks_slots() {
+    let root = tempfile::tempdir().unwrap();
+    let err = join_child(root.path(), "bad\0name.txt").unwrap_err();
+    assert!(err.contains("NUL"));
+    assert_eq!(
+        slot_state(&root.path().join("missing.txt")),
+        Ok(SlotState::Free)
+    );
+    let taken = root.path().join("taken.txt");
+    fs::write(&taken, b"x").unwrap();
+    assert_eq!(slot_state(&taken), Ok(SlotState::Occupied));
+}
+
+#[test]
+fn a_name_the_filesystem_cannot_inspect_is_an_error_not_a_free_slot() {
+    let root = tempfile::tempdir().unwrap();
+    let name = if cfg!(windows) {
+        "a|b".to_owned()
+    } else {
+        "a".repeat(300)
+    };
+    let error = unique_destination(root.path(), &name).unwrap_err();
+    assert!(error.starts_with("cannot inspect"), "{error}");
+}
+
+/// Names differing only by case share one file on Windows, which the counter scan cannot see.
+#[cfg(windows)]
+#[test]
+fn a_counter_taken_under_another_case_is_skipped() {
+    let root = tempfile::tempdir().unwrap();
+    for name in ["file", "file_1", "file_2", "file_3", "file_4", "FILE_5"] {
+        fs::write(root.path().join(format!("{name}.txt")), b"x").unwrap();
+    }
+    assert_eq!(
+        unique_destination(root.path(), "file.txt").unwrap(),
+        root.path().join("file_6.txt")
+    );
+}
+
+#[test]
 fn counter_parser_ignores_entries_with_mismatched_extension_or_missing_dot() {
     let root = tempfile::tempdir().unwrap();
     let seed = root.path().join("report.txt");

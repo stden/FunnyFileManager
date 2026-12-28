@@ -1,6 +1,7 @@
 //! Purpose: AWS S3 browsing — profiles, buckets and one level of objects —
 //! and the client every S3 tool connects with.
 
+pub mod cache;
 use super::json_response;
 use crate::conversions::{format_size, object_size};
 use crate::{s3_listing, s3_profiles, FfmServer};
@@ -28,39 +29,43 @@ pub struct S3ListObjectsParams {
     prefix: Option<String>,
 }
 
-pub async fn make_s3_client(profile: &str) -> Result<aws_sdk_s3::Client, McpError> {
+/// Builds an AWS S3 client for a validated [`cache::AwsProfileName`].
+pub(super) async fn build_s3_client(profile: &cache::AwsProfileName) -> aws_sdk_s3::Client {
     use aws_config::BehaviorVersion;
 
-    if profile.is_empty()
-        || profile.len() > 128
-        || profile
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '/' | '\\'))
-        || profile.contains("..")
-    {
-        return Err(McpError::invalid_params("invalid AWS profile name", None));
-    }
-
+    let name = profile.as_str();
     let region_provider = aws_config::meta::region::RegionProviderChain::first_try(
         aws_config::profile::ProfileFileRegionProvider::builder()
-            .profile_name(profile)
+            .profile_name(name)
             .build(),
     )
     .or_default_provider()
     .or_else("us-east-1");
 
     let config = aws_config::defaults(BehaviorVersion::latest())
-        .profile_name(profile)
+        .profile_name(name)
         .credentials_provider(
             aws_config::profile::ProfileFileCredentialsProvider::builder()
-                .profile_name(profile)
+                .profile_name(name)
                 .build(),
         )
         .region(region_provider)
         .load()
         .await;
 
-    Ok(aws_sdk_s3::Client::new(&config))
+    aws_sdk_s3::Client::new(&config)
+}
+
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "convenience checked entry point exercised by profile validation tests"
+    )
+)]
+pub async fn make_s3_client(raw_profile: &str) -> Result<aws_sdk_s3::Client, McpError> {
+    let profile = cache::AwsProfileName::parse(raw_profile)?;
+    Ok(build_s3_client(&profile).await)
 }
 
 #[tool_router(router = s3_tools, vis = "pub(super)")]
@@ -77,7 +82,7 @@ impl FfmServer {
         &self,
         Parameters(params): Parameters<S3ProfileParam>,
     ) -> Result<CallToolResult, McpError> {
-        let client = make_s3_client(&params.profile).await?;
+        let client = self.s3_client(&params.profile).await?;
 
         let resp = client
             .list_buckets()
@@ -110,7 +115,7 @@ impl FfmServer {
         &self,
         Parameters(params): Parameters<S3ListObjectsParams>,
     ) -> Result<CallToolResult, McpError> {
-        let client = make_s3_client(&params.profile).await?;
+        let client = self.s3_client(&params.profile).await?;
         let prefix = params.prefix.as_deref().unwrap_or("");
         let listed = s3_listing::list_level(&client, &params.bucket, prefix)
             .await

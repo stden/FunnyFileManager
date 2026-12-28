@@ -1,21 +1,12 @@
 //! FFM MCP Server — Model Context Protocol server for `FunnyFileManager`.
 //!
-//! Exposes file management operations as MCP tools so that AI assistants
-//! (Claude, `ChatGPT`, etc.) can manage files, directories, and S3 objects.
-//!
-//! Built on the official `rmcp` SDK with stdio transport. This file composes
-//! the server: file-tool confinement, application-session authority, handler and startup.
-//! The tools themselves are declared per area under `tools/`.
+//! Composes tool confinement, session authority, SDK handler wiring, and startup.
 
-use rmcp::{
-    model::{ServerCapabilities, ServerConfig},
-    tool_handler,
-    transport::stdio,
-    ErrorData as McpError, ServerHandler, ServiceExt,
-};
+use rmcp::{transport::stdio, ErrorData as McpError, ServiceExt};
 use std::io;
-use std::path::PathBuf;
-use tracing::info;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tracing::{info, warn};
 
 mod automation;
 mod checksum;
@@ -29,6 +20,7 @@ mod globmatch;
 mod guards;
 mod http;
 mod kdbx;
+mod logging;
 mod naming;
 mod paths;
 mod pattern_search;
@@ -39,11 +31,16 @@ mod s3_profiles;
 // The tool list lives in its own import-free file so the sibling crate's MCP
 // status screen can `include!` it instead of keeping a second copy.
 mod server;
+mod telemetry;
 mod tool_names;
 mod tools;
 mod walk;
-pub use server::FfmServer;
+pub use guards::{ApplicationAccess, KdbxAccess, WriteAccess};
+pub use logging::LogFormat;
+pub use server::{FfmServer, RequestTimeout, ServerOptions};
+pub use telemetry::{CallOutcome, InFlightGuard, MetricsSnapshot, ServerMetrics};
 pub use tool_names::TOOL_NAMES;
+pub use tools::catalog::{GroupScope, ToolFilter, ToolGroup, ToolName};
 
 // What the tool modules beside this file import from the crate root, where
 // these items lived before the tools moved out.
@@ -70,17 +67,17 @@ mod tests_tools;
 impl FfmServer {
     /// Fails with a read-only error when the server was started in readonly mode.
     fn require_readwrite(&self) -> Result<(), McpError> {
-        guards::require_readwrite(self.readonly)
+        guards::require_readwrite(self.inner.write_access)
     }
 
     /// Fails with a disabled error when the kbdx tool is not enabled.
     fn require_kdbx_allowed(&self) -> Result<(), McpError> {
-        guards::require_kdbx_allowed(self.kdbx_allowed)
+        guards::require_kdbx_allowed(self.inner.kdbx_access)
     }
 
     /// Resolve an existing caller-supplied path, confined to the server root.
     fn safe_path(&self, raw: &str) -> Result<PathBuf, McpError> {
-        paths::sanitize_path(&self.root, raw).map_err(|e| McpError::invalid_params(e, None))
+        paths::sanitize_path(self.root(), raw).map_err(|e| McpError::invalid_params(e, None))
     }
 
     fn safe_dir(&self, raw: &str) -> Result<PathBuf, McpError> {
@@ -107,48 +104,20 @@ impl FfmServer {
 
     /// Same, for paths that do not exist yet (create/write destinations).
     fn safe_path_create(&self, raw: &str) -> Result<PathBuf, McpError> {
-        paths::sanitize_path_create(&self.root, raw).map_err(|e| McpError::invalid_params(e, None))
+        paths::sanitize_path_create(self.root(), raw).map_err(|e| McpError::invalid_params(e, None))
     }
 
     /// Same, but keeps a final symlink unresolved — for operations that must
     /// act on the link itself rather than on its target.
     fn safe_path_nofollow(&self, raw: &str) -> Result<PathBuf, McpError> {
-        paths::sanitize_path_nofollow(&self.root, raw)
+        paths::sanitize_path_nofollow(self.root(), raw)
             .map_err(|e| McpError::invalid_params(e, None))
     }
 
     /// Same as `safe_path_nofollow`, for one entry of a batch: the reason an
     /// entry is refused is reported beside it instead of failing the call.
     fn safe_path_nofollow_entry(&self, raw: &str) -> Result<PathBuf, String> {
-        paths::sanitize_path_nofollow(&self.root, raw)
-    }
-}
-
-// Dispatch through the router built in `new()` — the default
-// `Self::tool_router()` would rebuild it on every call and leaves the field
-// unread (a `dead_code` warning that `clippy -D warnings` turns into an error).
-#[tool_handler(router = self.tool_router)]
-#[expect(
-    clippy::unused_async_trait_impl,
-    reason = "rmcp's tool_handler macro generates the async dispatch methods"
-)]
-impl ServerHandler for FfmServer {
-    fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(
-                "FunnyFileManager MCP server — comprehensive file management tools for AI assistants. \
-                 Supports local filesystem operations (list, view, create, copy, move, delete, search, grep, tree), \
-                 pattern matching (glob, find with filters, replace in files, delete by pattern), \
-                 batch operations, bookmarks, symlinks, permissions, checksums, \
-                 read-only KeePass export to JSON, YAML, or dotenv, \
-                 S3 cloud storage (list profiles/buckets/objects, upload, download, delete, copy), \
-                 and system information. File tools are confined to the allowed root. \
-                 The separately enabled ffm_session_* tools control private headless FFM sessions \
-                 with the user's full application authority, including shell, configuration, \
-                 WSL and remote servers. They require FFM_MCP_ALLOW_APPLICATION=1 and a writable server; \
-                 sessions can navigate outside the file-tool root."
-                    .to_owned(),
-            )
+        paths::sanitize_path_nofollow(self.root(), raw)
     }
 }
 
@@ -163,30 +132,62 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             stdout.write_all(text.as_bytes())?;
             stdout.write_all(b"\n")?;
         }
-        cli::CliAction::Run(transport) => run_server(transport).await?,
+        cli::CliAction::Run(run) => run_server(*run).await?,
     }
     Ok(())
 }
 
-async fn run_server(transport: cli::TransportConfig) -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::from_default_env()
-                .add_directive(tracing::Level::INFO.into()),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(false)
-        .init();
-    let root: PathBuf = paths::resolve_root()?;
-    info!(root = %root.display(), tools = TOOL_NAMES.len(), "ffm-mcp server starting");
-    match transport {
-        cli::TransportConfig::Stdio => {
-            drop(FfmServer::new(root).serve(stdio()).await?.waiting().await?);
-        }
-        cli::TransportConfig::Http(cfg) => {
-            http::serve(FfmServer::new(root), cfg, http::shutdown_on_signal()).await?;
-        }
-    }
+async fn run_server(run: cli::RunConfig) -> Result<(), Box<dyn std::error::Error>> {
+    logging::init_logging(if run.server.log_json {
+        LogFormat::Json
+    } else {
+        LogFormat::from_env()
+    });
+    let root = paths::resolve_root()?;
+    let srv = &run.server;
+    serve_transport(
+        FfmServer::from_cli_spec(
+            root.clone(),
+            &srv.tools,
+            &srv.disable_tools,
+            srv.request_timeout_secs,
+        )?,
+        &root,
+        run.transport,
+    )
+    .await?;
     info!("ffm-mcp server stopped");
     Ok(())
+}
+
+async fn serve_transport(
+    server: FfmServer,
+    root: &Path,
+    transport: cli::TransportConfig,
+) -> Result<(), Box<dyn std::error::Error>> {
+    info!(root = %root.display(), tools = server.tool_count(), "ffm-mcp server starting");
+    match transport {
+        cli::TransportConfig::Stdio => drop(server.serve(stdio()).await?.waiting().await?),
+        cli::TransportConfig::Http(cfg) => {
+            let cfg = prepare_http_config(cfg)?;
+            let probe = root.to_path_buf();
+            let deps = http::HttpDeps {
+                tool_count: server.tool_count(),
+                metrics: Arc::clone(server.metrics()),
+                root_check: Arc::new(move || probe.is_dir()),
+            };
+            http::serve_with_deps(server, cfg, deps, http::shutdown_on_signal()).await?;
+        }
+    }
+    Ok(())
+}
+
+fn prepare_http_config(mut cfg: cli::HttpConfig) -> io::Result<cli::HttpConfig> {
+    if cfg.token_from_cli {
+        warn!("passing --token on argv exposes it in process listings; prefer --token-file or FFM_MCP_AUTH_TOKEN");
+    }
+    if let Some(path) = cfg.token_file.as_deref() {
+        cfg.token = Some(fsops::read_bounded_token(path).map_err(io::Error::other)?);
+    }
+    Ok(cfg)
 }

@@ -79,6 +79,7 @@ fn a_refused_rename_in_a_batch_copies_nothing() {
             paths: vec!["doc.txt".to_owned(), "dir".to_owned()],
             destination: Some("out".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
     })
     .expect("a batch reports per-path failures instead of aborting");

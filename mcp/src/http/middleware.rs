@@ -1,32 +1,59 @@
-//! Bearer authentication, CORS preflight, health endpoint, and `rmcp` routing.
+//! Bearer authentication, per-IP rate limiting, body caps, CORS preflight,
+//! rich `/health`, and `rmcp` routing.
 
-use std::{convert::Infallible, fmt::Display};
+use std::convert::Infallible;
+use std::fmt::{self, Display};
+use std::net::IpAddr;
+use std::sync::Arc;
 
 use bytes::Bytes;
-use http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, Response, StatusCode};
-use http_body_util::{combinators::BoxBody, BodyExt, Full};
+use http::{header, Method, Request, Response, StatusCode};
+use http_body_util::combinators::BoxBody;
 use hyper::body::Body;
 use rmcp::transport::streamable_http_server::{
     session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
 };
 use rmcp::ServerHandler;
-use subtle::ConstantTimeEq;
 use tokio_util::sync::CancellationToken;
 
 use crate::cli::HttpConfig;
+use crate::telemetry::ServerMetrics;
 
-const EXPOSE_HEADERS: &str = "Mcp-Session-Id, Mcp-Protocol-Version";
-const ALLOW_METHODS: &str = "GET, POST, DELETE, OPTIONS";
-const ALLOW_HEADERS: &str =
-    "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID";
+use super::rate_limit::AuthRateLimiter;
 
-/// Immutable middleware configuration shared across HTTP requests.
-#[derive(Debug, Clone)]
+mod auth;
+mod response;
+use auth::check_auth;
+#[cfg(test)]
+pub(super) use auth::dispatch_bounded_body;
+#[cfg(not(test))]
+use auth::dispatch_bounded_body;
+use response::{
+    apply_cors, content_length, handle_preflight, header_str, health_response, json_response,
+    path_matches, payload_too_large_response,
+};
+
+/// Immutable middleware configuration and telemetry hooks shared across HTTP requests.
+#[derive(Clone)]
 pub struct HttpState {
     pub path: String,
     pub token: Option<String>,
     pub allowed_origins: Vec<String>,
     pub tool_count: usize,
+    pub max_body_bytes: usize,
+    pub rate_limiter: Arc<AuthRateLimiter>,
+    pub metrics: Arc<ServerMetrics>,
+    pub root_check: Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+impl fmt::Debug for HttpState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HttpState")
+            .field("path", &self.path)
+            .field("tool_count", &self.tool_count)
+            .field("max_body_bytes", &self.max_body_bytes)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Build `rmcp` Streamable HTTP configuration from [`HttpConfig`].
@@ -50,26 +77,13 @@ pub fn build_rmcp_config(
         }
     }
     cfg.allowed_hosts = hosts;
-    cfg.allowed_origins.clone_from(&config.allowed_origins);
+    cfg.allowed_origins = config
+        .allowed_origins
+        .iter()
+        .filter(|origin| origin.as_str() != "*")
+        .cloned()
+        .collect();
     cfg
-}
-
-/// Constant-time check for `Authorization: Bearer <token>`.
-#[must_use]
-pub fn verify_bearer(headers: &HeaderMap, expected: &str) -> bool {
-    let Some(raw) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-    else {
-        return false;
-    };
-    let Some((scheme, token)) = raw.trim().split_once(' ') else {
-        return false;
-    };
-    let actual = token.trim();
-    scheme.eq_ignore_ascii_case("Bearer")
-        && !actual.is_empty()
-        && bool::from(actual.as_bytes().ct_eq(expected.as_bytes()))
 }
 
 /// Whether `origin` matches an allowlisted origin entry (`*` or case-insensitive).
@@ -80,10 +94,11 @@ pub fn origin_allowed(allowed: &[String], origin: &str) -> bool {
         .any(|entry| entry == "*" || entry.eq_ignore_ascii_case(origin))
 }
 
-/// Route `/health`, CORS preflight, Bearer auth, and `rmcp` Streamable HTTP requests.
+/// Route `/health`, CORS preflight, Bearer auth, body limits, and `rmcp` Streamable HTTP requests.
 pub async fn handle_request<S, B>(
     service: &StreamableHttpService<S, LocalSessionManager>,
     state: &HttpState,
+    peer_ip: IpAddr,
     request: Request<B>,
 ) -> Response<BoxBody<Bytes, Infallible>>
 where
@@ -93,103 +108,45 @@ where
 {
     let origin = header_str(request.headers(), &header::ORIGIN).map(str::to_owned);
     if request.method() == Method::GET && path_matches(request.uri().path(), "/health") {
-        let mut resp = health_response(state.tool_count);
+        let mut resp = health_response(
+            state.tool_count,
+            (state.root_check)(),
+            state.metrics.snapshot(),
+        );
         apply_cors(&mut resp, origin.as_deref(), &state.allowed_origins);
         return resp;
     }
-    if !path_matches(request.uri().path(), &state.path) {
-        return json_response(StatusCode::NOT_FOUND, r#"{"error":"not_found"}"#);
-    }
-    if request.method() == Method::OPTIONS {
-        return handle_preflight(origin.as_deref(), &state.allowed_origins);
-    }
-    if let Some(expected) = state.token.as_deref() {
-        if !verify_bearer(request.headers(), expected) {
-            return unauthorized_response();
-        }
-    }
-    let mut resp = service.handle(request).await;
+    let mut resp = route_mcp_request(service, state, peer_ip, origin.as_deref(), request).await;
     apply_cors(&mut resp, origin.as_deref(), &state.allowed_origins);
     resp
 }
 
-fn handle_preflight(
+async fn route_mcp_request<S, B>(
+    service: &StreamableHttpService<S, LocalSessionManager>,
+    state: &HttpState,
+    peer_ip: IpAddr,
     origin: Option<&str>,
-    allowed: &[String],
-) -> Response<BoxBody<Bytes, Infallible>> {
-    if origin.is_some_and(|value| !origin_allowed(allowed, value)) {
+    request: Request<B>,
+) -> Response<BoxBody<Bytes, Infallible>>
+where
+    S: ServerHandler + Send + Sync + 'static,
+    B: Body + Send + 'static,
+    B::Error: Display,
+{
+    if !path_matches(request.uri().path(), &state.path) {
+        return json_response(StatusCode::NOT_FOUND, r#"{"error":"not_found"}"#);
+    }
+    if request.method() == Method::OPTIONS {
+        return handle_preflight(origin, &state.allowed_origins);
+    }
+    if origin.is_some_and(|value| !origin_allowed(&state.allowed_origins, value)) {
         return json_response(StatusCode::FORBIDDEN, r#"{"error":"origin_not_allowed"}"#);
     }
-    let mut resp = empty_response(StatusCode::NO_CONTENT);
-    let headers = resp.headers_mut();
-    headers.insert(
-        header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static(ALLOW_METHODS),
-    );
-    headers.insert(
-        header::ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static(ALLOW_HEADERS),
-    );
-    apply_cors(&mut resp, origin, allowed);
-    resp
-}
-
-fn health_response(tool_count: usize) -> Response<BoxBody<Bytes, Infallible>> {
-    let body = format!(r#"{{"status":"ok","server":"ffm-mcp","tools":{tool_count}}}"#);
-    json_response(StatusCode::OK, &body)
-}
-
-fn unauthorized_response() -> Response<BoxBody<Bytes, Infallible>> {
-    let mut resp = json_response(StatusCode::UNAUTHORIZED, r#"{"error":"unauthorized"}"#);
-    resp.headers_mut().insert(
-        header::WWW_AUTHENTICATE,
-        HeaderValue::from_static(r#"Bearer realm="ffm-mcp""#),
-    );
-    resp
-}
-
-fn apply_cors(
-    resp: &mut Response<BoxBody<Bytes, Infallible>>,
-    origin: Option<&str>,
-    allowed: &[String],
-) {
-    let Some(header_val) = origin
-        .filter(|o| origin_allowed(allowed, o))
-        .and_then(|o| HeaderValue::from_str(o).ok())
-    else {
-        return;
-    };
-    let headers = resp.headers_mut();
-    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, header_val);
-    headers.insert(
-        header::ACCESS_CONTROL_EXPOSE_HEADERS,
-        HeaderValue::from_static(EXPOSE_HEADERS),
-    );
-    headers.insert(header::VARY, HeaderValue::from_static("Origin"));
-}
-
-fn path_matches(uri_path: &str, configured: &str) -> bool {
-    let trimmed = uri_path.trim_end_matches('/');
-    let normalized = if trimmed.is_empty() { "/" } else { trimmed };
-    normalized == configured
-}
-
-fn header_str<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<&'a str> {
-    headers.get(name).and_then(|value| value.to_str().ok())
-}
-
-fn empty_response(status: StatusCode) -> Response<BoxBody<Bytes, Infallible>> {
-    let mut resp = Response::new(Full::new(Bytes::new()).boxed());
-    *resp.status_mut() = status;
-    resp
-}
-
-fn json_response(status: StatusCode, body: &str) -> Response<BoxBody<Bytes, Infallible>> {
-    let mut resp = Response::new(Full::new(Bytes::from(body.to_owned())).boxed());
-    *resp.status_mut() = status;
-    resp.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-    resp
+    if let Some(rejection) = check_auth(state, peer_ip, request.headers()) {
+        return rejection;
+    }
+    if content_length(request.headers()).is_some_and(|len| len > state.max_body_bytes) {
+        return payload_too_large_response();
+    }
+    dispatch_bounded_body(service, state.max_body_bytes, request).await
 }

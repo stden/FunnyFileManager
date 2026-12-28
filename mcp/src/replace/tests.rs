@@ -19,7 +19,11 @@ fn expansion_limits_report_the_failure_without_modifying_the_file() {
     let root = tempfile::tempdir().unwrap();
     let file = root.path().join("text");
     fs::write(&file, "x".repeat(11)).unwrap();
-    let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+    let server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     let params = ReplaceParams {
         path: ".".into(),
         find: "x".into(),

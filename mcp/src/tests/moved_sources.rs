@@ -89,6 +89,7 @@ fn batch_move_across_filesystems_counts_the_entry_and_what_stayed() {
             paths: vec!["mixed".to_owned()],
             destination: Some("out".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
     })
     .expect("a batch reports per-path failures instead of aborting");

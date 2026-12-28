@@ -24,6 +24,7 @@ fn batch_move_that_cannot_transfer_keeps_the_source() {
             paths: vec!["doc.txt".to_owned()],
             destination: Some("out".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
         .expect("a batch reports per-path failures instead of aborting");
     let payload = tool_json(&result);
@@ -49,6 +50,7 @@ fn batch_delete_without_recursion_refuses_a_populated_directory() {
             paths: vec!["full".to_owned(), "empty".to_owned()],
             destination: None,
             recursive: false,
+            dry_run: false,
         }))
         .expect("batch_delete returns per-path failures, not an early error");
     let payload = tool_json(&result);

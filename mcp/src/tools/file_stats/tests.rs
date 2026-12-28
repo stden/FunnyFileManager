@@ -8,7 +8,11 @@ fn oversized_text_is_refused_before_it_is_streamed() {
         .unwrap()
         .set_len(100 * 1024 * 1024 + 1)
         .unwrap();
-    let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+    let server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     let error = server
         .file_stats(Parameters(PathParam {
             path: "large".into(),

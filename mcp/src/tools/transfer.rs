@@ -75,7 +75,7 @@ impl FfmServer {
         // so canonicalizing here would rename the *target* out from under the
         // link — and a copy fallback would delete that target instead.
         let source = self.safe_path_nofollow(&params.source)?;
-        if source == self.root {
+        if source == self.root() {
             return Err(McpError::invalid_params(
                 "cannot delete or move root directory",
                 None,
@@ -116,7 +116,7 @@ impl FfmServer {
         // Resolve the link itself, never its target: deleting a link must not
         // destroy what it points at, and a dangling link stays deletable.
         let path = self.safe_path_nofollow(&params.path)?;
-        if path == self.root {
+        if path == self.root() {
             return Err(McpError::invalid_params(
                 "cannot delete or move root directory",
                 None,

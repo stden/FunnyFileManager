@@ -86,7 +86,11 @@ async fn make_s3_client_and_list_buckets_reject_invalid_profile_names() {
 async fn readonly_server_blocks_every_mutating_s3_transfer_tool() {
     let dir = super::TempDir::new().expect("temp dir");
     let root = dir.path().canonicalize().expect("canonicalize");
-    let server = FfmServer::with_config(root.clone(), true, false);
+    let server = FfmServer::with_config(
+        root.clone(),
+        crate::WriteAccess::ReadOnly,
+        crate::KdbxAccess::Disabled,
+    );
     let local = root.join("item.txt").display().to_string();
 
     let xfer = json!({"profile": "default", "bucket": "b", "key": "k", "local_path": local});

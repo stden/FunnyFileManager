@@ -4,7 +4,11 @@ use super::*;
 fn duplicate_search_refuses_a_file_and_subdirectory_totals_include_nested_files() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("file"), b"file").unwrap();
-    let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+    let server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     let params = serde_json::from_value(json!({"path":"file"})).unwrap();
     let error = find_duplicates(&server, &params).unwrap_err();
     assert!(error.message.contains("not a directory"));
@@ -42,7 +46,11 @@ fn large_files_pre_filter_by_edges_and_verify_middle_bytes_with_sha256() {
     fs::write(root.path().join("same_edges_diff_mid.bin"), &middle_diff).unwrap();
     fs::write(root.path().join("diff_edge.bin"), &edge_diff).unwrap();
 
-    let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+    let server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     let params = serde_json::from_value(json!({"path": "."})).unwrap();
     let report = crate::tests::tool_json(&find_duplicates(&server, &params).unwrap());
     assert_eq!(report["duplicate_groups"], 1);

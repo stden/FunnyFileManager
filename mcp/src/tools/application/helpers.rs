@@ -11,10 +11,7 @@ use rmcp::{model::CallToolResult, ErrorData as McpError};
 impl FfmServer {
     pub(super) fn require_application(&self) -> Result<(), McpError> {
         self.require_readwrite()?;
-        if !self.application_allowed {
-            return Err(McpError::invalid_params("Application sessions are disabled. Set FFM_MCP_ALLOW_APPLICATION=1 to enable full FFM authority.", None));
-        }
-        Ok(())
+        crate::guards::require_application_allowed(self.inner.application_access)
     }
 
     pub(super) async fn application_request(
@@ -24,6 +21,7 @@ impl FfmServer {
     ) -> Result<CallToolResult, McpError> {
         self.require_application()?;
         let result = self
+            .inner
             .application
             .request(id, request)
             .await

@@ -1,10 +1,13 @@
 //! Command-line and environment configuration for `ffm-mcp`.
 
+mod help;
 mod parse;
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
-use parse::{apply_value_flag, build_action, RawHttpOptions};
+use help::{HELP_TEXT, VERSION_TEXT};
+use parse::{apply_value_flag, build_action, RawOptions};
 
 /// Default bind address when `--http` is passed without an address.
 pub const DEFAULT_HTTP_ADDR: &str = "127.0.0.1:8765";
@@ -12,33 +15,60 @@ pub const DEFAULT_HTTP_ADDR: &str = "127.0.0.1:8765";
 /// Default Streamable HTTP endpoint path.
 pub const DEFAULT_HTTP_PATH: &str = "/mcp";
 
-const VERSION_TEXT: &str = concat!("ffm-mcp ", env!("CARGO_PKG_VERSION"));
+/// Default limit on concurrent accepted HTTP connections.
+pub const DEFAULT_MAX_CONNECTIONS: usize = 128;
 
-const HELP_TEXT: &str = "\
-ffm-mcp — FunnyFileManager MCP server (ChatGPT, Claude, Grok, Codex, Junie, Kiro)
+/// Default maximum HTTP request body size (4 MiB).
+pub const DEFAULT_MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
-USAGE:
-  ffm-mcp [OPTIONS]
+/// Default per-IP Bearer auth failure limit per minute (`0` disables).
+pub const DEFAULT_AUTH_RATE_LIMIT: u32 = 20;
 
-OPTIONS (default: stdio JSON-RPC for local clients):
-  --http [ADDR]          Serve Streamable HTTP instead of stdio (default: 127.0.0.1:8765)
-  --path PATH            HTTP MCP endpoint path (default: /mcp)
-  --token TOKEN          Require Authorization: Bearer <TOKEN> (mandatory off loopback)
-  --allow-host HOST      Additional allowed HTTP Host header (repeatable)
-  --allow-origin ORIGIN  Allowed CORS Origin header (repeatable)
-  --stateless            Prefer stateless JSON responses (for ChatGPT, Claude.ai, Grok)
-  -h, --help             Print this help message
-  -V, --version          Print version information
+/// Default graceful HTTP drain timeout on shutdown (seconds).
+pub const DEFAULT_DRAIN_TIMEOUT_SECS: u64 = 10;
 
-ENVIRONMENT:
-  FFM_MCP_ROOT             Allowed root directory (default: current working directory)
-  FFM_MCP_READONLY=1       Disable write/delete/session tools
-  FFM_MCP_HTTP_ADDR        Bind address (enables HTTP mode when set)
-  FFM_MCP_HTTP_PATH        HTTP MCP endpoint path
-  FFM_MCP_AUTH_TOKEN       Bearer token for HTTP mode
-  FFM_MCP_ALLOWED_HOSTS    Comma-separated allowed Host headers
-  FFM_MCP_ALLOWED_ORIGINS  Comma-separated allowed CORS Origin headers
-  FFM_MCP_HTTP_STATELESS=1 Enable stateless JSON responses";
+/// Default per-tool execution timeout in seconds (`0` disables).
+pub const DEFAULT_REQUEST_TIMEOUT_SECS: u64 = 120;
+
+/// Resource caps and shutdown drain settings for the Streamable HTTP listener.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HttpLimits {
+    pub max_connections: usize,
+    pub max_body_bytes: usize,
+    pub auth_rate_limit_per_min: u32,
+    pub drain_timeout_secs: u64,
+}
+
+impl Default for HttpLimits {
+    fn default() -> Self {
+        Self {
+            max_connections: DEFAULT_MAX_CONNECTIONS,
+            max_body_bytes: DEFAULT_MAX_BODY_BYTES,
+            auth_rate_limit_per_min: DEFAULT_AUTH_RATE_LIMIT,
+            drain_timeout_secs: DEFAULT_DRAIN_TIMEOUT_SECS,
+        }
+    }
+}
+
+/// Process-wide tool filtering, timeout, and logging behavior.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerCliOptions {
+    pub tools: Vec<String>,
+    pub disable_tools: Vec<String>,
+    pub request_timeout_secs: u64,
+    pub log_json: bool,
+}
+
+impl Default for ServerCliOptions {
+    fn default() -> Self {
+        Self {
+            tools: Vec::new(),
+            disable_tools: Vec::new(),
+            request_timeout_secs: DEFAULT_REQUEST_TIMEOUT_SECS,
+            log_json: false,
+        }
+    }
+}
 
 /// Streamable HTTP listener configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,9 +76,28 @@ pub struct HttpConfig {
     pub addr: SocketAddr,
     pub path: String,
     pub token: Option<String>,
+    pub token_file: Option<PathBuf>,
+    pub token_from_cli: bool,
     pub allowed_hosts: Vec<String>,
     pub allowed_origins: Vec<String>,
     pub stateless: bool,
+    pub limits: HttpLimits,
+}
+
+impl Default for HttpConfig {
+    fn default() -> Self {
+        Self {
+            addr: SocketAddr::from(([127, 0, 0, 1], 8765)),
+            path: DEFAULT_HTTP_PATH.to_owned(),
+            token: None,
+            token_file: None,
+            token_from_cli: false,
+            allowed_hosts: Vec::new(),
+            allowed_origins: Vec::new(),
+            stateless: false,
+            limits: HttpLimits::default(),
+        }
+    }
 }
 
 /// Transport selected for the server process.
@@ -58,10 +107,17 @@ pub enum TransportConfig {
     Http(HttpConfig),
 }
 
+/// Combined runtime configuration for launching the server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunConfig {
+    pub transport: TransportConfig,
+    pub server: ServerCliOptions,
+}
+
 /// Parsed top-level CLI action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliAction {
-    Run(TransportConfig),
+    Run(Box<RunConfig>),
     Help(&'static str),
     Version(&'static str),
 }
@@ -77,13 +133,14 @@ pub fn parse_args(
     args: &[String],
     env: impl Fn(&str) -> Option<String>,
 ) -> Result<CliAction, String> {
-    let mut opts = RawHttpOptions::from_env(&env);
+    let mut opts = RawOptions::from_env(&env)?;
     let mut i = 0;
     while let Some(arg) = args.get(i) {
         match arg.as_str() {
             "-h" | "--help" => return Ok(CliAction::Help(HELP_TEXT)),
             "-V" | "--version" => return Ok(CliAction::Version(VERSION_TEXT)),
             "--stateless" => opts.stateless = true,
+            "--log-json" => opts.server.log_json = true,
             _ => apply_value_flag(arg, args, &mut i, &mut opts)?,
         }
         i += 1;

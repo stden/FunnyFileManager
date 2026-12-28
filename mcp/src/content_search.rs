@@ -3,7 +3,7 @@
 mod pattern;
 
 use super::{json_response, walkable_type, FfmServer, GrepParams};
-use pattern::PreparedPattern;
+pub use pattern::PreparedPattern;
 use rmcp::{model::CallToolResult, ErrorData as McpError};
 use serde_json::json;
 use std::io;
@@ -124,6 +124,7 @@ fn grep_file(
     }
 }
 
+#[cfg(test)]
 pub fn contains_lowercased(haystack: &str, needle_lower: &str) -> bool {
     PreparedPattern::new(needle_lower).matches(haystack, &mut String::new())
 }

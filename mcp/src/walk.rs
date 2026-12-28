@@ -32,30 +32,44 @@ pub struct CollectedFile {
 /// Not following them is what keeps `a -> ..` from walking forever; the budget
 /// is what keeps a tree without a loop from doing the same.
 pub fn collect_files(root: &Path, dir: &Path, out: &mut Vec<CollectedFile>, budget: usize) {
-    let mut rel_buf = slash_components(dir.strip_prefix(root).unwrap_or(dir));
-    collect_files_into(dir, &mut rel_buf, out, budget);
+    let _ = walk_files(root, dir, budget, &mut |file| out.push(file));
 }
 
-fn collect_files_into(
+/// Stream every regular file under `dir` up to `budget` into `on_file` without
+/// collecting all entries in memory. Returns the number of yielded files.
+pub fn walk_files(
+    root: &Path,
+    dir: &Path,
+    budget: usize,
+    on_file: &mut impl FnMut(CollectedFile),
+) -> usize {
+    let mut rel_buf = slash_components(dir.strip_prefix(root).unwrap_or(dir));
+    let mut count = 0;
+    walk_files_into(dir, &mut rel_buf, &mut count, budget, on_file);
+    count
+}
+
+fn walk_files_into(
     dir: &Path,
     rel_buf: &mut String,
-    out: &mut Vec<CollectedFile>,
+    count: &mut usize,
     budget: usize,
+    on_file: &mut impl FnMut(CollectedFile),
 ) {
-    if out.len() >= budget {
+    if *count >= budget {
         return;
     }
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
-        if out.len() >= budget {
+        if *count >= budget {
             return;
         }
         let Some(file_type) = walkable_type(&entry) else {
             continue;
         };
-        collect_entry(&entry, file_type, rel_buf, out, budget);
+        collect_entry(&entry, file_type, rel_buf, count, budget, on_file);
     }
 }
 
@@ -67,8 +81,9 @@ fn collect_entry(
     entry: &fs::DirEntry,
     file_type: fs::FileType,
     rel_buf: &mut String,
-    out: &mut Vec<CollectedFile>,
+    count: &mut usize,
     budget: usize,
+    on_file: &mut impl FnMut(CollectedFile),
 ) {
     let name = entry.file_name().to_string_lossy().into_owned();
     let base_len = rel_buf.len();
@@ -77,30 +92,26 @@ fn collect_entry(
     }
     rel_buf.push_str(&name);
     if file_type.is_dir() {
-        collect_files_into(&entry.path(), rel_buf, out, budget);
+        walk_files_into(&entry.path(), rel_buf, count, budget, on_file);
     }
-    if file_type.is_file() {
-        push_collected_file(entry, rel_buf.clone(), name, out);
+    if file_type.is_file() && *count < budget {
+        *count += 1;
+        on_file(build_collected_file(entry, rel_buf.clone(), name));
     }
     rel_buf.truncate(base_len);
 }
 
-fn push_collected_file(
-    entry: &fs::DirEntry,
-    relative: String,
-    name: String,
-    out: &mut Vec<CollectedFile>,
-) {
+fn build_collected_file(entry: &fs::DirEntry, relative: String, name: String) -> CollectedFile {
     let (size, modified) = entry
         .metadata()
         .map_or((0, None), |meta| (meta.len(), meta.modified().ok()));
-    out.push(CollectedFile {
+    CollectedFile {
         path: entry.path(),
         relative,
         name,
         size,
         modified,
-    });
+    }
 }
 
 /// Which broad category a file name falls into.

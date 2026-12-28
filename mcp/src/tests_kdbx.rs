@@ -8,14 +8,16 @@ use keepass::{Database, DatabaseKey};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use std::fs::File;
-use std::path::Path;
 use tempfile::TempDir;
 
 const MASTER_PASSWORD: &str = "synthetic-master-password";
 
 fn server_at(dir: &TempDir) -> (FfmServer, PathBuf) {
     let root = dir.path().canonicalize().expect("canonicalize temp dir");
-    (FfmServer::with_config(root.clone(), false, true), root)
+    (
+        FfmServer::with_config(root.clone(), WriteAccess::ReadWrite, KdbxAccess::Enabled),
+        root,
+    )
 }
 
 pub fn cheap_database() -> Database {

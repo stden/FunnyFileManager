@@ -14,6 +14,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
 
+mod bounded;
 #[cfg(test)]
 mod tests;
 
@@ -67,6 +68,7 @@ impl FfmServer {
         if path.is_dir() {
             return Err(McpError::invalid_params("cannot view a directory", None));
         }
+        let path = self.safe_file(&params.path)?;
 
         let meta = fs::metadata(&path).map_err(crate::tools::io_error)?;
         if meta.len() > MAX_READ_BYTES {
@@ -76,17 +78,18 @@ impl FfmServer {
             ));
         }
 
-        let raw = fs::read_to_string(&path).map_err(crate::tools::io_error)?;
+        let file = fs::File::open(&path).map_err(crate::tools::io_error)?;
+        let raw = bounded::read_bounded_utf8(file, MAX_READ_BYTES)?;
         let offset = params.offset.map_or(0, saturating_usize);
         let limit = params.limit.map_or(usize::MAX, saturating_usize);
-        let (total_lines, lines_returned, content) = slice_lines(&raw, offset, limit);
+        let slice = bounded::slice_lines(&raw, offset, limit);
 
         let result = json!({
             "path": path.display().to_string(),
-            "total_lines": total_lines,
+            "total_lines": slice.total_lines,
             "offset": offset,
-            "lines_returned": lines_returned,
-            "content": content,
+            "lines_returned": slice.lines_returned,
+            "content": slice.content,
         });
         Ok(json_response(&result))
     }
@@ -101,14 +104,13 @@ impl FfmServer {
     ) -> Result<CallToolResult, McpError> {
         let path = self.safe_file(&params.path)?;
         let wanted = params.lines.unwrap_or(20);
-        let (lines, reached_end) =
-            read_line_range(&path, 1, wanted).map_err(crate::tools::io_error)?;
+        let window = read_line_range(&path, 1, wanted).map_err(crate::tools::io_error)?;
 
         let result = json!({
             "path": path.display().to_string(),
-            "lines_returned": lines.len(),
-            "reached_end": reached_end,
-            "content": lines.join("\n"),
+            "lines_returned": window.lines.len(),
+            "reached_end": window.end.reached_end(),
+            "content": window.lines.join("\n"),
         });
         Ok(json_response(&result))
     }
@@ -130,45 +132,30 @@ impl FfmServer {
                 None,
             ));
         }
-        let (lines, reached_end) =
-            read_line_range(&path, from, to - from + 1).map_err(crate::tools::io_error)?;
+        let window = read_line_range(&path, from, to - from + 1).map_err(crate::tools::io_error)?;
 
         let result = json!({
             "path": path.display().to_string(),
             "from": from,
-            "lines_returned": lines.len(),
-            "reached_end": reached_end,
-            "content": lines.join("\n"),
+            "lines_returned": window.lines.len(),
+            "reached_end": window.end.reached_end(),
+            "content": window.lines.join("\n"),
         });
         Ok(json_response(&result))
     }
 }
 
-fn slice_lines(raw: &str, offset: usize, limit: usize) -> (usize, usize, String) {
-    let mut total_lines = 0usize;
-    let mut returned = 0usize;
-    let mut out = String::with_capacity(raw.len().min(64 * 1024));
-    for line in raw.lines() {
-        if total_lines >= offset && returned < limit {
-            if returned > 0 {
-                out.push('\n');
-            }
-            out.push_str(line);
-            returned += 1;
-        }
-        total_lines += 1;
-    }
-    (total_lines, returned, out)
-}
-
 /// `count` lines starting at `start` (1-based), and whether the read consumed
 /// the file to its end.
-fn read_line_range(path: &Path, start: usize, count: usize) -> io::Result<(Vec<String>, bool)> {
+fn read_line_range(path: &Path, start: usize, count: usize) -> io::Result<bounded::LineWindow> {
     use io::BufRead;
 
     let mut lines = Vec::new();
     if count == 0 {
-        return Ok((lines, false));
+        return Ok(bounded::LineWindow {
+            lines,
+            end: bounded::ReadEnd::MoreAvailable,
+        });
     }
     let mut reader =
         io::BufReader::with_capacity(64 * 1024, fs::File::open(path)?).take(MAX_READ_BYTES + 1);
@@ -188,6 +175,6 @@ fn read_line_range(path: &Path, start: usize, count: usize) -> io::Result<(Vec<S
             format_size(MAX_READ_BYTES)
         )));
     }
-    let reached_end = reader.fill_buf()?.is_empty();
-    Ok((lines, reached_end))
+    let end = bounded::ReadEnd::from_eof(reader.fill_buf()?.is_empty());
+    Ok(bounded::LineWindow { lines, end })
 }

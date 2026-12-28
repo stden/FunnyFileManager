@@ -1,7 +1,7 @@
 //! Purpose: Moving objects between S3 and the root: download, upload, delete
 //! and copy.
 
-use super::{json_response, s3::make_s3_client};
+use super::json_response;
 use crate::conversions::{format_size, saturating_u64};
 use crate::FfmServer;
 use rmcp::{
@@ -11,6 +11,8 @@ use rmcp::{
 use serde::Deserialize;
 use serde_json::json;
 use std::fs;
+
+mod codec;
 
 /// Maximum object size buffered into memory for a single `s3_download` call.
 pub const MAX_S3_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
@@ -57,7 +59,7 @@ impl FfmServer {
         Parameters(params): Parameters<S3TransferParams>,
     ) -> Result<CallToolResult, McpError> {
         self.require_readwrite()?;
-        let client = make_s3_client(&params.profile).await?;
+        let client = self.s3_client(&params.profile).await?;
         let _initial_path = self.safe_path_create(&params.local_path)?;
 
         let resp = client
@@ -69,13 +71,7 @@ impl FfmServer {
             .map_err(internal_err)?;
         check_download_size(resp.content_length())?;
 
-        let bytes = resp
-            .body
-            .collect()
-            .await
-            .map_err(internal_err)?
-            .into_bytes();
-        check_download_size(Some(i64::try_from(bytes.len()).unwrap_or(i64::MAX)))?;
+        let bytes = codec::collect_bounded_body(resp.body, MAX_S3_DOWNLOAD_BYTES).await?;
         let local_path = self.safe_path_create(&params.local_path)?;
         write_downloaded(&local_path, &bytes).map_err(internal_err)?;
         Ok(transfer_result(&params, &local_path, bytes.len()))
@@ -88,7 +84,7 @@ impl FfmServer {
         Parameters(params): Parameters<S3TransferParams>,
     ) -> Result<CallToolResult, McpError> {
         self.require_readwrite()?;
-        let client = make_s3_client(&params.profile).await?;
+        let client = self.s3_client(&params.profile).await?;
         let local_path = self.safe_file(&params.local_path)?;
         let meta = fs::metadata(&local_path).map_err(internal_err)?;
         if meta.len() > MAX_S3_OBJECT_BYTES {
@@ -114,7 +110,7 @@ impl FfmServer {
         Parameters(params): Parameters<S3DeleteParams>,
     ) -> Result<CallToolResult, McpError> {
         self.require_readwrite()?;
-        let client = make_s3_client(&params.profile).await?;
+        let client = self.s3_client(&params.profile).await?;
         client
             .delete_object()
             .bucket(&params.bucket)
@@ -134,16 +130,13 @@ impl FfmServer {
         Parameters(params): Parameters<S3CopyParams>,
     ) -> Result<CallToolResult, McpError> {
         self.require_readwrite()?;
-        if !valid_copy_source(&params.source_bucket, &params.source_key) {
-            return Err(McpError::invalid_params("invalid source", None));
-        }
-        let client = make_s3_client(&params.profile).await?;
-        let copy_source = format!("{}/{}", params.source_bucket, params.source_key);
+        let copy_source = codec::CopySource::parse(&params.source_bucket, &params.source_key)?;
+        let client = self.s3_client(&params.profile).await?;
         client
             .copy_object()
             .bucket(&params.dest_bucket)
             .key(&params.dest_key)
-            .copy_source(&copy_source)
+            .copy_source(copy_source.as_str())
             .send()
             .await
             .map_err(internal_err)?;
@@ -156,17 +149,6 @@ impl FfmServer {
 
 fn internal_err(e: impl std::fmt::Display) -> McpError {
     McpError::internal_error(e.to_string(), None)
-}
-
-fn valid_copy_source(bucket: &str, key: &str) -> bool {
-    !bucket.is_empty()
-        && !key.is_empty()
-        && !bucket
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '?' | '#' | '/' | '%'))
-        && !key
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '?' | '#' | '%'))
 }
 
 fn transfer_result(

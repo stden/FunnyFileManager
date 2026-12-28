@@ -4,15 +4,23 @@ use bytes::Bytes;
 use http::{header, HeaderMap, Method, Request, StatusCode};
 use http_body_util::{BodyExt, Full};
 use hyper::client::conn::http1;
+use hyper_util::rt::TokioIo;
 use serde_json::Value;
 use tempfile::TempDir;
+use tokio::net::TcpStream;
 use tokio::task::JoinHandle;
 
 use super::*;
-use crate::FfmServer;
+use crate::{FfmServer, KdbxAccess, WriteAccess};
 
+#[path = "tests/accept_errors.rs"]
+mod accept_errors;
 #[path = "tests/endpoints.rs"]
 mod endpoints;
+#[path = "tests/hardening.rs"]
+mod hardening;
+#[path = "tests/middleware.rs"]
+mod middleware_tests;
 
 pub(super) struct TestServer {
     pub addr: SocketAddr,
@@ -33,14 +41,13 @@ impl TestServer {
         let addr = listener.local_addr().unwrap();
         let config = HttpConfig {
             addr,
-            path: "/mcp".to_owned(),
             token: token.map(str::to_owned),
-            allowed_hosts: vec![],
             allowed_origins: allowed_origins.into_iter().map(str::to_owned).collect(),
             stateless,
+            ..HttpConfig::default()
         };
         let root = dir.path().canonicalize().expect("canonicalize temp dir");
-        let server = FfmServer::with_config(root, false, false);
+        let server = FfmServer::with_config(root, WriteAccess::ReadWrite, KdbxAccess::Disabled);
         let cancel = CancellationToken::new();
         let shutdown = cancel.clone();
         let task =
@@ -100,6 +107,7 @@ fn root_http_config(addr: SocketAddr) -> HttpConfig {
         allowed_hosts: vec![],
         allowed_origins: vec![],
         stateless: true,
+        ..HttpConfig::default()
     }
 }
 
@@ -113,7 +121,11 @@ async fn root_configured_path_matches_repeated_slashes_and_logs_bad_http() {
     let addr = listener.local_addr().unwrap();
     let config = root_http_config(addr);
     let cancel = CancellationToken::new();
-    let server = FfmServer::with_config(dir.path().canonicalize().unwrap(), false, false);
+    let server = FfmServer::with_config(
+        dir.path().canonicalize().unwrap(),
+        WriteAccess::ReadWrite,
+        KdbxAccess::Disabled,
+    );
     let sub = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::DEBUG)
         .with_test_writer()

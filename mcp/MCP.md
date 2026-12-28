@@ -9,10 +9,9 @@ Model Context Protocol server for FunnyFileManager — exposes file management o
 Built on the official **[rmcp](https://github.com/modelcontextprotocol/rust-sdk)** SDK (v3.x) with:
 
 - **Stdio & Streamable HTTP transports** — JSON-RPC 2.0 over stdin/stdout (default) or `--http [ADDR]` (`/mcp` + `/health`) for remote clients (`ChatGPT`, `Claude.ai`, `Grok`)
-- **Bearer auth & DNS-rebinding protection** — `--token` / `FFM_MCP_AUTH_TOKEN` (mandatory off loopback), `--allow-host`, `--allow-origin`, and `--stateless` JSON mode
-- **`#[tool]` macros** — auto-generated JSON schemas from Rust types via `schemars`
-- **`#[tool_router]` + `#[tool_handler]`** — declarative tool dispatch, no manual JSON-RPC parsing
-- **`tracing`** — structured logging to stderr (stdout reserved for protocol)
+- **Bearer auth, CORS, rate limiting & body caps** — `--token` / `--token-file` / `FFM_MCP_AUTH_TOKEN(_FILE)` (mandatory off loopback), per-IP failure rate limiting (`429 Too Many Requests`), `--max-connections` (`503`), `--max-body-bytes` (`413`), `--allow-host`, `--allow-origin` / `FFM_MCP_ALLOWED_ORIGINS` (requests with an `Origin` header fail closed when empty), `--stateless`, and graceful shutdown draining
+- **`#[tool]` macros, annotations & tool filtering** — auto-generated JSON schemas via `schemars`, MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) on every tool, `--tools` / `--disable-tools` filtering, `spawn_blocking` offload for sync tools, and `--request-timeout-secs`
+- **`tracing`** — structured human or `--log-json` logging to stderr (stdout reserved for protocol) and `/health` JSON metrics (`uptime_secs`, `in_flight`, `tool_calls_total`, `tool_errors_total`, `rate_limited_total`, `rejected_connections`, `root_ok`)
 - **Root confinement for file tools** — user-supplied file-tool paths are canonicalized *and* checked to live under one allowed root
   (`FFM_MCP_ROOT`, default: the process working directory)
 - **Typed parameters** — each tool has a dedicated `Deserialize + JsonSchema` struct
@@ -64,6 +63,34 @@ operations, bookmarks, symlinks, permissions, checksums, system info and S3):
 | `compare_files`       | Identical or not, both SHA-256 sums, and the first differing byte offset (read from the bytes, also when the sizes differ)                   |
 | `largest_files`       | The biggest files under a tree, biggest first, with a `truncated` flag when the walk budget stops early                                      |
 | `which`               | Every match for an executable on `PATH`, in `PATH` order; on Unix only a file with an execute bit counts                                     |
+| `sort_directory`      | List directory entries sorted by name, extension, or size                                                                                    |
+| `append_file`         | Append text content to an existing or new regular file                                                                                       |
+| `grep`                | Alias/regex content search across files in a directory tree                                                                                  |
+| `glob`                | Find files and directories matching a glob pattern                                                                                           |
+| `find`                | Find entries filtered by name pattern, type, size range, or modified age                                                                     |
+| `replace`             | Find and replace text across files matching a pattern                                                                                        |
+| `delete_by_pattern`   | Delete files (or empty/recursive directories) matching a glob pattern                                                                        |
+| `unique_name`         | Generate a collision-free numbered filename in a target directory                                                                            |
+| `file_checksum`       | Compute cryptographic digests (`sha256`, `sha512`, `blake3`, etc.) of a file                                                                 |
+| `format_size_tool`    | Format a byte count into human-readable units                                                                                                |
+| `batch_copy`          | Copy multiple entries into a destination directory (`recursive` and `dry_run` supported)                                                     |
+| `batch_move`          | Move multiple entries into a destination directory without overwriting (`dry_run` supported)                                                 |
+| `batch_delete`        | Delete multiple files or directories (`recursive` and `dry_run` supported)                                                                   |
+| `create_symlink`      | Create a symbolic link inside the allowed root                                                                                               |
+| `read_symlink`        | Inspect the target of a symbolic link                                                                                                        |
+| `permissions`         | Read or change Unix permissions (mode) or read-only status                                                                                   |
+| `set_bookmark`        | Save a named directory bookmark in `~/.ffm/bookmarks.json`                                                                                   |
+| `get_bookmark`        | Resolve a saved bookmark path within the allowed root                                                                                        |
+| `list_bookmarks`      | List saved bookmarks confined to the allowed root                                                                                            |
+| `delete_bookmark`     | Delete a named bookmark confined to the allowed root                                                                                         |
+| `system_info`         | Report host OS, home directory, and root configuration                                                                                       |
+| `s3_list_profiles`    | List configured AWS CLI profiles and regions                                                                                                 |
+| `s3_list_buckets`     | List S3 buckets accessible with an AWS profile                                                                                               |
+| `s3_list_objects`     | List S3 objects/prefixes under a bucket and optional prefix                                                                                  |
+| `s3_download`         | Download an S3 object (bounded stream up to 512 MB) to the allowed root                                                                      |
+| `s3_upload`           | Upload a regular file from the allowed root to S3                                                                                            |
+| `s3_delete`           | Delete an S3 object cleanly                                                                                                                  |
+| `s3_copy`             | Server-side copy of an S3 object within or between buckets                                                                                   |
 
 ### Full application sessions
 
@@ -229,6 +256,20 @@ started in — set it explicitly, since a client-spawned process often inherits
 | `FFM_MCP_ALLOW_KDBX`        | *(unset)*                 | Set to `1` to enable the `kbdx` tool. When unset (the default), any call to `kbdx` is refused. This opt-in prevents inadvertent plaintext vault exposure when the server is added to a shared MCP host.                                                                                |
 | `FFM_MCP_ALLOW_APPLICATION` | *(unset)*                 | Set to `1` to enable all nine full-authority application-session tools. Every session tool is refused in read-only mode, including state/catalog.                                                                                                                                      |
 | `FFM_MCP_FFM_BINARY`        | `ffm` on `PATH`           | Administrator-selected FFM binary used only with fixed headless arguments; read once at startup.                                                                                                                                                                                       |
+| `FFM_MCP_HTTP_ADDR`            | *(unset)*                 | TCP bind address enabling Streamable HTTP mode when set (e.g. `127.0.0.1:8765`).                                                                                                                                                                                                       |
+| `FFM_MCP_HTTP_PATH`            | `/mcp`                    | HTTP endpoint path for Streamable HTTP MCP requests.                                                                                                                                                                                                                                   |
+| `FFM_MCP_AUTH_TOKEN`           | *(unset)*                 | Expected Bearer token for HTTP requests (mandatory when binding off loopback).                                                                                                                                                                                                         |
+| `FFM_MCP_AUTH_TOKEN_FILE`      | *(unset)*                 | Path to a file containing the Bearer token (up to 4 KiB read; avoids exposing secrets in process argv).                                                                                                                                                                                |
+| `FFM_MCP_ALLOWED_HOSTS`        | *(loopback)*              | Comma-separated extra allowed HTTP `Host` header values.                                                                                                                                                                                                                               |
+| `FFM_MCP_ALLOWED_ORIGINS`      | *(empty)*                 | Comma-separated allowed CORS `Origin` header values; any HTTP `/mcp` request with an `Origin` header fails closed with `403` when empty or unmatched.                                                                                                                                  |
+| `FFM_MCP_HTTP_STATELESS`       | *(unset)*                 | Set to `1` to run HTTP transport in stateless JSON response mode.                                                                                                                                                                                                                      |
+| `FFM_MCP_TOOLS`                | *(all groups)*            | Comma-separated tool groups to expose (`core`, `write`, `search`, `batch`, `bookmarks`, `symlinks`, `analysis`, `s3`, `keepass`, `system`, `session`).                                                                                                                                 |
+| `FFM_MCP_DISABLED_TOOLS`       | *(none)*                  | Comma-separated canonical tool names to hide from both `tools/list` and tool dispatch.                                                                                                                                                                                                 |
+| `FFM_MCP_HTTP_MAX_CONNECTIONS` | `128`                     | Maximum concurrent accepted HTTP connections before returning `503 Service Unavailable`.                                                                                                                                                                                               |
+| `FFM_MCP_HTTP_MAX_BODY_BYTES`  | `4194304`                 | Maximum HTTP POST body size in bytes before returning `413 Payload Too Large` (minimum `1024`).                                                                                                                                                                                        |
+| `FFM_MCP_HTTP_AUTH_RATE_LIMIT` | `20`                      | Failed Bearer attempts per minute per IP before blocking for 60s with `429 Too Many Requests` (`0` disables).                                                                                                                                                                          |
+| `FFM_MCP_REQUEST_TIMEOUT_SECS` | `120`                     | Per-tool execution deadline in seconds (`0` disables).                                                                                                                                                                                                                                 |
+| `FFM_MCP_LOG_JSON`             | *(unset)*                 | Set to `1` (or pass `--log-json`) to emit single-line structured JSON logs to stderr.                                                                                                                                                                                                   |
 
 ### 🔐 Security: `FFM_MCP_ALLOW_KDBX` and `FFM_MCP_READONLY`
 

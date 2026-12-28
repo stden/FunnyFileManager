@@ -94,17 +94,20 @@ impl McpWorld {
         // HOME points at the same temp dir so the tools that read the home
         // directory — bookmarks in ~/.ffm, AWS profiles in ~/.aws — see only
         // what the scenario put there and never touch the real user's files.
-        let child = Command::new(&binary)
+        let mut cmd = Command::new(&binary);
+        cmd.args(&self.extra_args)
             .env("FFM_MCP_ROOT", &root)
             .env("FFM_MCP_ALLOW_KDBX", "1")
             .env("HOME", &root)
+            .env("USERPROFILE", &root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap_or_else(|e| panic!("failed to spawn {}: {}", binary.display(), e));
-
-        child
+            .stderr(Stdio::null());
+        for (key, value) in &self.extra_env {
+            cmd.env(key, value);
+        }
+        cmd.spawn()
+            .unwrap_or_else(|e| panic!("failed to spawn {}: {}", binary.display(), e))
     }
 }
 

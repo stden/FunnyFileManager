@@ -2,7 +2,7 @@
 //! for byte.
 
 use super::json_response;
-use crate::walk::{collect_files, WALK_BUDGET};
+use crate::walk::{walk_files, WALK_BUDGET};
 use crate::FfmServer;
 use rmcp::{
     handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router,
@@ -10,6 +10,7 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::json;
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -59,23 +60,7 @@ impl FfmServer {
 
         let left = directory_sizes(&left_root);
         let right = directory_sizes(&right_root);
-
-        let only_left: Vec<&String> = left
-            .keys()
-            .filter(|key| !right.contains_key(*key))
-            .collect();
-        let only_right: Vec<&String> = right
-            .keys()
-            .filter(|key| !left.contains_key(*key))
-            .collect();
-        let differing: Vec<serde_json::Value> = left
-            .iter()
-            .filter_map(|(name, size)| {
-                let other = right.get(name)?;
-                (other != size)
-                    .then(|| json!({ "path": name, "left_size": size, "right_size": other }))
-            })
-            .collect();
+        let (only_left, only_right, differing) = diff_trees(&left, &right);
 
         let result = json!({
             "left": left_root.display().to_string(),
@@ -146,10 +131,39 @@ fn record_outcome(result: &mut serde_json::Value, outcome: ComparisonOutcome) {
 }
 
 fn directory_sizes(root: &Path) -> BTreeMap<String, u64> {
-    let mut files = Vec::new();
-    collect_files(root, root, &mut files, WALK_BUDGET);
-    files
-        .into_iter()
-        .map(|file| (file.relative, file.size))
-        .collect::<BTreeMap<_, _>>()
+    let mut sizes = BTreeMap::new();
+    let _ = walk_files(root, root, WALK_BUDGET, &mut |file| {
+        sizes.insert(file.relative, file.size);
+    });
+    sizes
+}
+
+fn diff_trees<'a>(
+    left: &'a BTreeMap<String, u64>,
+    right: &'a BTreeMap<String, u64>,
+) -> (Vec<&'a str>, Vec<&'a str>, Vec<serde_json::Value>) {
+    let (mut only_left, mut only_right, mut differing) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut li, mut ri) = (left.iter().peekable(), right.iter().peekable());
+    while let (Some(&(lk, lv)), Some(&(rk, rv))) = (li.peek(), ri.peek()) {
+        match lk.cmp(rk) {
+            Ordering::Less => {
+                only_left.push(lk.as_str());
+                li.next();
+            }
+            Ordering::Greater => {
+                only_right.push(rk.as_str());
+                ri.next();
+            }
+            Ordering::Equal => {
+                if lv != rv {
+                    differing.push(json!({ "path": lk, "left_size": lv, "right_size": rv }));
+                }
+                li.next();
+                ri.next();
+            }
+        }
+    }
+    only_left.extend(li.map(|(k, _)| k.as_str()));
+    only_right.extend(ri.map(|(k, _)| k.as_str()));
+    (only_left, only_right, differing)
 }

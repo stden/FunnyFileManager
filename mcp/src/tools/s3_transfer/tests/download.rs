@@ -108,6 +108,21 @@ fn writing_a_download_reports_real_destination_errors() {
 }
 
 #[test]
+fn collect_bounded_body_enforces_limit_across_chunks() {
+    fixture::run(async {
+        let body = aws_sdk_s3::primitives::ByteStream::from(vec![b'a'; 10]);
+        assert_eq!(
+            codec::collect_bounded_body(body, 10).await.unwrap().len(),
+            10
+        );
+        let over = aws_sdk_s3::primitives::ByteStream::from(vec![b'b'; 11]);
+        let err = codec::collect_bounded_body(over, 10).await.unwrap_err();
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+        assert_eq!(err.message, "Object too large");
+    });
+}
+
+#[test]
 fn outside_local_path_is_refused_before_downloading() {
     fixture::run(async {
         let fixture = Fixture::new(Vec::new());

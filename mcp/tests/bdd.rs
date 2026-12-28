@@ -14,8 +14,12 @@
 use cucumber::World as _;
 use world::McpWorld;
 
+#[path = "bdd/cli_steps.rs"]
+mod cli_steps;
 #[path = "bdd/given_fixtures.rs"]
 mod given_fixtures;
+#[path = "bdd/http_steps.rs"]
+mod http_steps;
 #[path = "bdd/keepass_steps.rs"]
 mod keepass_steps;
 #[path = "bdd/server.rs"]
@@ -28,6 +32,8 @@ mod then_listings;
 mod then_results;
 #[path = "bdd/when_analysis.rs"]
 mod when_analysis;
+#[path = "bdd/when_batch_s3.rs"]
+mod when_batch_s3;
 #[path = "bdd/when_directories.rs"]
 mod when_directories;
 #[path = "bdd/when_files.rs"]

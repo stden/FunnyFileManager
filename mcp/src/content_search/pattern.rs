@@ -1,14 +1,14 @@
 //! Purpose: Precomputed Boyer-Moore-Horspool ASCII skip table and rare-anchor
 //! Unicode matcher for MCP content search.
 
-pub(super) struct PreparedPattern {
+pub struct PreparedPattern {
     lower: String,
     safe_anchor: Option<u8>,
     shifts: [usize; 256],
 }
 
 impl PreparedPattern {
-    pub(super) fn new(pattern_lower: &str) -> Self {
+    pub fn new(pattern_lower: &str) -> Self {
         let bytes = pattern_lower.as_bytes();
         Self {
             lower: pattern_lower.to_owned(),
@@ -17,7 +17,7 @@ impl PreparedPattern {
         }
     }
 
-    pub(super) fn matches(&self, haystack: &str, lower_buf: &mut String) -> bool {
+    pub fn matches(&self, haystack: &str, lower_buf: &mut String) -> bool {
         if self.lower.is_empty() {
             return true;
         }

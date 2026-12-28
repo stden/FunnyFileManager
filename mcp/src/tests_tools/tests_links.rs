@@ -22,6 +22,7 @@ fn batch_delete_of_a_link_to_a_directory_keeps_the_target() {
             paths: vec!["link".to_owned()],
             destination: None,
             recursive: true,
+            dry_run: false,
         }))
         .expect("batch_delete returns per-path failures, not an early error");
     let payload = tool_json(&result);
@@ -49,6 +50,7 @@ fn batch_delete_of_a_link_to_a_file_keeps_the_file() {
             paths: vec!["alias.txt".to_owned()],
             destination: None,
             recursive: false,
+            dry_run: false,
         }))
         .expect("batch_delete returns per-path failures, not an early error");
 
@@ -77,6 +79,7 @@ fn batch_move_of_a_link_moves_the_link_not_its_target() {
             paths: vec!["alias.txt".to_owned()],
             destination: Some("moved".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
         .expect("a batch reports per-path failures instead of aborting");
     let payload = tool_json(&result);
@@ -106,6 +109,7 @@ fn batch_copy_of_a_link_reproduces_the_link() {
             paths: vec!["alias.txt".to_owned()],
             destination: Some("archive".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
         .expect("a batch reports per-path failures instead of aborting");
 

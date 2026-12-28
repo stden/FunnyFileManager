@@ -44,23 +44,16 @@ pub(super) fn compare_streams<L: io::Read, R: io::Read>(
             return diverged_outcome(at, equal_size, left, right, hasher);
         }
         let step = left_block.len().min(right_block.len());
-        update_shared_prefix(&mut hasher, equal_size, left_block, step);
+        update_shared_prefix(&mut hasher, left_block, step);
         left.consume(step);
         right.consume(step);
         offset += saturating_u64(step);
     }
 }
 
-pub(super) fn update_shared_prefix(
-    hasher: &mut Sha256,
-    equal_size: bool,
-    block: &[u8],
-    step: usize,
-) {
-    if equal_size {
-        if let Some(prefix) = block.get(..step) {
-            hasher.update(prefix);
-        }
+pub(super) fn update_shared_prefix(hasher: &mut Sha256, block: &[u8], step: usize) {
+    if let Some(prefix) = block.get(..step) {
+        hasher.update(prefix);
     }
 }
 

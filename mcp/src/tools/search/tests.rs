@@ -4,14 +4,15 @@ use super::*;
 fn a_directory_that_disappears_produces_no_search_results() {
     let root = tempfile::tempdir().unwrap();
     let missing = root.path().join("absent");
-    let scan = SearchScan {
-        pattern: "",
+    let mut scan = SearchScan {
+        prepared: content_search::PreparedPattern::new(""),
+        lower_buf: String::new(),
         files_only: false,
         dirs_only: false,
         max: 10,
     };
     let mut results = Vec::new();
-    search_recursive(&missing, &scan, &mut results, &mut 0);
+    search_recursive(&missing, &mut scan, &mut results, &mut 0);
     assert_eq!(results, Vec::<serde_json::Value>::new());
 }
 
@@ -22,13 +23,14 @@ fn search_walk_skips_directory_links_across_platforms() {
     fs::write(outside.path().join("needle.txt"), b"x").unwrap();
     crate::tests_tools::make_dir_link_cross(outside.path(), &root.path().join("needle_link"));
 
-    let scan = SearchScan {
-        pattern: "needle",
+    let mut scan = SearchScan {
+        prepared: content_search::PreparedPattern::new("needle"),
+        lower_buf: String::new(),
         files_only: false,
         dirs_only: false,
         max: 10,
     };
     let mut results = Vec::new();
-    search_recursive(root.path(), &scan, &mut results, &mut 0);
+    search_recursive(root.path(), &mut scan, &mut results, &mut 0);
     assert_eq!(results, Vec::<serde_json::Value>::new());
 }

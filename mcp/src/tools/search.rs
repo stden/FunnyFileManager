@@ -73,8 +73,9 @@ impl FfmServer {
     ) -> Result<CallToolResult, McpError> {
         let path = self.safe_dir(&params.path)?;
         let pattern_lower = params.pattern.to_lowercase();
-        let scan = SearchScan {
-            pattern: &pattern_lower,
+        let mut scan = SearchScan {
+            prepared: content_search::PreparedPattern::new(&pattern_lower),
+            lower_buf: String::new(),
             files_only: params.files_only,
             dirs_only: params.dirs_only,
             max: params.max_results,
@@ -82,7 +83,7 @@ impl FfmServer {
         let mut results = Vec::new();
         let mut visited = 0usize;
 
-        search_recursive(&path, &scan, &mut results, &mut visited);
+        search_recursive(&path, &mut scan, &mut results, &mut visited);
 
         let result = json!({
             "pattern": params.pattern,
@@ -123,8 +124,9 @@ impl FfmServer {
     }
 }
 
-struct SearchScan<'a> {
-    pattern: &'a str,
+struct SearchScan {
+    prepared: content_search::PreparedPattern,
+    lower_buf: String,
     files_only: bool,
     dirs_only: bool,
     max: usize,
@@ -135,7 +137,7 @@ mod tests;
 
 fn search_recursive(
     dir: &Path,
-    scan: &SearchScan<'_>,
+    scan: &mut SearchScan,
     results: &mut Vec<serde_json::Value>,
     visited: &mut usize,
 ) {
@@ -156,7 +158,7 @@ fn search_recursive(
 
 fn visit_search_entry(
     entry: &fs::DirEntry,
-    scan: &SearchScan<'_>,
+    scan: &mut SearchScan,
     results: &mut Vec<serde_json::Value>,
     visited: &mut usize,
 ) {
@@ -167,7 +169,7 @@ fn visit_search_entry(
     let include = (!scan.files_only || !is_dir) && (!scan.dirs_only || is_dir);
     let raw_name = entry.file_name();
     let name = raw_name.to_string_lossy();
-    let matched = include && content_search::contains_lowercased(&name, scan.pattern);
+    let matched = include && scan.prepared.matches(&name, &mut scan.lower_buf);
     if !matched && !is_dir {
         return;
     }

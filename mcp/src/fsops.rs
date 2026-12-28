@@ -137,3 +137,62 @@ pub fn apply_readonly(path: &Path, readonly: bool) -> io::Result<()> {
         fs::set_permissions(path, perms)
     }
 }
+
+/// Copies a validated entry into `dest_dir`/`target`, honoring `recursive` for directories.
+pub fn copy_entry_into(
+    source: &Path,
+    dest_dir: &Path,
+    target: &Path,
+    recursive: bool,
+) -> Result<(), String> {
+    let meta = fs::symlink_metadata(source).map_err(|e| e.to_string())?;
+    if meta.is_dir() && !recursive {
+        return Err("cannot copy directory without recursive=true".to_owned());
+    }
+    fs::create_dir_all(dest_dir).map_err(|e| e.to_string())?;
+    copy_entry(source, target, Purpose::Copy).map_err(|e| e.to_string())
+}
+
+/// Reads an optional UTF-8 config/store file, distinguishing `NotFound` from other errors.
+pub fn read_optional_string(path: &Path) -> io::Result<Option<String>> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+/// Creates parents and persists a store file atomically (using `create_new` when absent).
+pub fn save_store_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(path.with_file_name(""))?;
+    if fs::symlink_metadata(path).is_ok() {
+        write_replaced(path, bytes)
+    } else {
+        write_new_file(path, bytes)
+    }
+}
+
+/// Reads a bounded non-empty secret token from `path` (at most 4 KiB).
+pub fn read_bounded_token(path: &Path) -> Result<String, String> {
+    use std::io::Read as _;
+    let file = fs::File::open(path)
+        .map_err(|err| format!("failed to open --token-file `{}`: {err}", path.display()))?;
+    let mut raw = String::new();
+    file.take(4096)
+        .read_to_string(&mut raw)
+        .map_err(|err| format!("failed to read --token-file `{}`: {err}", path.display()))?;
+    let trimmed = raw.trim().to_owned();
+    if trimmed.is_empty() {
+        return Err(format!("token file `{}` is empty", path.display()));
+    }
+    Ok(trimmed)
+}
+
+/// Writes a brand-new file using `create_new(true)`.
+pub fn write_new_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    file.write_all(bytes)
+}

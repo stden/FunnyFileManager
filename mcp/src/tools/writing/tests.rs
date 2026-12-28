@@ -1,11 +1,16 @@
 use super::*;
 use crate::tests::tool_json;
+use crate::{KdbxAccess, WriteAccess};
 
 #[cfg(unix)]
 mod permissions;
 
 fn server(root: &tempfile::TempDir) -> FfmServer {
-    FfmServer::with_config(root.path().canonicalize().unwrap(), false, false)
+    FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        WriteAccess::ReadWrite,
+        KdbxAccess::Disabled,
+    )
 }
 
 #[test]

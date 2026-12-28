@@ -55,7 +55,14 @@ async fn cors_preflight_enforces_allowed_origins() {
     let bad = [("Origin", "https://evil.test")];
     let (st_403, _, _) = send(srv.addr, Method::OPTIONS, "/mcp", &bad, "").await;
     assert_eq!(st_403, StatusCode::FORBIDDEN);
+    let (post_403, _, _) = send(srv.addr, Method::POST, "/mcp", &bad, "{}").await;
+    assert_eq!(post_403, StatusCode::FORBIDDEN);
     srv.stop().await;
+
+    let closed = TestServer::start(false, None, vec![]).await;
+    let (empty_403, _, _) = send(closed.addr, Method::POST, "/mcp", &origin, "{}").await;
+    assert_eq!(empty_403, StatusCode::FORBIDDEN);
+    closed.stop().await;
 }
 
 #[tokio::test]
@@ -138,14 +145,17 @@ async fn serve_binds_ephemeral_port_and_cancels() {
     let dir = TempDir::new().unwrap();
     let config = HttpConfig {
         addr: "127.0.0.1:0".parse().unwrap(),
-        path: "/mcp".to_owned(),
-        token: None,
         allowed_hosts: vec!["chat.openai.com".to_owned()],
         allowed_origins: vec!["*".to_owned()],
         stateless: true,
+        ..HttpConfig::default()
     };
     let cancel = CancellationToken::new();
-    let server = FfmServer::with_config(dir.path().to_path_buf(), false, false);
+    let server = FfmServer::with_config(
+        dir.path().to_path_buf(),
+        WriteAccess::ReadWrite,
+        KdbxAccess::Disabled,
+    );
     let subscriber = tracing_subscriber::fmt().with_test_writer().finish();
     let task = tokio::spawn({
         let cancel = cancel.clone();
@@ -162,6 +172,7 @@ async fn stateless_mode_returns_json_response() {
     let hdrs = [
         ("Content-Type", "application/json"),
         ("Accept", "application/json, text/event-stream"),
+        ("Origin", "https://any.example"),
     ];
     let init = json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -175,6 +186,7 @@ async fn stateless_mode_returns_json_response() {
     let ct = rh.get("content-type").unwrap().to_str().unwrap();
     assert!(ct.contains("application/json"));
     let rpc = decode_rpc_json(&body);
+    assert_eq!(rpc["result"]["serverInfo"]["name"], "ffm-mcp");
     assert!(rpc["result"]["capabilities"]["tools"].is_object());
     assert!(rpc["result"]["protocolVersion"].as_str().is_some());
     srv.stop().await;

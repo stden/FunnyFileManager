@@ -15,6 +15,7 @@ pub mod analysis;
 pub mod application;
 pub mod batch;
 pub mod bookmarks;
+pub mod catalog;
 pub mod comparing;
 pub mod file_stats;
 pub mod keepass;
@@ -37,7 +38,7 @@ impl FfmServer {
     /// Every tool the server offers: the routers of all areas, merged. The
     /// merged router lists its tools by name, so the areas' order is moot.
     pub(crate) fn tool_router() -> ToolRouter<Self> {
-        Self::listing_tools()
+        let mut router = Self::listing_tools()
             + Self::reading_tools()
             + Self::keepass_tools()
             + Self::writing_tools()
@@ -57,7 +58,9 @@ impl FfmServer {
             + Self::file_stats_tools()
             + Self::s3_tools()
             + Self::s3_transfer_tools()
-            + Self::application_tools()
+            + Self::application_tools();
+        catalog::apply_annotations(&mut router);
+        router
     }
 }
 

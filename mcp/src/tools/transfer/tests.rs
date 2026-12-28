@@ -3,7 +3,11 @@ use super::*;
 #[test]
 fn moving_the_server_root_and_deleting_a_missing_entry_are_refused() {
     let root = tempfile::tempdir().unwrap();
-    let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+    let server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     let error = server
         .move_rename(Parameters(CopyMoveParams {
             source: ".".into(),
@@ -30,7 +34,11 @@ fn a_parentless_destination_needs_no_directory_creation() {
 #[test]
 fn deleting_the_server_root_is_refused_without_removing_it() {
     let root = tempfile::tempdir().unwrap();
-    let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+    let server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     let error = server
         .delete(Parameters(DeleteParams {
             path: ".".into(),

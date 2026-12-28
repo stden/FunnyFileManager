@@ -7,30 +7,37 @@ fn permissions_toggles_readonly_flag_across_platforms() {
     let canon = root.path().canonicalize().unwrap();
     let file = canon.join("item.txt");
     fs::write(&file, b"content").unwrap();
-    let server = FfmServer::with_config(canon.clone(), false, false);
+    let server = FfmServer::with_config(
+        canon,
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
 
-    let set_ro = server
-        .permissions(Parameters(PermissionsParams {
-            path: "item.txt".into(),
-            mode: None,
-            readonly: Some(true),
-        }))
-        .unwrap();
-    assert_eq!(tool_json(&set_ro)["readonly"], true);
+    for readonly in [true, false] {
+        let response = server
+            .permissions(Parameters(PermissionsParams {
+                path: "item.txt".into(),
+                mode: None,
+                readonly: Some(readonly),
+            }))
+            .unwrap();
+        assert_eq!(tool_json(&response)["readonly"], readonly);
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().readonly(),
+            readonly
+        );
+    }
+    drop(server);
+}
 
-    let clear_ro = server
-        .permissions(Parameters(PermissionsParams {
-            path: "item.txt".into(),
-            mode: None,
-            readonly: Some(false),
-        }))
-        .unwrap();
-    assert_eq!(tool_json(&clear_ro)["readonly"], false);
+#[test]
+fn permissions_report_rejects_missing_files() {
+    let root = tempfile::tempdir().unwrap();
+    let canon = root.path();
     assert_eq!(
         permissions_report(&canon.join("missing.txt"))
             .unwrap_err()
             .code,
         rmcp::model::ErrorCode::INTERNAL_ERROR
     );
-    drop(server);
 }

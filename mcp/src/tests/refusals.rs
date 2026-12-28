@@ -77,6 +77,7 @@ fn batch_delete_refuses_a_path_outside_the_root_and_leaves_it_alone() {
             paths: vec![victim.display().to_string(), "inside.txt".to_owned()],
             destination: None,
             recursive: true,
+            dry_run: false,
         }))
         .expect("batch_delete returns per-path failures, not an early error");
     let payload = tool_json(&result);
@@ -111,6 +112,7 @@ fn batch_copy_refuses_a_source_outside_the_root() {
             paths: vec![secret.display().to_string()],
             destination: Some("stolen".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
         .expect("a batch reports per-path failures instead of aborting");
     let payload = tool_json(&result);
@@ -144,6 +146,7 @@ fn batch_move_refuses_a_source_outside_the_root() {
             paths: vec![secret.display().to_string()],
             destination: Some("stolen".to_owned()),
             recursive: true,
+            dry_run: false,
         }))
         .expect("a batch reports per-path failures instead of aborting");
     let payload = tool_json(&result);

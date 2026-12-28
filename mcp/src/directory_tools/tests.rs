@@ -32,7 +32,11 @@ fn sorting_an_unreadable_directory_returns_an_internal_error() {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().join("unreadable");
         fs::create_dir(&directory).unwrap();
-        let server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
+        let server = FfmServer::with_config(
+            root.path().canonicalize().unwrap(),
+            crate::WriteAccess::ReadWrite,
+            crate::KdbxAccess::Disabled,
+        );
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o100)).unwrap();
         let result = sort_directory(
             &server,

@@ -19,4 +19,13 @@ fn build_system_info_handles_both_present_and_absent_host_fields() {
     assert_eq!(full["root_disk"], "/dev/sda1 10G 5G 5G 50% /");
     assert!(full["current_directory"].is_string());
     assert!(full["home_directory"].is_string());
+
+    let res = FfmServer::system_info();
+    let text = res.content[0].as_text().unwrap().text.clone();
+    let live: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(live["os"], std::env::consts::OS);
+    #[cfg(windows)]
+    if std::env::var_os("COMPUTERNAME").is_some() {
+        assert!(live["hostname"].as_str().is_some_and(|s| !s.is_empty()));
+    }
 }

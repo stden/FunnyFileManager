@@ -101,27 +101,31 @@ fn spawn_http_server(addr: SocketAddr, root: &Path, token: &str) -> ChildGuard {
     ChildGuard(Some(child))
 }
 
-fn stop_cleanly(mut child: Child) {
-    #[cfg(unix)]
-    {
-        let pid = rustix::process::Pid::from_child(&child);
-        rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("send SIGINT");
-        let deadline = Instant::now() + Duration::from_secs(8);
-        loop {
-            if let Some(status) = child.try_wait().expect("wait for clean exit") {
-                assert!(status.success(), "expected clean exit on SIGINT: {status}");
-                break;
-            }
-            if Instant::now() >= deadline {
-                child.kill().expect("terminate unresponsive child");
-                drop(child.wait());
-                panic!("ffm-mcp failed to stop on SIGINT");
-            }
-            std::thread::sleep(Duration::from_millis(20));
+#[cfg(unix)]
+fn stop_with_signal(mut child: Child, sig: rustix::process::Signal, label: &str) {
+    let pid = rustix::process::Pid::from_child(&child);
+    rustix::process::kill_process(pid, sig).expect("send shutdown signal");
+    let deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        if let Some(status) = child.try_wait().expect("wait for clean exit") {
+            assert!(status.success(), "expected clean exit on {label}: {status}");
+            break;
         }
+        if Instant::now() >= deadline {
+            child.kill().expect("terminate unresponsive child");
+            drop(child.wait());
+            panic!("ffm-mcp failed to stop on {label}");
+        }
+        std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+fn stop_cleanly(child: Child) {
+    #[cfg(unix)]
+    stop_with_signal(child, rustix::process::Signal::INT, "SIGINT");
     #[cfg(not(unix))]
     {
+        let mut child = child;
         child.kill().expect("kill");
         drop(child.wait());
     }
@@ -160,4 +164,18 @@ async fn binary_serves_http_with_bearer_auth_and_stops_on_signal() {
     assert!(rpc["result"]["capabilities"]["tools"].is_object());
 
     stop_cleanly(guard.0.take().expect("child still running"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn binary_stops_cleanly_on_sigterm() {
+    let dir = TempDir::new().expect("tempdir");
+    let addr = free_addr();
+    let mut guard = spawn_http_server(addr, dir.path(), "term-secret");
+    assert_eq!(wait_for_health(addr).await["status"], "ok");
+    stop_with_signal(
+        guard.0.take().expect("child still running"),
+        rustix::process::Signal::TERM,
+        "SIGTERM",
+    );
 }

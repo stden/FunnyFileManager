@@ -41,7 +41,11 @@ impl Fixture {
     }
 
     pub fn server(&self) -> crate::FfmServer {
-        crate::FfmServer::with_config(self.root.path().canonicalize().unwrap(), false, false)
+        crate::FfmServer::with_config(
+            self.root.path().canonicalize().unwrap(),
+            crate::WriteAccess::ReadWrite,
+            crate::KdbxAccess::Disabled,
+        )
     }
 
     pub fn requests(&self) -> Vec<Request> {

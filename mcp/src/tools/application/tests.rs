@@ -1,11 +1,8 @@
 //! Purpose: Prove application authority cannot bypass opt-in or read-only guards.
-
 use crate::FfmServer;
 use rmcp::handler::server::wrapper::Parameters;
 use serde_json::json;
-
 mod session_flow;
-
 macro_rules! refuses {
     ($server:ident, $method:ident, $arguments:expr, $message:ident) => {
         assert!($server
@@ -57,15 +54,23 @@ async fn mutation_tools_refuse(server: &FfmServer, message: &str) {
 #[tokio::test]
 async fn every_application_tool_requires_explicit_opt_in() {
     let root = tempfile::tempdir().unwrap();
-    let server = FfmServer::with_config(root.path().to_path_buf(), false, false);
+    let server = FfmServer::with_config(
+        root.path().to_path_buf(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     all_tools_refuse(&server, "FFM_MCP_ALLOW_APPLICATION=1").await;
 }
 
 #[tokio::test]
 async fn readonly_wins_even_when_application_flag_is_enabled() {
     let root = tempfile::tempdir().unwrap();
-    let mut server = FfmServer::with_config(root.path().to_path_buf(), true, false);
-    server.application_allowed = true;
+    let mut server = FfmServer::with_config(
+        root.path().to_path_buf(),
+        crate::WriteAccess::ReadOnly,
+        crate::KdbxAccess::Disabled,
+    );
+    server.enable_application_for_tests();
     all_tools_refuse(&server, "read-only mode").await;
     drop(server);
 }
@@ -74,8 +79,12 @@ async fn readonly_wins_even_when_application_flag_is_enabled() {
 async fn initial_path_must_still_be_inside_the_file_tool_root() {
     let root = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
-    let mut server = FfmServer::with_config(root.path().canonicalize().unwrap(), false, false);
-    server.application_allowed = true;
+    let mut server = FfmServer::with_config(
+        root.path().canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
+    server.enable_application_for_tests();
     let error = server
         .ffm_session_start(Parameters(
             serde_json::from_value(json!({"path":outside.path().display().to_string()})).unwrap(),
@@ -89,18 +98,27 @@ async fn initial_path_must_still_be_inside_the_file_tool_root() {
 #[tokio::test]
 async fn server_clones_share_the_same_session_registry() {
     let root = tempfile::tempdir().unwrap();
-    let server = FfmServer::with_config(root.path().to_path_buf(), false, false);
+    let server = FfmServer::with_config(
+        root.path().to_path_buf(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
     assert!(std::sync::Arc::ptr_eq(
-        &server.application,
-        &server.clone().application
+        &server.inner.application,
+        &server.clone().inner.application
     ));
+    assert!(std::sync::Arc::ptr_eq(&server.inner, &server.clone().inner));
 }
 
 #[tokio::test]
 async fn oversized_wait_and_input_are_refused_before_transport() {
     let root = tempfile::tempdir().unwrap();
-    let mut server = FfmServer::with_config(root.path().to_path_buf(), false, false);
-    server.application_allowed = true;
+    let mut server = FfmServer::with_config(
+        root.path().to_path_buf(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
+    server.enable_application_for_tests();
     let message = "at most 10000";
     refuses!(
         server,
@@ -137,10 +155,14 @@ fn failing_app_server(root: &std::path::Path) -> FfmServer {
     use crate::automation::SessionManager;
     use std::sync::Arc;
 
-    let mut server = FfmServer::with_config(root.canonicalize().unwrap(), false, false);
-    server.application_allowed = true;
-    server.application = Arc::new(SessionManager::with_launcher(Arc::new(FailingLauncher)));
-    server
+    let server = FfmServer::with_config(
+        root.canonicalize().unwrap(),
+        crate::WriteAccess::ReadWrite,
+        crate::KdbxAccess::Disabled,
+    );
+    server.with_application_manager(Arc::new(SessionManager::with_launcher(Arc::new(
+        FailingLauncher,
+    ))))
 }
 
 #[tokio::test]

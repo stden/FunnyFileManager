@@ -12,29 +12,20 @@ use keepass::config::KdfConfig;
 use keepass::{Database, DatabaseKey};
 use rmcp::handler::server::wrapper::Parameters;
 use std::fs::{self, File};
-use std::path::Path;
 use tempfile::TempDir;
 
 const VAULT_PASSWORD: &str = "guards-test-master-password";
 
-fn server_no_kdbx(dir: &TempDir) -> (FfmServer, PathBuf) {
+fn server_with(
+    dir: &TempDir,
+    write_access: WriteAccess,
+    kdbx_access: KdbxAccess,
+) -> (FfmServer, PathBuf) {
     let root = dir.path().canonicalize().expect("canonicalize temp dir");
-    (FfmServer::with_config(root.clone(), false, false), root)
-}
-
-fn server_kdbx(dir: &TempDir) -> (FfmServer, PathBuf) {
-    let root = dir.path().canonicalize().expect("canonicalize temp dir");
-    (FfmServer::with_config(root.clone(), false, true), root)
-}
-
-fn server_readonly(dir: &TempDir) -> (FfmServer, PathBuf) {
-    let root = dir.path().canonicalize().expect("canonicalize temp dir");
-    (FfmServer::with_config(root.clone(), true, false), root)
-}
-
-fn server_readonly_kdbx(dir: &TempDir) -> (FfmServer, PathBuf) {
-    let root = dir.path().canonicalize().expect("canonicalize temp dir");
-    (FfmServer::with_config(root.clone(), true, true), root)
+    (
+        FfmServer::with_config(root.clone(), write_access, kdbx_access),
+        root,
+    )
 }
 
 /// Create a minimal encrypted `KeePass` vault at `path` with a single password.
@@ -70,7 +61,7 @@ fn kdbx_params(path: &Path) -> KdbxParams {
 #[test]
 fn kbdx_is_blocked_when_ffm_mcp_allow_kdbx_is_absent() {
     let dir = TempDir::new().expect("temp dir");
-    let (server, root) = server_no_kdbx(&dir);
+    let (server, root) = server_with(&dir, WriteAccess::ReadWrite, KdbxAccess::Disabled);
     let vault = root.join("test.kdbx");
     create_cheap_vault(&vault);
 
@@ -89,7 +80,7 @@ fn kbdx_is_blocked_when_ffm_mcp_allow_kdbx_is_absent() {
 #[test]
 fn kbdx_is_allowed_when_ffm_mcp_allow_kdbx_is_set() {
     let dir = TempDir::new().expect("temp dir");
-    let (server, root) = server_kdbx(&dir);
+    let (server, root) = server_with(&dir, WriteAccess::ReadWrite, KdbxAccess::Enabled);
     let vault = root.join("test.kdbx");
     create_cheap_vault(&vault);
 
@@ -101,7 +92,7 @@ fn kbdx_is_allowed_when_ffm_mcp_allow_kdbx_is_set() {
 #[test]
 fn kbdx_is_allowed_in_readonly_mode_when_kdbx_allowed() {
     let dir = TempDir::new().expect("temp dir");
-    let (server, root) = server_readonly_kdbx(&dir);
+    let (server, root) = server_with(&dir, WriteAccess::ReadOnly, KdbxAccess::Enabled);
     let vault = root.join("test.kdbx");
     create_cheap_vault(&vault);
 
@@ -113,7 +104,7 @@ fn kbdx_is_allowed_in_readonly_mode_when_kdbx_allowed() {
 #[test]
 fn write_tool_is_blocked_in_readonly_mode() {
     let dir = TempDir::new().expect("temp dir");
-    let (server, root) = server_readonly(&dir);
+    let (server, root) = server_with(&dir, WriteAccess::ReadOnly, KdbxAccess::Disabled);
     let target = root.join("blocked.txt");
 
     let err = server
@@ -133,7 +124,7 @@ fn write_tool_is_blocked_in_readonly_mode() {
 #[test]
 fn read_tool_is_allowed_in_readonly_mode() {
     let dir = TempDir::new().expect("temp dir");
-    let (server, root) = server_readonly(&dir);
+    let (server, root) = server_with(&dir, WriteAccess::ReadOnly, KdbxAccess::Disabled);
     let readable = root.join("readable.txt");
     fs::write(&readable, "hello world").expect("create readable fixture");
     let path = readable.display().to_string();
@@ -164,9 +155,18 @@ fn read_tool_is_allowed_in_readonly_mode() {
 }
 
 #[test]
+fn typed_access_guards_refuse_disabled_capabilities() {
+    assert!(guards::require_application_allowed(ApplicationAccess::Enabled).is_ok());
+    assert!(guards::require_application_allowed(ApplicationAccess::Disabled).is_err());
+    assert_eq!(WriteAccess::default(), WriteAccess::ReadWrite);
+    assert_eq!(KdbxAccess::default(), KdbxAccess::Disabled);
+    assert_eq!(ApplicationAccess::default(), ApplicationAccess::Disabled);
+}
+
+#[test]
 fn dry_run_tools_work_in_readonly_mode() {
     let dir = TempDir::new().expect("temp dir");
-    let (server, root) = server_readonly(&dir);
+    let (server, root) = server_with(&dir, WriteAccess::ReadOnly, KdbxAccess::Disabled);
     fs::write(root.join("sample.txt"), "old content").expect("write fixture");
     let root_str = root.display().to_string();
 
