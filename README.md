@@ -2,6 +2,8 @@
 
 # 🗂️ FunnyFileManager (ffm)
 
+[Команды FFM и настройка SEO](docs/ffm-tools.md) · [Торренты и профилирование](docs/torrents.md)
+
 Far Manager interface implementation in Rust 🦀
 
 ## 📖 Description

@@ -61,9 +61,8 @@ class ProcessInterruptTests(unittest.TestCase):
 
     def test_installer_stops_registration_when_its_child_dies_of_sigint(self):
         result = subprocess.CompletedProcess(["installer-child"], -signal.SIGINT)
-        with patch.object(install_mcp.subprocess, "run", return_value=result):
-            with self.assertRaises(KeyboardInterrupt):
-                install_mcp.run_step(["installer-child"])
+        with patch.object(install_mcp.subprocess, "run", return_value=result), self.assertRaises(KeyboardInterrupt):
+            install_mcp.run_step(["installer-child"])
 
     def test_cli_interrupt_handlers_restore_the_default_signal_before_ending(self):
         entrypoints = {

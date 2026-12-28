@@ -18,11 +18,12 @@ pub(super) fn render(
 ) {
     let title = match form.target {
         Target::New => NEW_TITLE,
+        Target::Google => "Google Search Console - TXT",
         Target::Existing(_) => EDIT_TITLE,
     };
     let zone = format!("Zone: {}", form.zone.name);
     let record = match &form.target {
-        Target::New => String::new(),
+        Target::New | Target::Google => String::new(),
         Target::Existing(record) => format!("Record: {} ({})", record.name, record.kind),
     };
     let status = status(panel);

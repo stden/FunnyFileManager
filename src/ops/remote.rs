@@ -44,6 +44,16 @@ pub(crate) fn enqueue(
     }
 }
 
+pub(in crate::ops::remote) fn enqueue_quiet(
+    app: &mut App,
+    target: crate::models::remote_work::RemoteTarget,
+    task: crate::models::remote_work::RemoteTask,
+) {
+    if let Err(error) = app.remote_requests.queue(target, task) {
+        fail(app, &error.to_string());
+    }
+}
+
 /// Enter queues a directory listing or text download; the UI remains responsive.
 pub fn enter(app: &mut App) {
     match target(app) {

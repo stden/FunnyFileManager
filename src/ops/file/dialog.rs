@@ -170,7 +170,7 @@ fn copy_one(
 ) -> io::Result<Placed> {
     crate::progress::transfer_checkpoint()?;
     let (folder, name) = destination.for_source(source);
-    reject_transfer_into_itself(source, folder)?;
+    reject_transfer_into_itself(source, folder, settings.rules().links)?;
     fs::create_dir_all(folder).map_err(crate::utils::FailedAt::for_path(folder))?;
 
     let dest = folder.join(name);

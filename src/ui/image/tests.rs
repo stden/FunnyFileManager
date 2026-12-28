@@ -132,3 +132,27 @@ fn repeated_draws_do_not_enqueue_the_same_pending_image_again() {
     assert!(!pump(), "a repeated frame must not queue a second render");
     clear();
 }
+
+#[test]
+fn a_steady_picture_stays_on_screen_until_its_next_frame_is_ready() {
+    let area = Rect::new(0, 0, 30, 4);
+    let mut terminal = Terminal::new(TestBackend::new(30, 4)).expect("terminal");
+    let mut draw = |pixels: [u8; 4]| {
+        let next = image(1, 1, &pixels);
+        terminal
+            .draw(|frame| render(frame, area, &next, 1, (0, 0)))
+            .expect("draw");
+        row(&terminal, 0)
+    };
+    assert!(draw([255, 0, 0, 255]).contains("Preparing image"));
+    wait_for_protocol();
+    assert!(!draw([0, 255, 0, 255]).contains("Preparing image"));
+    let cell = &terminal.backend().buffer()[(0, 0)];
+    assert!([cell.fg, cell.bg].contains(&Color::Rgb(255, 0, 0)));
+    let mut held = false;
+    terminal
+        .draw(|frame| held = render_last(frame, area))
+        .expect("draw");
+    assert!(held, "the picture stays while the next file is read");
+    clear();
+}

@@ -122,3 +122,26 @@ fn an_unverified_replace_says_the_old_entry_is_gone() {
         "{command}"
     );
 }
+
+#[test]
+fn preflight_blocks_remove_when_batch_add_arg_has_cmd_metacharacters() {
+    let fixture = fixture();
+    let config = fixture.machine.home().join(".claude.json");
+    let before = serde_json::json!({"mcpServers": {"ffm-mcp": {
+        "type": "stdio", "command": "/old/ffm-mcp", "env": {"K": "a&b"}
+    }}});
+    fs::write(&config, before.to_string()).unwrap();
+    let bin = fixture.machine.home().join("cmdbin");
+    fs::create_dir(&bin).unwrap();
+    fs::write(bin.join("claude.cmd"), "").unwrap();
+    let mut host = fixture.host.clone();
+    host.search_path = vec![bin];
+    host.program_suffixes = vec![".cmd".to_owned()];
+    let reg = register(&host, &fixture.desired);
+    assert!(matches!(
+        reg.outcome,
+        Outcome::Failed(Failure::CliFailed { exit: None, .. })
+    ));
+    assert_eq!(fixture.machine.claude().calls(), []);
+    assert!(fs::read_to_string(&config).unwrap().contains("a&b"));
+}

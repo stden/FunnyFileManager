@@ -5,7 +5,7 @@ use crate::ops::mcp_install::{problem_section, survey};
 
 /// The server, the folder, and one line per client with its state at both
 /// scopes, in the words the Install MCP server dialog uses.
-pub(super) fn mcp_client_lines(host: &Host, folder: Option<ProjectDir>) -> Vec<String> {
+pub(in crate::ops) fn mcp_client_lines(host: &Host, folder: Option<ProjectDir>) -> Vec<String> {
     let everywhere = survey(host, Scope::AllProjects, folder.clone());
     let here = folder
         .is_some()

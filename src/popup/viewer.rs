@@ -13,15 +13,22 @@ use crate::scroll::Scrolled;
 use crate::scroll::WIDE_STEP;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+mod pictures;
+
 pub(super) fn process(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
     let command = resolve(&app.keymap.viewer, KeyEvent::new(code, modifiers));
+    let plain =
+        !modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
+    if plain && chat_key(app, code) {
+        return true;
+    }
+    if plain && pictures::key(app, code) {
+        return true;
+    }
     let Overlay::Viewer(viewer) = &mut app.overlay else {
         return false;
     };
-    if viewer.image.is_some()
-        && !modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER)
-        && image_key(viewer, code)
-    {
+    if plain && viewer.image.is_some() && image_key(viewer, code) {
         return true;
     }
     if let Some(command) = command {
@@ -30,6 +37,25 @@ pub(super) fn process(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> 
     true
 }
 
+fn chat_key(app: &mut App, code: KeyCode) -> bool {
+    use crate::models::{AiClient, Question, QuestionPurpose};
+    if !matches!(&app.overlay,Overlay::Viewer(v) if v.chat_controls) {
+        return false;
+    }
+    let purpose = match code {
+        KeyCode::F(5) => QuestionPurpose::ArchiveChats(AiClient::Codex),
+        KeyCode::F(6) => QuestionPurpose::ArchiveChats(AiClient::Gemini),
+        KeyCode::F(7) => QuestionPurpose::ArchiveChats(AiClient::Claude),
+        KeyCode::Char('1') => QuestionPurpose::ResetClient(AiClient::Codex),
+        KeyCode::Char('2') => QuestionPurpose::ResetClient(AiClient::Gemini),
+        KeyCode::Char('3') => QuestionPurpose::ResetClient(AiClient::Claude),
+        _ => return false,
+    };
+    let mut q = Question::new(purpose);
+    q.toggle();
+    app.set_overlay(Overlay::Question(q));
+    true
+}
 /// Execute a viewer command independently of its input binding.
 pub fn apply(app: &mut App, command: ViewerCommand) {
     let page = Viewer::page_for(app.viewport);

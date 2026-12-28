@@ -23,12 +23,17 @@ name = "ffm"
 path = "src/main.rs"
 
 [dependencies]
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+regex = "1.13.2"
+directories = "6.0.0"
+librqbit = { git = "https://github.com/stden/rqbit.git", rev = "f925f66251db3d39211c76d580e8e3a0444c4103", default-features = false, features = ["rust-tls", "disable-upload"] }
+scraper = { version = "0.24", default-features = false }
 portable-pty = "0.9.0"
 file-id = "0.2.3"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "query", "rustls"] }
 ratatui = "0.30.2"
 crossterm = { version = "0.29.0", features = ["serde"] }
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif"] }
 ratatui-image = { version = "12.0.0", default-features = false, features = ["crossterm"] }
 tempfile = "3.27.0"
 # Terminal *cell* widths. ratatui budgets each buffer row in cells, so the UI
@@ -119,7 +124,6 @@ tokio-postgres = "0.7.19"
 tokio-rustls = "0.26.6"
 
 [dev-dependencies]
-regex = "1.13.2"
 criterion = "0.8.2"
 cucumber = "0.23.0"
 futures = "0.3.34"
@@ -241,6 +245,10 @@ harness = false
 name = "event_throughput"
 harness = false
 
+[[bench]]
+name = "magnet"
+harness = false
+
 # Local builds prioritize compilation speed. Matching dev/test settings lets
 # Cargo reuse dependency artifacts between building, checking and testing.
 # Production optimization remains explicit via --release.
@@ -328,6 +336,12 @@ unnameable_types = "warn"
 unused_qualifications = "warn"
 redundant_imports = "warn"
 elided_lifetimes_in_paths = "warn"
+ambiguous_negative_literals = "warn"
+closure_returning_async_block = "warn"
+impl_trait_redundant_captures = "warn"
+ffi_unwind_calls = "warn"
+missing_abi = "warn"
+noop_method_call = "warn"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
@@ -395,6 +409,21 @@ needless_raw_strings = "warn"
 unnecessary_self_imports = "warn"
 redundant_type_annotations = "warn"
 deref_by_slicing = "warn"
+format_push_string = "warn"
+mixed_read_write_in_expression = "warn"
+fn_to_numeric_cast_any = "warn"
+empty_structs_with_brackets = "warn"
+unneeded_field_pattern = "warn"
+pathbuf_init_then_push = "warn"
+string_lit_chars_any = "warn"
+non_zero_suggestions = "warn"
+map_with_unused_argument_over_ranges = "warn"
+as_underscore = "warn"
+as_pointer_underscore = "warn"
+cloned_ref_to_slice_refs = "warn"
+precedence_bits = "warn"
+doc_include_without_cfg = "warn"
+suspicious_operation_groupings = "warn"
 # Manifest hygiene: no `*` versions, no `no-`, `with-` or `use-` feature names.
 wildcard_dependencies = "warn"
 negative_feature_names = "warn"
@@ -412,6 +441,11 @@ missing_errors_doc = "allow"
 missing_const_for_fn = "allow"
 # Nursery style lint that fights `match` / `if let` readability.
 option_if_let_else = "allow"
+
+[lints.rustdoc]
+# Keep public documentation free of broken links, bare URLs, malformed HTML/Markdown,
+# unescaped backticks, private doc-tests, and missing crate-level docs.
+all = { level = "warn", priority = -1 }
 
 # System calls std does not wrap. rustix covers the ones with a safe API
 # (uids, access checks, statvfs, process groups, signals, renice, pidfds, and
@@ -435,6 +469,13 @@ signal-hook = "0.4.6"
 # run the binary on, without an `unsafe` block in the test.
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { version = "1.1.6", features = ["process", "pty", "termios"] }
+
+# macOS has no OpenSSL of its own, so the build would link the copy that
+# Homebrew installed on this computer, and the program would start only on Macs
+# that have the same one. Compiled in, it needs nothing but the system. Linux
+# distributions ship OpenSSL and update it; Windows uses its own cryptography.
+[target.'cfg(target_os = "macos")'.dependencies]
+ssh2 = { version = "0.9.7", features = ["vendored-openssl"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = [

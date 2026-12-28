@@ -24,6 +24,16 @@ pub(super) fn click_more_row(overlay: &mut Overlay, index: usize) -> Option<KeyE
             menu.cursor = index;
             return Some(KeyCode::Enter.into());
         }
+        Overlay::WinBottlenecks(dialog) => super::super::win_bottlenecks::click_row(dialog, index),
+        Overlay::WinFoss(dialog) => return super::super::win_foss::click_row(dialog, index),
+        Overlay::WinOpt(dialog) => super::super::win_bottlenecks::click_win_opt_row(dialog, index),
+        _ => return click_tail_row(overlay, index),
+    }
+    None
+}
+
+fn click_tail_row(overlay: &mut Overlay, index: usize) -> Option<KeyEvent> {
+    match overlay {
         Overlay::FolderShortcuts(dialog) => return click_shortcut_row(dialog, index),
         Overlay::Attributes(dialog) => click_attributes_row(dialog, index),
         Overlay::McpInstall(dialog) => click_mcp_install_row(dialog, index),
@@ -31,12 +41,17 @@ pub(super) fn click_more_row(overlay: &mut Overlay, index: usize) -> Option<KeyE
         Overlay::Duplicates(dialog) => click_duplicates_row(dialog, index),
         Overlay::SessionEdit(dialog) => click_session_edit_row(dialog, index),
         Overlay::DiskCleanup(dialog) => click_disk_cleanup_row(dialog, index),
-        Overlay::WinOpt(dialog) => click_win_opt_row(dialog, index),
         Overlay::MaskPrompt(prompt) if index == 1 => prompt.focus_cancel(false),
         Overlay::ApplyCommand(prompt) if index == 1 => prompt.focus_cancel(false),
         Overlay::Describe(prompt) if index == 1 => prompt.focus_cancel(false),
         Overlay::InputPrompt(prompt) if index == 1 && prompt.on_cancel() => {
             prompt.toggle_button();
+        }
+        Overlay::Holiday(_) => {
+            return ['1', '2', '3', '4', '5']
+                .get(index)
+                .copied()
+                .map(|c| KeyCode::Char(c).into())
         }
         _ => {}
     }
@@ -180,17 +195,4 @@ fn click_disk_cleanup_row(dialog: &mut DiskCleanupDialog, index: usize) {
     }
     dialog.field = CleanupField::Item(index);
     candidate.toggle_checked();
-}
-
-fn click_win_opt_row(dialog: &mut crate::models::WinOptDialog, index: usize) {
-    if !matches!(dialog.mode, crate::models::win_opt::WinOptMode::Checklist) {
-        return;
-    }
-    if let Some((idx, item)) = index
-        .checked_sub(3)
-        .and_then(|idx| dialog.rows.get_mut(idx).map(|item| (idx, item)))
-    {
-        dialog.field = crate::models::win_opt::WinOptField::Item(idx);
-        item.toggle_checked();
-    }
 }

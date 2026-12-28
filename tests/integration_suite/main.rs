@@ -17,6 +17,7 @@ mod handlers_mutation_tests;
 mod increased_coverage_test;
 mod integration_test;
 mod keymap_golden_test;
+mod macos_libraries_test;
 mod matching_test;
 mod models_mutation_tests;
 mod mutation_tests;

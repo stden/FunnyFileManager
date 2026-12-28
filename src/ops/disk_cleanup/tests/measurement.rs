@@ -81,8 +81,18 @@ fn opening_resolves_relative_candidates_against_the_active_panel() {
     let Overlay::DiskCleanup(dialog) = &app.overlay else {
         panic!("cleanup")
     };
-    assert_eq!(dialog.candidates[0].path, temp.path().join("target"));
+    let expected_root = crate::path_display::normalize(temp.path().canonicalize().unwrap());
+    assert_eq!(dialog.candidates[0].path, expected_root.join("target"));
     assert_eq!(dialog.candidates[0].size(), Some(FileSize::from_bytes(5)));
     assert!(dialog.candidates[0].exists());
     assert!(!dialog.candidates[0].is_checked());
+
+    let dotdot = temp.path().join("target").join("..").join("target");
+    let mut uncanon = super::dialog(vec![candidate("Cargo", std::path::Path::new("build"))]);
+    fs::write(temp.path().join("target/build"), b"build").unwrap();
+    super::super::measure(&mut uncanon, &dotdot);
+    assert_eq!(
+        uncanon.candidates[0].path,
+        expected_root.join("target/build")
+    );
 }

@@ -40,6 +40,16 @@ With the variable unset the test returns without starting a server; when
 enabled, missing tools or a server that cannot start fail the test. Those CI
 jobs install OpenSSH Server and create `/run/sshd` explicitly.
 
+`FFM_TEST_SFTP_DOCKER=1` enables the tests that need a whole server: they build
+a small OpenSSH image, start it on a loopback port and remove it afterwards. They
+log in with a password, a key file and an SSH agent, and freeze the container to
+prove that a server that stops answering ends in an error. They need `docker`,
+`ssh-keygen`, `ssh-agent` and `ssh-add`, and work on Linux and macOS:
+
+```sh
+FFM_TEST_SFTP_DOCKER=1 cargo test --lib remote::sftp::tests_docker
+```
+
 The shared lint gate checks formatting in all three Rust packages, then
 runs Clippy with `--all-targets -- -D warnings` for the root's default features,
 all features, and `--no-default-features --features test-helpers`. It also
@@ -48,8 +58,8 @@ interactions, and the built-in highlighter without the optional Colorer adapter.
 It runs the architecture contracts (module boundaries, the unsafe allowlist,
 file limits), then the strict production Rust/Python coverage gate. CI's `lint`
 job runs each non-coverage subcommand (`fmt`, `spelling`, `markdown`,
-`complexity`, `duplication`, and `clippy`, which ends with `architecture`),
-then `self-test`, scratch-file detection, `mypy`, `cargo doc` (`-D warnings`),
+`complexity`, `duplication`, `clippy` which ends with `architecture`, and `doc`),
+then `self-test`, scratch-file detection, `mypy`,
 and MSRV consistency (`Cargo.toml` `rust-version` vs `rust-toolchain.toml`),
 leaving 100% coverage to the parallel `Tests & Coverage` job.
 The self-test can also run directly as
@@ -74,6 +84,7 @@ every crate enables these reliability families at `warn`, which the gate's
 | Unsafe hygiene      | `undocumented_unsafe_blocks` (`deny`), `multiple_unsafe_ops_per_block`, `unnecessary_safety_comment`, `unnecessary_safety_doc`, `allow_attributes_without_reason`                                                                                                                                                                                                                                                                    | One unsafe operation per documented block; no stale SAFETY notes; every `#[allow]` and `#[expect]` says why                                                     |
 | Guards              | `mem_forget`, `rc_buffer`, `rc_mutex`, `clone_on_ref_ptr`, `mutex_atomic`, `mutex_integer`, `lossy_float_literal`, `float_cmp_const`, `empty_drop`, `verbose_file_reads`, `str_to_string`, `string_add`, `infinite_loop`, `large_include_file`, `get_unwrap`, `try_err`, `rest_pat_in_fully_bound_structs`, `mod_module_files`, `needless_raw_strings`, `unnecessary_self_imports`, `redundant_type_annotations`, `deref_by_slicing` | Leaks, shared-state and float traps, wasted allocations; `name.rs` over `name/mod.rs`                                                                           |
 | Cargo               | `wildcard_dependencies`, `negative_feature_names`, `redundant_feature_names`                                                                                                                                                                                                                                                                                                                                                         | `*` versions, `no-`/`with-`/`use-` feature names                                                                                                                |
+| Rustdoc             | `all` (`[lints.rustdoc]`)                                                                                                                                                                                                                                                                                                                                                                                                            | Broken intra-doc links, bare URLs, malformed HTML/Markdown tables, unescaped backticks, private doc-tests, missing crate-level docs                             |
 
 `mcp/` forbids `unsafe_code`, which already rejects every unsafe block and
 unsafe attribute, so it leaves out `undocumented_unsafe_blocks`,
@@ -98,7 +109,7 @@ already do.
 
 `scripts/test_lint_policy.py` (run by `./ffm.py lint self-test`) fails when a
 manifest drifts from this policy, and proves each family live: throwaway
-crates under `target/` copy each manifest's `[lints]` tables, Clippy must
+crates under `target/` copy each manifest's `[lints]` tables, Clippy and rustdoc must
 reject one negative fixture per family (`scripts/tests/fixtures/lint_policy/`)
 with exactly its codes, and must accept test code that uses the allowances.
 
@@ -254,21 +265,21 @@ weekly (Monday 04:23 UTC) and on demand (`workflow_dispatch`). A pull request
 keeps only its newest run; a run on `main` is never cancelled, so a red job
 stays red on the commit that broke it.
 
-| Job                         | Runner                                     | What it runs                                                                                                                                                                                        |
-| --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Resolve Cargo.lock          | ubuntu-26.04                               | `cargo generate-lockfile` for the application and `colorer-sys`; uploads the `cargo-lock` artifact every job below except `MCP Server` and `macOS` downloads                                        |
-| Lint                        | ubuntu-26.04                               | Non-coverage `ffm.py lint` steps (`fmt`, `spelling`, `markdown`, `complexity`, `duplication`, `clippy`/`architecture`), `self-test`, scratch check, `mypy`, `cargo doc -D warnings`, and MSRV check |
-| Tests & Coverage            | ubuntu-26.04                               | `ffm.py coverage` with `FFM_TEST_SFTP_SERVER=1` and PostgreSQL (`100%` line + `>= 95%` Rust region gate); uploads JSON/LCOV, TUI transcripts and UI SVGs                                            |
-| BDD (s3 feature)            | ubuntu-24.04, ubuntu-26.04, windows-2025   | The `s3` unit tests, then the `bdd` and `bdd_ru` suites                                                                                                                                             |
-| Windows                     | windows-2025                               | `python scripts/coverage.py --rust` (`FFM_COVERAGE_SUITES=root-all,mcp-all,colorer-sys-all`) with PostgreSQL; uploads JSON/LCOV, TUI transcripts and UI SVGs                                        |
-| Windows Clippy (root + MCP) | windows-2025                               | `cargo clippy --all-targets --features test-helpers -- -D warnings` on root and `cargo clippy --all-targets -- -D warnings` in `mcp/`                                                               |
-| MCP application sessions    | ubuntu-24.04, ubuntu-26.04, windows-2025   | Builds `ffm` and `ffm-mcp`, then runs ignored `mcp/tests/application_sessions.rs` across the process boundary                                                                                       |
-| MCP Server                  | ubuntu-26.04                               | MCP all-feature unit, integration and custom BDD tests; `coverage` checks MCP coverage and `lint` checks its format/Clippy                                                                          |
-| Colorer feature             | ubuntu-26.04                               | Builds the pinned native engine and schemes, then Clippy and `scripts/coverage.py --rust` (`colorer-sys-all,root-all`) with SFTP/PostgreSQL; uploads JSON/LCOV                                      |
-| Dependencies (cargo-deny)   | ubuntu-26.04                               | `cargo deny --locked` for the application, MCP and `colorer-sys`                                                                                                                                    |
-| macOS (clippy + tests)      | macos-26                                   | `cargo clippy --all-targets --features test-helpers -- -D warnings` and `cargo test --locked --features test-helpers`                                                                               |
-| Release binary size budget  | ubuntu-26.04                               | Builds `--release` `ffm` and `ffm-mcp` and fails if `ffm > 25 MiB` or `ffm-mcp > 15 MiB`                                                                                                            |
-| Mutation testing            | ubuntu-26.04, four shards, non-`push` runs | `cargo mutants --in-diff` for the application, changed `src/s3` code, and MCP, judged by `scripts/mutants_verdict.py`                                                                               |
+| Job                         | Runner                                     | What it runs                                                                                                                                                                      |
+| --------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resolve Cargo.lock          | ubuntu-26.04                               | `cargo generate-lockfile` for the application and `colorer-sys`; uploads the `cargo-lock` artifact every job below except `MCP Server` and `macOS` downloads                      |
+| Lint                        | ubuntu-26.04                               | Non-coverage `ffm.py lint` steps (`fmt`, `spelling`, `markdown`, `complexity`, `duplication`, `clippy`/`architecture`, `doc`), `self-test`, scratch check, `mypy`, and MSRV check |
+| Tests & Coverage            | ubuntu-26.04                               | `ffm.py coverage` with `FFM_TEST_SFTP_SERVER=1` and PostgreSQL (`100%` line + `>= 95%` Rust region gate); uploads JSON/LCOV, TUI transcripts and UI SVGs                          |
+| BDD (s3 feature)            | ubuntu-24.04, ubuntu-26.04, windows-2025   | The `s3` unit tests, then the `bdd` and `bdd_ru` suites                                                                                                                           |
+| Windows                     | windows-2025                               | `python scripts/coverage.py --rust` (`FFM_COVERAGE_SUITES=root-all,mcp-all,colorer-sys-all`) with PostgreSQL; uploads JSON/LCOV, TUI transcripts and UI SVGs                      |
+| Windows Clippy (root + MCP) | windows-2025                               | `cargo clippy --all-targets --features test-helpers -- -D warnings` on root and `cargo clippy --all-targets -- -D warnings` in `mcp/`                                             |
+| MCP application sessions    | ubuntu-24.04, ubuntu-26.04, windows-2025   | Builds `ffm` and `ffm-mcp`, then runs ignored `mcp/tests/application_sessions.rs` across the process boundary                                                                     |
+| MCP Server                  | ubuntu-26.04                               | MCP all-feature unit, integration and custom BDD tests; `coverage` checks MCP coverage and `lint` checks its format/Clippy                                                        |
+| Colorer feature             | ubuntu-26.04                               | Builds the pinned native engine and schemes, then Clippy and `scripts/coverage.py --rust` (`colorer-sys-all,root-all`) with SFTP/PostgreSQL; uploads JSON/LCOV                    |
+| Dependencies (cargo-deny)   | ubuntu-26.04                               | `cargo deny --locked` for the application, MCP and `colorer-sys`                                                                                                                  |
+| macOS (clippy + tests)      | macos-26                                   | `cargo clippy --all-targets --features test-helpers -- -D warnings` and `cargo test --locked --features test-helpers`                                                             |
+| Release binary size budget  | ubuntu-26.04                               | Builds `--release` `ffm` and `ffm-mcp` and fails if `ffm > 25 MiB` or `ffm-mcp > 15 MiB`                                                                                          |
+| Mutation testing            | ubuntu-26.04, four shards, non-`push` runs | `cargo mutants --in-diff` for the application, changed `src/s3` code, and MCP, judged by `scripts/mutants_verdict.py`                                                             |
 
 Nothing an unchanged commit depends on floats. Each input is pinned in one
 place and bumped on purpose, in its own commit:

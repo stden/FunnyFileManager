@@ -49,6 +49,27 @@ fn load_image(world: &mut BehaviorWorld) {
     }
 }
 
+#[when("the gallery finishes loading")]
+fn load_gallery(world: &mut BehaviorWorld) {
+    let case = world.case();
+    let mut jobs = ImagePreviewJobs::default();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while gallery_loading(&case.app) {
+        jobs.refresh(&mut case.app);
+        assert!(Instant::now() < deadline, "the gallery did not finish");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    case.paint();
+}
+
+fn gallery_loading(app: &App) -> bool {
+    let gallery = app.get_viewer().and_then(|viewer| viewer.gallery.as_ref());
+    let tiles = gallery.expect("an open gallery").tiles();
+    !tiles
+        .iter()
+        .all(|tile| matches!(tile, ImageState::Ready(_)))
+}
+
 fn image_finished(app: &App) -> bool {
     let state = match &app.overlay {
         Overlay::Viewer(viewer) => viewer.image.as_ref(),

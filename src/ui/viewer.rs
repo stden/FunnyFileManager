@@ -109,7 +109,8 @@ fn bar_row(viewer: &Viewer, width: Cells, clock: &str, page: usize) -> String {
     let (left, right) = match &viewer.source {
         ViewSource::File(file) => {
             let right = file_fields(viewer, file, clock, page);
-            let raw = crate::path_display::label(&file.path);
+            let shown = viewer.gallery.as_ref().map(|gallery| gallery.current().0);
+            let raw = crate::path_display::label(shown.unwrap_or(&file.path));
             let path = crate::ui::printable_name(&raw);
             (
                 tail_cells(&path, width.saturating_sub(Cells::of(&right))),
@@ -133,21 +134,30 @@ fn bar_row(viewer: &Viewer, width: Cells, clock: &str, page: usize) -> String {
     fit_name(&format!("{left}{gap}{right}"), width)
 }
 
+/// The fields of an image, or of the gallery over it.
+fn image_fields(viewer: &Viewer, clock: &str) -> Option<String> {
+    if let Some(gallery) = &viewer.gallery {
+        let (_, number, count) = gallery.current();
+        return Some(format!("│Gallery│{number}/{count}│{clock}"));
+    }
+    Some(match viewer.image.as_ref()? {
+        ImageState::Ready(image) => format!(
+            "│{}│{}×{}│{} bytes│{}x│{clock}",
+            image.format(),
+            image.width(),
+            image.height(),
+            image.size(),
+            viewer.image_zoom
+        ),
+        ImageState::Pending | ImageState::Loading(_) => format!("│Loading image…│{clock}"),
+        ImageState::Failed(_) => format!("│Image unavailable│{clock}"),
+    })
+}
+
 /// Far's fields for a file, flush right on the status line.
 fn file_fields(viewer: &Viewer, file: &ViewedFile, clock: &str, page: usize) -> String {
-    if let Some(image) = &viewer.image {
-        return match image {
-            ImageState::Ready(image) => format!(
-                "│{}│{}×{}│{} bytes│{}x│{clock}",
-                image.format(),
-                image.width(),
-                image.height(),
-                image.size(),
-                viewer.image_zoom
-            ),
-            ImageState::Pending | ImageState::Loading(_) => format!("│Loading image…│{clock}"),
-            ImageState::Failed(_) => format!("│Image unavailable│{clock}"),
-        };
+    if let Some(fields) = image_fields(viewer, clock) {
+        return fields;
     }
     let mode = match viewer.mode {
         ViewerMode::Text => "t",

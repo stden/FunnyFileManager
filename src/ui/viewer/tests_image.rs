@@ -52,6 +52,23 @@ fn narrow_image_guide_remains_useful_and_text_viewer_has_no_image_footer() {
 }
 
 #[test]
+fn the_gallery_names_its_picture_and_its_keys_at_every_width() {
+    let mut viewer = Viewer::image("b.png".into());
+    let paths = vec!["a.png".into(), "b.png".into()];
+    viewer.gallery = crate::models::Gallery::new(paths, "b.png".as_ref());
+    let bar = bar_row(&viewer, Cells::columns(60), "12:34", 20);
+    assert!(bar.contains("b.png"), "{bar}");
+    assert!(bar.contains("Gallery│2/2"), "{bar}");
+    let mut app = tests::app_with(viewer);
+    for (width, keys) in [(80, "Arrows Select"), (20, "Enter Open Esc")] {
+        let terminal = tests::draw(&mut app, width, 12);
+        let footer = tests::row_text(&terminal, 11);
+        assert!(footer.contains(keys), "{width}: {footer}");
+    }
+    crate::ui::image::clear();
+}
+
+#[test]
 fn loading_and_failed_images_render_a_clear_message() {
     let mut viewer = Viewer::image("image.png".into());
     viewer.image = Some(ImageState::Loading(7));

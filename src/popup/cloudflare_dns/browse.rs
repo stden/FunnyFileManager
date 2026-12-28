@@ -28,6 +28,7 @@ pub(super) fn process(
         },
         KeyCode::Char(ch) if typed(modifiers) => match ch.to_ascii_lowercase() {
             'a' => ops::add_host(panel),
+            'g' => ops::google(panel),
             'r' => ops::reload(panel),
             _ => {}
         },

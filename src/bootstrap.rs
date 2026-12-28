@@ -96,11 +96,8 @@ fn run_session(
 /// live input gets.
 fn install_hosts(app: &mut App, input: &Input) {
     if matches!(input, Input::Live(_)) {
-        // The terminal's image setting is not visible to child processes.
-        let setting = std::env::var("FFM_IMAGE_PROTOCOL").unwrap_or_default();
-        crate::ui::image::set_mode(crate::image_render::Mode::from_setting(&setting));
-        crate::ops::network_drives::start();
-        crate::complete::execs::warm();
+        background::install_live(app);
+        crate::recording::listen();
     }
     app.clipboard
         .install(input.clipboard(Box::new(crate::clipboard::SystemClipboard::with_stdout())));

@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import fetch_far_manager_docs as fetcher  # noqa: E402
+import fetch_far_manager_docs as fetcher
 
 
 class FetchDocsTests(unittest.TestCase):

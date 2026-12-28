@@ -22,11 +22,11 @@ from pathlib import Path
 # `python3 -P` or PYTHONSAFEPATH=1 leave this file's directory out, and no
 # other module of those names may stand in.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lint_policy import UNSAFE  # noqa: E402
-from lint_policy_checker import policy_violations  # noqa: E402
-from lint_policy_clippy import FIXTURES, OUTPUT, ROOT, check_negatives, check_positives  # noqa: E402
-from lint_policy_fixtures import NEGATIVES  # noqa: E402
-from lint_policy_mutations import MUTATIONS  # noqa: E402
+from lint_policy import UNSAFE
+from lint_policy_checker import policy_violations
+from lint_policy_clippy import FIXTURES, OUTPUT, ROOT, check_negatives, check_positives
+from lint_policy_fixtures import NEGATIVES
+from lint_policy_mutations import MUTATIONS
 
 MANIFESTS = {
     "tui": ROOT / "Cargo.toml",

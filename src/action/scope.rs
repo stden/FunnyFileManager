@@ -70,6 +70,7 @@ pub const fn menu_scope(command: MenuCommand) -> ActionScope {
         | MenuCommand::StartSpooler
         | MenuCommand::WindowsOptimizations
         | MenuCommand::WindowsBottlenecks
+        | MenuCommand::WindowsFoss
         | MenuCommand::CloudflareDns
         | MenuCommand::LanguageServers
         | MenuCommand::DatabaseExplorer
@@ -87,6 +88,7 @@ pub const fn menu_scope(command: MenuCommand) -> ActionScope {
         | MenuCommand::JiraIssues
         | MenuCommand::McpServices
         | MenuCommand::AiAssistant
+        | MenuCommand::HolidayEffects
         | MenuCommand::Settings(_)
         | MenuCommand::SaveSetup => ActionScope::Program,
         // Open-ended on purpose, and on the safe side: Compare and the user

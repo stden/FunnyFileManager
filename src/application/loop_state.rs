@@ -14,6 +14,7 @@ use crate::diagnostics::log_action;
 use crate::models::App;
 
 mod background;
+mod holiday;
 
 pub(super) struct LoopState {
     clicks: crate::mouse::PanelClicks,
@@ -28,6 +29,7 @@ pub(super) struct LoopState {
     usage: super::token_usage_jobs::UsageJobs,
     things: super::things_jobs::ThingsJobs,
     maintenance: super::maintenance_jobs::MaintenanceJobs,
+    holiday: holiday::HolidayTicker,
     services: super::service_jobs::ServiceJobs,
     #[cfg(unix)]
     space: super::space_analysis_jobs::SpaceJobs,
@@ -54,6 +56,7 @@ impl LoopState {
             usage: super::token_usage_jobs::UsageJobs::default(),
             things: super::things_jobs::ThingsJobs::default(),
             maintenance: super::maintenance_jobs::MaintenanceJobs::default(),
+            holiday: holiday::HolidayTicker::default(),
             services: super::service_jobs::ServiceJobs::default(),
             #[cfg(unix)]
             space: super::space_analysis_jobs::SpaceJobs::default(),

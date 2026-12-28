@@ -43,7 +43,10 @@ fn commit(
         return Err(RemoteError::Conflict);
     }
     if let Some(mode) = facts.mode {
-        fs.chmod(temporary, mode)?;
+        match fs.chmod(temporary, mode) {
+            Ok(()) | Err(RemoteError::Unsupported(_)) => {}
+            Err(error) => return Err(error),
+        }
     }
     fs.replace_file(temporary, path)
 }

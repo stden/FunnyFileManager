@@ -57,9 +57,9 @@ class CheckerFailureTests(unittest.TestCase):
         with (
             patch.object(format_markdown.subprocess, "run", side_effect=PermissionError("denied")),
             redirect_stderr(output),
+            self.assertRaises(SystemExit) as stopped,
         ):
-            with self.assertRaises(SystemExit) as stopped:
-                format_markdown.markdown_names()
+            format_markdown.markdown_names()
         self.assertEqual(stopped.exception.code, 2)
         self.assertIn("git ls-files could not run: denied", output.getvalue())
 

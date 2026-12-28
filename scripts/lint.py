@@ -2,14 +2,17 @@
 """Run the Rust linter gate used by CI, pre-commit, and `./ffm.py lint`.
 
 Usage:
-  scripts/lint.py              # fmt + spelling + markdown + complexity + duplication + clippy + coverage
+  scripts/lint.py              # fmt + spelling + markdown + complexity + duplication + config + clippy + doc + coverage
   scripts/lint.py fmt          # format check only
   scripts/lint.py complexity   # Python scripts' cyclomatic complexity and nesting
   scripts/lint.py duplication  # no block of 10+ lines repeated in Rust or Python
+  scripts/lint.py config       # valid TOML and JSON configuration files (scripts/lint_config.py)
+  scripts/lint.py python       # Python lint and type check (ruff + mypy)
   scripts/lint.py spelling     # typos over every text file (typos.toml)
   scripts/lint.py markdown     # Markdown tables aligned, trailing spaces gone (format_markdown.py --check)
   scripts/lint.py clippy       # clippy and architecture (all targets, all features, fallback)
   scripts/lint.py clippy-fast  # clippy all targets (default features)
+  scripts/lint.py doc          # rustdoc across all crates (no broken links or doc warnings)
   scripts/lint.py fix          # auto-format (cargo fmt, then Markdown), then full clippy gate
   scripts/lint.py self-test    # spell check, script unit tests, readability limits, lint policy
   scripts/lint.py architecture # dependency ownership, layering, unsafe allowlist, file limits
@@ -29,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # pre_commit_hook.py, cargo_preflight.py and coverage.py reach the step
 # runner, has_crate and ROOT through lint.
-from lint_checks import (  # noqa: E402, F401
+from lint_checks import (  # noqa: F401
     format_crates,
     format_markdown_files,
     has_crate,
@@ -38,15 +41,17 @@ from lint_checks import (  # noqa: E402, F401
     run_clippy,
     run_clippy_matrix,
     run_coverage,
+    run_doc,
+    run_python,
     run_spelling,
     self_test_spelling,
 )
-from lint_steps import ROOT, exit_with, run, use_utf8_output  # noqa: E402
+from lint_steps import ROOT, exit_with, run, use_utf8_output
 
 PREFLIGHT = ROOT / "scripts/cargo_preflight.py"
 HELP_WORDS = ("-h", "--help", "help")
 # Modes that build nothing, so they skip the compiler-wrapper preflight.
-PREFLIGHT_FREE = ("fmt", "spelling", "markdown", "complexity", "duplication")
+PREFLIGHT_FREE = ("fmt", "spelling", "markdown", "complexity", "duplication", "config", "python")
 
 
 def lint_all():
@@ -55,14 +60,26 @@ def lint_all():
     format_markdown_files(check=True)
     lint_complexity()
     lint_duplication()
+    lint_config()
     run_clippy_matrix()
+    run_doc()
     run_coverage()
-    print("✓ lint OK (fmt + spelling + markdown + complexity + duplication + clippy + coverage)")
+    print("✓ lint OK (fmt + spelling + markdown + complexity + duplication + config + clippy + doc + coverage)")
 
 
 def lint_duplication():
     # Copied code drifts: a fix lands in one copy and not the other.
     run([python(), "scripts/lint_duplication.py"])
+
+
+def lint_config():
+    # Reject invalid TOML or JSON before Cargo, CI, or runtime loaders parse it.
+    run([python(), "scripts/lint_config.py"])
+
+
+def lint_python():
+    run_python()
+    print("✓ python OK")
 
 
 def lint_complexity():
@@ -95,12 +112,18 @@ def lint_clippy_fast():
     print("✓ clippy OK (default features)")
 
 
+def lint_doc():
+    run_doc()
+    print("✓ doc OK")
+
+
 def lint_fix():
     format_crates(check=False)
     format_markdown_files(check=False)
     run_clippy_matrix()
+    run_doc()
     run_coverage()
-    print("✓ lint OK after format (fmt + markdown + clippy + coverage)")
+    print("✓ lint OK after format (fmt + markdown + clippy + doc + coverage)")
 
 
 def self_test():
@@ -122,8 +145,11 @@ MODES = {
     "markdown": lint_markdown,
     "complexity": lint_complexity,
     "duplication": lint_duplication,
+    "config": lint_config,
+    "python": lint_python,
     "clippy": lint_clippy,
     "clippy-fast": lint_clippy_fast,
+    "doc": lint_doc,
     "fix": lint_fix,
     "self-test": self_test,
     "architecture": run_architecture,

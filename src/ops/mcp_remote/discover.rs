@@ -7,7 +7,14 @@ use std::path::PathBuf;
 use crate::mcp_clients::{Host, CLIENTS};
 use crate::mcp_remote::config;
 use crate::ops::mcp_install::survey::{config_path, user_config, Target};
-use crate::values::mcp_remote::{HttpMcpServer, McpAccess};
+use crate::values::mcp_remote::{HttpMcpServer, McpAccess, TlsEnvOverride};
+
+/// Process-level MCP discovery overrides parsed from environment variables.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LiveOverrides {
+    pub extra_configs: Option<String>,
+    pub tls: TlsEnvOverride,
+}
 
 /// Discover Streamable HTTP MCP services configured for the active session.
 #[must_use]
@@ -16,17 +23,17 @@ pub fn discover_for(
     access: McpAccess,
     active_dir: &Path,
     yaml_path: Option<&Path>,
-    extra_env: Option<&str>,
-    tls_env_override: Option<bool>,
+    overrides: &LiveOverrides,
 ) -> Vec<HttpMcpServer> {
-    let mut candidates = Vec::new();
+    let mut user_paths = Vec::new();
+    let mut project_paths = Vec::new();
     let folder = crate::mcp_clients::ProjectDir::new(active_dir.to_path_buf());
     for client in &CLIENTS {
         if let Ok(path) = user_config(host, client) {
-            candidates.push(path);
+            user_paths.push(path);
         }
         if let Some(dir) = folder.as_ref() {
-            candidates.extend(config_path(host, client, Target::CurrentFolder(dir)).ok());
+            project_paths.extend(config_path(host, client, Target::CurrentFolder(dir)).ok());
         }
     }
     let resolved_yaml = yaml_path.map(Path::to_path_buf).or_else(|| {
@@ -35,29 +42,28 @@ pub fn discover_for(
             .flatten()
             .map(|dir| dir.join(crate::config::document::FILE_NAME))
     });
-    config::discover(
-        &candidates,
+    config::discover_scoped(
+        &user_paths,
+        &project_paths,
         resolved_yaml.as_deref(),
-        extra_env,
-        tls_env_override,
+        overrides.extra_configs.as_deref(),
+        overrides.tls,
     )
 }
 
 /// Collect live process overrides only when `McpAccess::Network` is enabled.
 #[must_use]
-pub fn live_overrides(access: McpAccess) -> (Option<String>, Option<bool>) {
+pub fn live_overrides(access: McpAccess) -> LiveOverrides {
     if access != McpAccess::Network {
-        return (None, None);
+        return LiveOverrides::default();
     }
-    let extra = std::env::var("FFM_MCP_CONFIGS").ok();
-    let tls = std::env::var("FFM_MCP_TLS_VERIFY").ok().and_then(|v| {
-        match v.trim().to_ascii_lowercase().as_str() {
-            "0" | "false" | "no" | "off" => Some(false),
-            "1" | "true" | "yes" | "on" => Some(true),
-            _ => None,
-        }
-    });
-    (extra, tls)
+    let extra_configs = std::env::var("FFM_MCP_CONFIGS").ok();
+    let tls = std::env::var("FFM_MCP_TLS_VERIFY")
+        .ok()
+        .map_or(TlsEnvOverride::Inherit, |v| {
+            TlsEnvOverride::from_env_value(&v)
+        });
+    LiveOverrides { extra_configs, tls }
 }
 
 #[cfg(test)]

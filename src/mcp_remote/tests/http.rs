@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::super::client::validate_https_url;
 use super::super::*;
-use crate::values::mcp_remote::HttpMcpServer;
+use crate::values::mcp_remote::{HttpMcpServer, TlsPolicy};
 
 fn spawn_sequence(
     replies: Vec<(&'static str, &'static str, Option<&'static str>)>,
@@ -51,7 +51,7 @@ fn http_rpc_transport_round_trips_loopback() {
         name: "svc".into(),
         url,
         headers,
-        tls_verify: true,
+        tls: TlsPolicy::Verify { ca_cert: None },
         ..HttpMcpServer::default()
     };
     let mut tr =
@@ -88,7 +88,9 @@ fn validate_https_and_execute_reject_bad_configs_and_missing_ca() {
     let bad = HttpMcpServer {
         name: "svc".into(),
         url: "https://mcp.example.test/svc".into(),
-        ca_cert: Some("/nonexistent/ca.pem".into()),
+        tls: TlsPolicy::Verify {
+            ca_cert: Some("/nonexistent/ca.pem".into()),
+        },
         ..HttpMcpServer::default()
     };
     let reply = execute(McpRequest::ListTools(bad));
@@ -116,7 +118,7 @@ fn http_rpc_transport_builds_from_server_and_formats_call_body() {
     let ok_srv = HttpMcpServer {
         name: "svc".into(),
         url: "https://mcp.example.test/svc".into(),
-        tls_verify: true,
+        tls: TlsPolicy::Verify { ca_cert: None },
         ..HttpMcpServer::default()
     };
     assert!(HttpRpcTransport::from_server(&ok_srv).is_ok());
@@ -170,7 +172,7 @@ fn execute_builds_transport_and_reaches_local_https_socket() {
     let server = HttpMcpServer {
         name: "svc".into(),
         url: format!("https://{addr}/mcp"),
-        tls_verify: false,
+        tls: TlsPolicy::Insecure,
         ..HttpMcpServer::default()
     };
     let reply = execute(McpRequest::ListTools(server));

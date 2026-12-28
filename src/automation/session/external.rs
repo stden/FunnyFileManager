@@ -18,6 +18,8 @@ pub(super) fn snapshot(host: &HeadlessHost) -> Value {
         "width": size.width, "height": size.height})
 }
 
+const MAX_INPUT_CHUNK: usize = 8192;
+
 pub(super) fn input(host: &HeadlessHost, events: Vec<Event>) -> io::Result<()> {
     for event in events {
         match event {
@@ -25,15 +27,29 @@ pub(super) fn input(host: &HeadlessHost, events: Vec<Event>) -> io::Result<()> {
                 host.key(key)?;
             }
             Event::Paste(text) => {
-                host.input(&text)?;
+                send_chunked_input(host, &text)?;
             }
             Event::Mouse(mouse) => {
-                host.input(&mouse_sequence(mouse))?;
+                send_chunked_input(host, &mouse_sequence(mouse))?;
             }
             Event::FocusGained | Event::FocusLost | Event::Resize(_, _) => {}
         }
     }
     Ok(())
+}
+
+fn send_chunked_input(host: &HeadlessHost, mut text: &str) -> io::Result<()> {
+    while let Some((chunk, rest)) = next_input_chunk(text) {
+        host.input(chunk)?;
+        text = rest;
+    }
+    host.input(text)?;
+    Ok(())
+}
+
+/// Splits off the largest whole-character prefix that fits one input write.
+fn next_input_chunk(text: &str) -> Option<(&str, &str)> {
+    (text.len() > MAX_INPUT_CHUNK).then(|| text.split_at(text.floor_char_boundary(MAX_INPUT_CHUNK)))
 }
 
 fn mouse_sequence(mouse: MouseEvent) -> String {

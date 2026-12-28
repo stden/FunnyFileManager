@@ -3,7 +3,8 @@
 use std::io;
 
 use crate::models::win_bottlenecks::{
-    BottleneckField, BottleneckFinding, BottleneckMode, WinBottlenecksDialog,
+    BottleneckField, BottleneckFinding, BottleneckMode, Elevation, FocusDirection,
+    WinBottlenecksDialog,
 };
 use crate::models::{App, Confirm, Overlay};
 use crate::status::Status;
@@ -19,6 +20,8 @@ mod parse;
 mod parse_helpers;
 #[cfg(any(windows, test))]
 mod temp_clean;
+#[cfg(any(windows, test))]
+mod types;
 
 pub use apply::{confirm_fix, confirm_fix_with};
 
@@ -29,7 +32,7 @@ pub fn open(app: &mut App) -> io::Result<()> {
         open_with(
             app,
             backend::probe_all(&backend::run_system),
-            crate::platform::is_elevated(),
+            Elevation::from_elevated(crate::platform::is_elevated()),
         );
         Ok(())
     }
@@ -42,9 +45,9 @@ pub fn open(app: &mut App) -> io::Result<()> {
     }
 }
 
-/// Opens the bottleneck panel with pre-collected findings and privilege flag.
-pub fn open_with(app: &mut App, findings: Vec<BottleneckFinding>, elevated: bool) {
-    let dialog = WinBottlenecksDialog::from_findings(findings, elevated);
+/// Opens the bottleneck panel with pre-collected findings and privilege state.
+pub fn open_with(app: &mut App, findings: Vec<BottleneckFinding>, elevation: Elevation) {
+    let dialog = WinBottlenecksDialog::from_findings(findings, elevation);
     app.set_status(Status::CommandOutput(dialog.summary.clone()));
     app.set_overlay(Overlay::WinBottlenecks(Box::new(dialog)));
 }
@@ -92,16 +95,16 @@ pub fn toggle_and_advance(app: &mut App) {
     if let Some(dialog) = dialog_mut(app) {
         if matches!(dialog.mode, BottleneckMode::List) {
             dialog.toggle_focused();
-            dialog.advance_field(true);
+            dialog.advance_field(FocusDirection::Forward);
         }
     }
 }
 
 /// Moves focus forward or backward within the bottleneck list.
-pub fn move_focus(app: &mut App, forward: bool) {
+pub fn move_focus(app: &mut App, direction: FocusDirection) {
     if let Some(dialog) = dialog_mut(app) {
         if matches!(dialog.mode, BottleneckMode::List) {
-            dialog.advance_field(forward);
+            dialog.advance_field(direction);
         }
     }
 }

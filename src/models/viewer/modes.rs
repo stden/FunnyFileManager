@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use crate::encoding::{is_binary, TextEncoding};
 use crate::scroll::{ScrollLeft, Scrolled};
 
+use super::types::{ByteOffset, TabWidth};
 use super::{backing, window, FileSize, ViewSource, ViewedFile, Viewer, ViewerMode};
 
 impl Viewer {
@@ -19,8 +20,9 @@ impl Viewer {
         } else {
             ViewerMode::Text
         };
-        let reader = window::WindowedFile::new(file, size);
-        let (state, lines) = backing::WindowedState::new(reader, tab_size, mode, encoding, 24)?;
+        let reader = window::WindowedFile::new(file, ByteOffset::new(size));
+        let (state, lines) =
+            backing::WindowedState::new(reader, TabWidth::from_raw(tab_size), mode, encoding, 24)?;
         let src = ViewSource::File(ViewedFile {
             path,
             size: FileSize::from_bytes(size),

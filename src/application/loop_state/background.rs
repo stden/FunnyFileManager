@@ -35,5 +35,8 @@ impl LoopState {
             self.redraw = Redraw::Needed;
         }
         self.redraw = self.redraw.or(self.images.refresh(app));
+        self.redraw = self
+            .redraw
+            .or(self.holiday.pump(app, std::time::Instant::now()));
     }
 }

@@ -2,7 +2,7 @@
 
 mod catalog;
 
-pub use catalog::{BottleneckId, BottleneckSeverity};
+pub use catalog::{BottleneckId, BottleneckSeverity, Elevation, FocusDirection};
 
 use super::Confirm;
 
@@ -45,17 +45,17 @@ pub struct WinBottlenecksDialog {
     pub findings: Vec<BottleneckFinding>,
     pub field: BottleneckField,
     pub mode: BottleneckMode,
-    pub elevated: bool,
+    pub elevation: Elevation,
     pub summary: String,
 }
 
 impl WinBottlenecksDialog {
     /// Builds the dialog from initial scan findings, auto-selecting fixable non-admin issues.
     #[must_use]
-    pub fn from_findings(mut findings: Vec<BottleneckFinding>, elevated: bool) -> Self {
+    pub fn from_findings(mut findings: Vec<BottleneckFinding>, elevation: Elevation) -> Self {
         for finding in &mut findings {
-            finding.checked =
-                finding.severity.is_issue() && (!finding.id.requires_admin() || elevated);
+            finding.checked = finding.severity.is_issue()
+                && (!finding.id.requires_admin() || elevation.is_admin());
         }
         let summary = build_summary(&findings);
         let field = first_field(findings.len());
@@ -63,7 +63,7 @@ impl WinBottlenecksDialog {
             findings,
             field,
             mode: BottleneckMode::List,
-            elevated,
+            elevation,
             summary,
         }
     }
@@ -80,6 +80,11 @@ impl WinBottlenecksDialog {
         }
         self.summary = build_summary(&next);
         self.findings = next;
+        if let BottleneckField::Item(index) = self.field {
+            if index >= self.findings.len() {
+                self.field = last_item_or(self.findings.len(), BottleneckField::SelectIssues);
+            }
+        }
     }
 
     /// Identifiers of all checked bottleneck rows in display order.
@@ -117,25 +122,27 @@ impl WinBottlenecksDialog {
     }
 
     /// Moves focus forward or backward across findings and action buttons.
-    pub fn advance_field(&mut self, forward: bool) {
+    pub fn advance_field(&mut self, direction: FocusDirection) {
         let count = self.findings.len();
-        self.field = match (self.field, forward) {
-            (BottleneckField::Item(i), true) if i + 1 < count => BottleneckField::Item(i + 1),
-            (BottleneckField::Item(_), true) | (BottleneckField::FixSelected, false) => {
+        self.field = match (self.field, direction) {
+            (BottleneckField::Item(i), FocusDirection::Forward) if i + 1 < count => {
+                BottleneckField::Item(i + 1)
+            }
+            (BottleneckField::Item(_), FocusDirection::Forward)
+            | (BottleneckField::FixSelected, FocusDirection::Backward) => {
                 BottleneckField::SelectIssues
             }
-            (BottleneckField::SelectIssues, true) | (BottleneckField::Rescan, false) => {
-                BottleneckField::FixSelected
+            (BottleneckField::SelectIssues, FocusDirection::Forward)
+            | (BottleneckField::Rescan, FocusDirection::Backward) => BottleneckField::FixSelected,
+            (BottleneckField::FixSelected, FocusDirection::Forward)
+            | (BottleneckField::Close, FocusDirection::Backward) => BottleneckField::Rescan,
+            (BottleneckField::Rescan, FocusDirection::Forward)
+            | (BottleneckField::Item(0), FocusDirection::Backward) => BottleneckField::Close,
+            (BottleneckField::Close, FocusDirection::Forward) => first_field(count),
+            (BottleneckField::SelectIssues, FocusDirection::Backward) => {
+                last_item_or(count, BottleneckField::Close)
             }
-            (BottleneckField::FixSelected, true) | (BottleneckField::Close, false) => {
-                BottleneckField::Rescan
-            }
-            (BottleneckField::Rescan, true) | (BottleneckField::Item(0), false) => {
-                BottleneckField::Close
-            }
-            (BottleneckField::Close, true) => first_field(count),
-            (BottleneckField::SelectIssues, false) => last_item_or(count, BottleneckField::Close),
-            (BottleneckField::Item(i), false) => BottleneckField::Item(i - 1),
+            (BottleneckField::Item(i), FocusDirection::Backward) => BottleneckField::Item(i - 1),
         };
     }
 }

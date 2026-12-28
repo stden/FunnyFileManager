@@ -4,13 +4,14 @@ use crate::command::language::SettingsPage;
 use std::{io, path::PathBuf};
 
 mod dir_size;
-mod image;
+pub mod image;
 mod mcp_status;
 
 use crate::fileload::{open_regular_with_metadata, read_for_text_ui, Loaded};
 use crate::models::{App, Overlay, Viewer};
 use crate::status::Status;
-use mcp_status::{mcp_client_lines, remote_http_lines};
+pub(super) use mcp_status::mcp_client_lines;
+use mcp_status::remote_http_lines;
 
 // The tool list comes from the MCP server crate verbatim.
 //

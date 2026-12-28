@@ -22,7 +22,14 @@ COMMON_NEGATIVES = {
     "unnecessary_wraps": {"clippy::unnecessary_wraps"},
     "readability": {f"clippy::{lint}" for lint in READABILITY},
     # One fixture per reliability family.
-    "rust_guards": {"keyword_idents_2024", "non_ascii_idents", "unused_import_braces"},
+    "rust_guards": {
+        "ambiguous_negative_literals",
+        "keyword_idents_2024",
+        "missing_abi",
+        "non_ascii_idents",
+        "noop_method_call",
+        "unused_import_braces",
+    },
     "rust_idioms": {"elided_lifetimes_in_paths", "let_underscore_drop", "unused_qualifications"},
     "production_panics": {
         "clippy::unwrap_used",
@@ -39,15 +46,31 @@ COMMON_NEGATIVES = {
     },
     "safety_notes": {f"clippy::{lint}" for lint in SAFETY_NOTES},
     "guards": {
-        "clippy::mem_forget",
         "clippy::clone_on_ref_ptr",
+        "clippy::cloned_ref_to_slice_refs",
         "clippy::empty_drop",
+        "clippy::empty_structs_with_brackets",
+        "clippy::format_push_string",
+        "clippy::map_with_unused_argument_over_ranges",
+        "clippy::mem_forget",
+        "clippy::pathbuf_init_then_push",
+        "clippy::precedence_bits",
         "clippy::str_to_string",
+        "clippy::string_lit_chars_any",
+        "clippy::suspicious_operation_groupings",
     },
     MANIFEST_FIXTURE: {"clippy::negative_feature_names", "clippy::redundant_feature_names"},
 }
 UNSAFE_OPS_NEGATIVE = {
     "unsafe_ops": {"clippy::multiple_unsafe_ops_per_block", "unsafe_attr_outside_unsafe"},
+}
+RUSTDOC_NEGATIVES = {
+    "rustdoc_guards": {
+        "rustdoc::bare_urls",
+        "rustdoc::broken_intra_doc_links",
+        "rustdoc::invalid_html_tags",
+        "rustdoc::unescaped_backticks",
+    },
 }
 # One crate (one Cargo run) per set. The E0453 hard error stops compilation
 # before Clippy's late lints, so the forbid proof gets a crate of its own.
@@ -60,10 +83,12 @@ NEGATIVES = {
             "unsafe_op_in_unsafe_fn": {UNSAFE_OP},
             **UNSAFE_OPS_NEGATIVE,
         },
+        "rustdoc": RUSTDOC_NEGATIVES,
     },
     "mcp": {
         "negative": {**COMMON_NEGATIVES, "unsafe_block": {"unsafe_code"}},
         "forbid": {"allowed_unsafe": {"E0453", "unsafe_code"}},
+        "rustdoc": RUSTDOC_NEGATIVES,
     },
     "colorer": {
         "negative": {
@@ -73,6 +98,7 @@ NEGATIVES = {
             "missing_safety_doc": {"clippy::missing_safety_doc"},
             **UNSAFE_OPS_NEGATIVE,
         },
+        "rustdoc": RUSTDOC_NEGATIVES,
     },
 }
 POSITIVES = {

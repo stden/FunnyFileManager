@@ -104,9 +104,8 @@ class CommandTests(unittest.TestCase):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 write_lf(root / name, "# a\n")
             stderr = io.StringIO()
-            with patch.object(formatter, "ROOT", root), patch("subprocess.run", side_effect=FileNotFoundError):
-                with redirect_stderr(stderr):
-                    self.assertEqual(formatter.markdown_files(), [root / "docs" / "a.md"])
+            with patch.object(formatter, "ROOT", root), patch("subprocess.run", side_effect=FileNotFoundError), redirect_stderr(stderr):
+                self.assertEqual(formatter.markdown_files(), [root / "docs" / "a.md"])
         self.assertIn("walking the tree", stderr.getvalue())
 
     def test_the_formatter_runs_as_a_program(self):
@@ -121,8 +120,7 @@ class CommandTests(unittest.TestCase):
     def test_a_failing_git_ls_files_exits_2_and_names_the_git_error(self):
         failure = subprocess.CalledProcessError(128, ["git", "ls-files"], stderr=b"fatal: not a git repository\n")
         stderr = io.StringIO()
-        with patch("subprocess.run", side_effect=failure), redirect_stderr(stderr):
-            with self.assertRaises(SystemExit) as caught:
-                formatter.markdown_files()
+        with patch("subprocess.run", side_effect=failure), redirect_stderr(stderr), self.assertRaises(SystemExit) as caught:
+            formatter.markdown_files()
         self.assertEqual(caught.exception.code, 2)
         self.assertIn("fatal: not a git repository", stderr.getvalue())

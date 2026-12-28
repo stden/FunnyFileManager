@@ -85,6 +85,11 @@ pub(super) const KEYLESS: Group<Action> = Group {
         )
         .note(Ffm, "Find and fix Windows performance bottlenecks"),
         #[cfg(windows)]
+        row("windows_foss", Menu(MenuCommand::WindowsFoss), &[]).note(
+            Ffm,
+            "List installed Windows apps and OpenSource replacements",
+        ),
+        #[cfg(windows)]
         row("start_spooler", Menu(MenuCommand::StartSpooler), &[])
             .note(Ffm, "Start the local Print Spooler"),
         row("disk_cleanup", Menu(MenuCommand::DiskCleanup), &[])
@@ -109,6 +114,8 @@ pub(super) const KEYLESS: Group<Action> = Group {
             .note(Ffm, "Browse Streamable HTTP MCP services and tools"),
         row("ai_assistant", Menu(MenuCommand::AiAssistant), &[])
             .note(Ffm, "Open the AI assistant (Anthropic, OpenAI, Codex)"),
+        row("holiday_effects", Menu(MenuCommand::HolidayEffects), &[])
+            .note(Ffm, "Christmas & New Year festive effects studio"),
     ],
 };
 

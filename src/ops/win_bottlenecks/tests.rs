@@ -1,7 +1,7 @@
 //! Purpose: Unit tests for the Windows Performance Bottlenecks operations.
 
 use super::*;
-use crate::models::win_bottlenecks::{BottleneckId, BottleneckSeverity};
+use crate::models::win_bottlenecks::{BottleneckId, BottleneckSeverity, Elevation, FocusDirection};
 
 fn test_app() -> App {
     App::new().expect("app")
@@ -33,7 +33,7 @@ fn sample_findings() -> Vec<BottleneckFinding> {
 #[test]
 fn open_rescan_and_select_issues_update_dialog_and_status() {
     let mut app = test_app();
-    open_with(&mut app, sample_findings(), false);
+    open_with(&mut app, sample_findings(), Elevation::Standard);
     assert_eq!(
         app.status_text(),
         "3 bottleneck(s) found (1 critical, 2 warning)"
@@ -53,7 +53,7 @@ fn open_rescan_and_select_issues_update_dialog_and_status() {
     });
     assert_eq!(app.status_text(), "No bottlenecks detected");
 
-    open_with(&mut app, sample_findings(), false);
+    open_with(&mut app, sample_findings(), Elevation::Standard);
     select_issues(&mut app);
     assert_eq!(app.status_text(), "Selected 3 bottleneck(s) to fix");
 }
@@ -61,7 +61,7 @@ fn open_rescan_and_select_issues_update_dialog_and_status() {
 #[test]
 fn confirm_fix_reports_admin_hint_on_permission_error() {
     let mut app = test_app();
-    open_with(&mut app, sample_findings(), false);
+    open_with(&mut app, sample_findings(), Elevation::Standard);
     select_issues(&mut app);
     request_fix(&mut app);
     assert!(matches!(
@@ -98,7 +98,7 @@ fn deny_admin(id: BottleneckId) -> io::Result<()> {
 #[test]
 fn answer_no_dismiss_and_cancel_close_cleanly() {
     let mut app = test_app();
-    open_with(&mut app, sample_findings(), true);
+    open_with(&mut app, sample_findings(), Elevation::Administrator);
     request_fix(&mut app);
     dismiss_confirm(&mut app);
     assert!(matches!(
@@ -128,14 +128,14 @@ fn answer_no_dismiss_and_cancel_close_cleanly() {
 #[test]
 fn empty_selection_refuses_confirm_and_focus_helpers_work() {
     let mut app = test_app();
-    open_with(&mut app, Vec::new(), false);
+    open_with(&mut app, Vec::new(), Elevation::Standard);
     request_fix(&mut app);
     assert_eq!(app.status_text(), "No bottlenecks selected");
 
-    open_with(&mut app, sample_findings(), false);
+    open_with(&mut app, sample_findings(), Elevation::Standard);
     space_checked(&mut app);
     toggle_and_advance(&mut app);
-    move_focus(&mut app, true);
+    move_focus(&mut app, FocusDirection::Forward);
     assert!(matches!(
         current_state(&app),
         Some((BottleneckMode::List, BottleneckField::Item(2)))

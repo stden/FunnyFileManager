@@ -70,9 +70,8 @@ class DuplicationTests(unittest.TestCase):
                 self.assertEqual(lint_duplication.tracked_sources(), [rust, python])
 
     def test_an_explicit_missing_source_still_raises(self):
-        with TemporaryDirectory() as directory:
-            with self.assertRaises(FileNotFoundError):
-                lint_duplication.main([str(Path(directory) / "missing.rs")])
+        with TemporaryDirectory() as directory, self.assertRaises(FileNotFoundError):
+            lint_duplication.main([str(Path(directory) / "missing.rs")])
 
     def test_the_repository_has_no_copied_block(self):
         self.assertEqual(lint_duplication.main([]), 0)

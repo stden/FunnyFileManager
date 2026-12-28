@@ -24,6 +24,7 @@ pub enum FormField {
 pub enum Target {
     /// A host being added: the form creates an `A` record.
     New,
+    Google,
     Existing(Record),
 }
 
@@ -72,6 +73,7 @@ impl RecordForm {
     fn fields(&self) -> &'static [FormField] {
         match self.target {
             Target::New => &NEW_FIELDS,
+            Target::Google => &[FormField::Content],
             Target::Existing(_) => &EXISTING_FIELDS,
         }
     }

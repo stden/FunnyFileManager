@@ -61,8 +61,8 @@ from pathlib import Path
 # `python3 -P` or PYTHONSAFEPATH=1 leave this file's directory out, and no
 # other module of those names may stand in.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from k9s_eks_aws import add_context, list_clusters  # noqa: E402
-from k9s_eks_shell import (  # noqa: E402
+from k9s_eks_aws import add_context, list_clusters
+from k9s_eks_shell import (
     KILLED_BY_SIGPIPE,
     USAGE_ERROR,
     fail,

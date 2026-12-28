@@ -1,7 +1,7 @@
 //! Win32 Windows Event Log (`wevtapi`) reader for recent System warnings and errors.
 
 use std::io;
-use std::ptr::{null, null_mut};
+use std::ptr::null;
 
 use windows_sys::Win32::Foundation::{GetLastError, ERROR_NO_MORE_ITEMS};
 use windows_sys::Win32::System::EventLog::{
@@ -12,7 +12,7 @@ use windows_sys::Win32::System::EventLog::{
 mod parse;
 
 use super::nul_terminated;
-use parse::{decode_nul_wide, extract_provider};
+use parse::{collect_batches, extract_provider, read_wide_output};
 
 /// Raw Event Log XML document paired with its optional formatted message.
 pub struct RawEvent {
@@ -42,7 +42,10 @@ pub fn query_system_events(limit: usize) -> io::Result<Vec<RawEvent>> {
 }
 
 #[allow(unsafe_code, reason = "Windows Event Log has no Rust std API")]
-fn query_events(channel: &str, filter: &str, limit: usize) -> io::Result<Vec<RawEvent>> {
+pub fn query_events(channel: &str, filter: &str, limit: usize) -> io::Result<Vec<RawEvent>> {
+    if limit == 0 {
+        return Ok(Vec::new());
+    }
     let channel = nul_terminated(channel.as_ref())?;
     let query_text = nul_terminated(filter.as_ref())?;
     let flags = EvtQueryChannelPath | EvtQueryReverseDirection;
@@ -55,9 +58,20 @@ fn query_events(channel: &str, filter: &str, limit: usize) -> io::Result<Vec<Raw
     read_event_batch(raw_query, limit)
 }
 
-#[allow(unsafe_code, reason = "EvtNext fills caller-provided EVT_HANDLE slice")]
 fn read_event_batch(query: EVT_HANDLE, limit: usize) -> io::Result<Vec<RawEvent>> {
-    let mut events = vec![0_isize; limit];
+    if limit == 0 {
+        return Ok(Vec::new());
+    }
+    collect_batches(
+        limit,
+        |chunk| next_event_handles(query, chunk),
+        |handle| render_raw_event(handle).ok(),
+    )
+}
+
+#[allow(unsafe_code, reason = "EvtNext fills caller-provided EVT_HANDLE slice")]
+fn next_event_handles(query: EVT_HANDLE, want: usize) -> io::Result<Vec<EventHandle>> {
+    let mut events = vec![0_isize; want];
     let capacity = u32::try_from(events.len()).map_err(io::Error::other)?;
     let mut count: u32 = 0;
     // SAFETY: `events` holds `capacity` writable `EVT_HANDLE` slots.
@@ -79,8 +93,7 @@ fn read_event_batch(query: EVT_HANDLE, limit: usize) -> io::Result<Vec<RawEvent>
         return Err(io::Error::last_os_error());
     }
     let taken = usize::try_from(count).unwrap_or(0).min(events.len());
-    let handles: Vec<EventHandle> = events.into_iter().take(taken).map(EventHandle).collect();
-    handles.iter().map(render_raw_event).collect()
+    Ok(events.into_iter().take(taken).map(EventHandle).collect())
 }
 
 fn render_raw_event(event: &EventHandle) -> io::Result<RawEvent> {
@@ -165,24 +178,6 @@ fn read_formatted_message(meta: EVT_HANDLE, event: EVT_HANDLE) -> String {
         format_msg_call(meta, event, chars, buffer, size)
     })
     .unwrap_or_default()
-}
-
-// EvtRender reports bytes, and EvtFormatMessage reports UTF-16 code units.
-fn read_wide_output(
-    units_per_word: u32,
-    mut read: impl FnMut(u32, *mut u16, &mut u32) -> bool,
-) -> io::Result<String> {
-    let mut size = 0;
-    read(0, null_mut(), &mut size);
-    if size == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    let words = usize::try_from(size.div_ceil(units_per_word)).map_err(io::Error::other)?;
-    let mut buffer = vec![0_u16; words];
-    if !read(size, buffer.as_mut_ptr(), &mut size) {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(decode_nul_wide(&buffer))
 }
 
 #[cfg(test)]

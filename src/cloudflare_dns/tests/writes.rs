@@ -69,6 +69,7 @@ fn a_patch_never_names_the_type_or_the_name() {
 #[test]
 fn a_create_sends_the_type_name_content_ttl_and_proxy() {
     let new = NewRecord {
+        kind: crate::values::cloudflare_dns::CreateKind::Address,
         zone: zone(),
         name: "host".to_owned(),
         content: "203.0.113.5".to_owned(),
@@ -100,6 +101,7 @@ fn applying_a_create_sends_one_post_to_the_zone() {
     });
     let mut fake = Fake::answering([Ok(answer)]);
     let change = Change::Create(NewRecord {
+        kind: crate::values::cloudflare_dns::CreateKind::Address,
         zone: zone(),
         name: "host".to_owned(),
         content: "203.0.113.5".to_owned(),

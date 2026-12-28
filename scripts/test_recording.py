@@ -21,12 +21,11 @@ class RecordingLauncherTests(unittest.TestCase):
                 (ROOT / "src/recording/replay.py").read_text(encoding="utf-8")
                 + "\n" + "\n".join("# FFM " + json.dumps(row) for row in rows), encoding="utf-8"
             )
-            with patch("sys.argv", [str(script), "replacement ffm"]):
-                with patch("subprocess.run") as execute:
-                    execute.side_effect = lambda args, **kwargs: self.check_call(args, kwargs, rows)
-                    code = compile(script.read_text(encoding="utf-8"), str(ROOT / "src/recording/replay.py"), "exec")
-                    exec(code, {"__file__": str(script), "__name__": "__main__"})
-                    execute.assert_called_once()
+            with patch("sys.argv", [str(script), "replacement ffm"]), patch("subprocess.run") as execute:
+                execute.side_effect = lambda args, **kwargs: self.check_call(args, kwargs, rows)
+                code = compile(script.read_text(encoding="utf-8"), str(ROOT / "src/recording/replay.py"), "exec")
+                exec(code, {"__file__": str(script), "__name__": "__main__"})
+                execute.assert_called_once()
 
     def check_call(self, args, kwargs, expected):
         self.assertEqual(args[:2], ["replacement ffm", "--replay"])

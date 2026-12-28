@@ -158,6 +158,8 @@ pub enum Overlay {
     DiskCleanup(Box<super::DiskCleanupDialog>),
     WinOpt(Box<super::WinOptDialog>),
     WinBottlenecks(Box<super::WinBottlenecksDialog>),
+    WinFoss(Box<super::WinFossDialog>),
+    Holiday(Box<super::HolidayDialog>),
 
     /// Enter on a `.kdbx` file: the unlock prompt, then the entry browser.
     /// Wrapped in [`KdbxOverlay`](crate::models::KdbxOverlay) because this

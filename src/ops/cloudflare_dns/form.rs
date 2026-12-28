@@ -26,7 +26,7 @@ pub fn review(panel: &mut CloudflareDnsPanel) {
     let View::Edit(form) = &panel.view else {
         return;
     };
-    match change_of(form) {
+    match change_of(form).and_then(|change| super::verification::unique(panel, change)) {
         Ok(change) => {
             let form = form.clone();
             panel.view = View::Confirm(form, Box::new(change));
@@ -95,22 +95,28 @@ pub(super) fn refused(panel: &mut CloudflareDnsPanel, error: &CloudflareError) {
     panel.status = error.message();
 }
 
+fn address(
+    form: &RecordForm,
+    ttl: crate::models::cloudflare_dns::Ttl,
+) -> Result<Change, CloudflareError> {
+    let name = cloudflare::record_name(&form.name)?;
+    let content = cloudflare::content("A", &form.content)?;
+    cloudflare::proxy("A", form.proxy)?;
+    Ok(Change::Create(NewRecord {
+        kind: crate::values::cloudflare_dns::CreateKind::Address,
+        zone: form.zone.clone(),
+        name,
+        content,
+        ttl,
+        proxy: form.proxy,
+    }))
+}
 /// The change the form asks for, once every value is checked.
 fn change_of(form: &RecordForm) -> Result<Change, CloudflareError> {
     let ttl = cloudflare::ttl(&form.ttl)?;
     match &form.target {
-        Target::New => {
-            let name = cloudflare::record_name(&form.name)?;
-            let content = cloudflare::content("A", &form.content)?;
-            cloudflare::proxy("A", form.proxy)?;
-            Ok(Change::Create(NewRecord {
-                zone: form.zone.clone(),
-                name,
-                content,
-                ttl,
-                proxy: form.proxy,
-            }))
-        }
+        Target::Google => super::verification::change(form),
+        Target::New => address(form, ttl),
         Target::Existing(record) => {
             let content = cloudflare::content(&record.kind, &form.content)?;
             cloudflare::proxy(&record.kind, form.proxy)?;

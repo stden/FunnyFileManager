@@ -11,7 +11,7 @@ from ffm_case import LauncherTest, status
 from lint_case import ALL_LINES
 
 # The checks that ./ffm.py lint names in its gate label and in its help: those lint.py reports running.
-LINT_CHECKS = "fmt + spelling + markdown + complexity + duplication + clippy + coverage"
+LINT_CHECKS = "fmt + spelling + markdown + complexity + duplication + config + clippy + doc + coverage"
 
 
 class TestCommandTests(LauncherTest):
@@ -111,7 +111,7 @@ class LintTests(LauncherTest):
         # "--" goes on to lint.py as the mode, which lint.py refuses.
         modes = (
             ([], "all"), ([""], "all"), (["fmt"], "fmt"), (["clippy-fast", "extra"], "clippy-fast"),
-            (["--"], "--"), (["--", "fmt"], "--"),
+            (["doc"], "doc"), (["--"], "--"), (["--", "fmt"], "--"),
         )
         for args, mode in modes:
             with self.subTest(args=args):

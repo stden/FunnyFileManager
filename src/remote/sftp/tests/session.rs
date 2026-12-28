@@ -63,6 +63,7 @@ static FAKE_CLIENT_OPS: ClientOps<FakeSession, FakeKnownHosts, FakeBackend, Fake
     check_port: |k, _, _, _| k.check,
     auth_password: |_, _, _| Ok(()),
     auth_pubkey_file: |_, _, _, _, _| Ok(()),
+    check_agent: || Ok(()),
     auth_agent: |_, _| Ok(()),
     authenticated: |s| s.authed,
     open_sftp: |s| {
@@ -83,7 +84,7 @@ fn loopback_stream() -> TcpStream {
     stream
 }
 
-fn fixture_session(auth: Auth) -> Session {
+pub(super) fn fixture_session(auth: Auth) -> Session {
     let mut s = Session::new(
         Protocol::Sftp,
         HostName::new("127.0.0.1").expect("host"),
@@ -94,7 +95,7 @@ fn fixture_session(auth: Auth) -> Session {
     s
 }
 
-fn restore_env(name: &str, previous: Option<std::ffi::OsString>) {
+pub(super) fn restore_env(name: &str, previous: Option<std::ffi::OsString>) {
     match previous {
         Some(v) => std::env::set_var(name, v),
         None => std::env::remove_var(name),
@@ -158,12 +159,24 @@ fn authenticate_and_verify_host_cover_unencrypted_keys_and_bad_known_hosts() {
 
 #[test]
 fn real_ssh2_session_rejects_unconnected_password_agent_and_short_known_hosts() {
+    // The developer's own agent is not asked: it may wait for a person.
+    let _lock = crate::test_support::env_lock();
+    let agent = std::env::var_os("SSH_AUTH_SOCK");
+    std::env::set_var("SSH_AUTH_SOCK", "/nonexistent/ffm-test-agent");
     let mut real = ssh2::Session::new().expect("ssh2 session");
-    real.set_tcp_stream(loopback_stream());
+    let listener = TcpListener::bind(("127.0.0.1", 0)).expect("listener");
+    let stream = TcpStream::connect(listener.local_addr().expect("addr")).expect("connect");
+    let _silent = listener.accept().expect("accept");
+    real.set_timeout(200);
+    real.set_tcp_stream(stream);
+    // libssh2 learns its socket from the handshake only. Without one it uses
+    // descriptor 0, and a standard input that is a socket is read forever.
+    assert!((SSH2_CLIENT_OPS.handshake)(&mut real).is_err());
     for auth in [Auth::Password, Auth::Agent] {
         let s = fixture_session(auth);
         assert!(authenticate(&SSH2_CLIENT_OPS, &real, &s, &Credentials::default(), "u").is_err());
     }
+    restore_env("SSH_AUTH_SOCK", agent);
     let dir = TempDir::new().expect("tempdir");
     let kh_path = dir.path().join("known_hosts");
     fs::write(&kh_path, "[127.0.0.1]:2222 ssh-ed25519 short\n").expect("write");

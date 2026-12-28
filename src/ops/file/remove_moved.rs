@@ -92,7 +92,11 @@ fn remove_entry(source: &Path, copy: &Path, first: &mut Kept) {
 fn remove_dir(source: &Path) -> io::Result<()> {
     #[cfg(any(test, tarpaulin))]
     forced_refusal(source)?;
-    fs::remove_dir(source)
+    super::removal::remove_empty_dir(
+        source,
+        #[cfg(any(test, tarpaulin))]
+        None,
+    )
 }
 
 fn remove_file(source: &Path, kind: fs::FileType) -> io::Result<()> {

@@ -46,10 +46,17 @@ pub(in crate::ops::remote) fn chmod(
             "changing symbolic-link permissions",
         ));
     }
-    set_created_mode(location, mode)
+    apply_mode(location, mode)
 }
 
 pub(super) fn set_created_mode(location: &FileLocation, mode: UnixMode) -> Result<(), RemoteError> {
+    match apply_mode(location, mode) {
+        Err(RemoteError::Unsupported(_)) => Ok(()),
+        result => result,
+    }
+}
+
+fn apply_mode(location: &FileLocation, mode: UnixMode) -> Result<(), RemoteError> {
     match location {
         FileLocation::Local(path) => set_local_mode(path, mode),
         FileLocation::Remote { link, path } => link.lock().chmod(path, mode),

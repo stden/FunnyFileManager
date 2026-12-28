@@ -54,24 +54,45 @@ def write_crate(crate, kind, fixtures, text):
     return directory
 
 
-def child_environment():
+def child_environment(extra=None):
     """Lint levels come from the manifest alone, and clippy.toml from discovery."""
     environment = os.environ.copy()
     for name in (
         "RUSTFLAGS",
         "CARGO_ENCODED_RUSTFLAGS",
         "CARGO_BUILD_RUSTFLAGS",
+        "RUSTDOCFLAGS",
+        "CARGO_ENCODED_RUSTDOCFLAGS",
         "CLIPPY_CONF_DIR",
         "CARGO_MANIFEST_DIR",
     ):
         environment.pop(name, None)
     environment["CARGO_TARGET_DIR"] = str(OUTPUT / "cargo-target")
+    environment.update(extra or {})
     return environment
+
+
+def run_cargo(directory, command, log_name, extra_env=None):
+    """Run a Cargo lint command, keeping its JSON diagnostics for inspection."""
+    result = subprocess.run(
+        command,
+        cwd=directory,
+        env=child_environment(extra_env),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+        check=False,
+    )
+    (directory / log_name).write_text(result.stdout, encoding="utf-8")
+    return result
 
 
 def clippy(directory):
     """Run the gate's own command, keeping the JSON diagnostics for inspection."""
-    result = subprocess.run(
+    return run_cargo(
+        directory,
         [
             "cargo",
             "clippy",
@@ -82,17 +103,18 @@ def clippy(directory):
             "-D",
             "warnings",
         ],
-        cwd=directory,
-        env=child_environment(),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=300,
-        check=False,
+        "clippy.jsonl",
     )
-    (directory / "clippy.jsonl").write_text(result.stdout, encoding="utf-8")
-    return result
+
+
+def rustdoc(directory):
+    """Run rustdoc over the crate, keeping the JSON diagnostics for inspection."""
+    return run_cargo(
+        directory,
+        ["cargo", "doc", "--offline", "--no-deps", "--message-format=json"],
+        "rustdoc.jsonl",
+        {"RUSTDOCFLAGS": "-D warnings"},
+    )
 
 
 def fixture_of(file_name):
@@ -120,7 +142,9 @@ def codes_by_fixture(stdout):
 
 def check_negatives(crate, kind, expected, text):
     directory = write_crate(crate, kind, expected, text)
-    result = clippy(directory)
+    log_name, result = (
+        ("rustdoc.jsonl", rustdoc(directory)) if kind == "rustdoc" else ("clippy.jsonl", clippy(directory))
+    )
     found = codes_by_fixture(result.stdout)
     wrong = [
         f"{name}: expected {sorted(codes)}, got {sorted(found.get(name, ()))}"
@@ -135,7 +159,7 @@ def check_negatives(crate, kind, expected, text):
     if result.returncode == 0 or wrong:
         raise RuntimeError(
             f"{crate}: negative fixtures must fail with exactly their lints "
-            f"(exit {result.returncode}; see {directory / 'clippy.jsonl'}):\n  "
+            f"(exit {result.returncode}; see {directory / log_name}):\n  "
             + "\n  ".join(wrong)
             + f"\n{result.stderr[-2000:]}"
         )
@@ -146,10 +170,10 @@ def check_negatives(crate, kind, expected, text):
 
 def check_positives(crate, text):
     directory = write_crate(crate, "positive", POSITIVES[crate], text)
-    result = clippy(directory)
-    if result.returncode:
-        found = {name: sorted(codes) for name, codes in codes_by_fixture(result.stdout).items()}
-        raise RuntimeError(
-            f"{crate}: positive fixtures must pass; got {found}\n{result.stderr[-2000:]}"
-        )
+    for result in (clippy(directory), rustdoc(directory)):
+        if result.returncode:
+            found = {name: sorted(codes) for name, codes in codes_by_fixture(result.stdout).items()}
+            raise RuntimeError(
+                f"{crate}: positive fixtures must pass; got {found}\n{result.stderr[-2000:]}"
+            )
     print(f"PASS: {crate} manifest accepts {len(POSITIVES[crate])} positive fixtures")

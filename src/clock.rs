@@ -60,6 +60,18 @@ pub fn now() -> String {
     })
 }
 
+/// The current local `(month, day)` (1-based `1..=12`, `1..=31`).
+#[must_use]
+pub fn local_month_day() -> (u8, u8) {
+    month_day_of(&jiff::ZonedDateTime::now())
+}
+
+fn month_day_of(zoned: &jiff::ZonedDateTime) -> (u8, u8) {
+    let month = u8::try_from(zoned.month()).unwrap_or(1);
+    let day = u8::try_from(zoned.day()).unwrap_or(1);
+    (month, day)
+}
+
 /// Seconds since local midnight, which is what the corner clock formats.
 fn seconds_after_midnight(zoned: &jiff::ZonedDateTime) -> u64 {
     let hour = u64::try_from(zoned.hour()).unwrap_or(0);

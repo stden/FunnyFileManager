@@ -54,9 +54,9 @@ fn offline_mcp_and_ai_jobs_fail_without_network() {
         url: "https://mcp.example.test".into(),
         ..HttpMcpServer::default()
     };
-    app.set_overlay(Overlay::McpServices(Box::new(McpRemoteDialog::new(vec![
-        srv,
-    ]))));
+    let mut mcp = McpRemoteDialog::new(vec![srv]);
+    mcp.queue_list_tools();
+    app.set_overlay(Overlay::McpServices(Box::new(mcp)));
     wait_until(
         &mut jobs,
         &mut app,

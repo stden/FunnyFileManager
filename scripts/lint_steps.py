@@ -28,7 +28,7 @@ QUIET_SIGNALS = (signal.SIGINT, getattr(signal, "SIGPIPE", None))
 # TODO(DRY): scripts/launcher_process.py (for ffm.py) and install_mcp.py carry
 # their own copy of this step runner. Move them into one shared module once
 # every script port has landed.
-def run_step(command, cwd=ROOT, **options):
+def run_step(command, cwd=ROOT, env=None, **options):
     """Run one step to the end and return its exit status.
 
     - The step runs in `cwd`, with PWD naming it for tools that read PWD.
@@ -51,7 +51,7 @@ def run_step(command, cwd=ROOT, **options):
     if handler is not signal.SIG_IGN:
         signal.signal(signal.SIGINT, note_interrupt)
     try:
-        environment = {**os.environ, "PWD": str(cwd)}
+        environment = {**os.environ, **(env or {}), "PWD": str(cwd)}
         returncode = subprocess.run(
             command, executable=executable, cwd=cwd, env=environment, check=False, **options
         ).returncode
@@ -78,9 +78,9 @@ def exit_status(returncode, command):
     return 128 + signal_number
 
 
-def run(command, cwd=ROOT, **options):
+def run(command, cwd=ROOT, env=None, **options):
     """Run a step that must pass: a failure ends the script with the step's status."""
-    status = run_step(command, cwd, **options)
+    status = run_step(command, cwd, env=env, **options)
     if status:
         sys.exit(status)
 

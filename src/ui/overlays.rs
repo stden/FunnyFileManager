@@ -150,6 +150,7 @@ fn render_service_dialog(
         Overlay::Jira(dialog) => super::jira::render(f, tracker, dialog),
         Overlay::McpServices(dialog) => super::mcp_remote::render(f, tracker, dialog),
         Overlay::Ai(dialog) => super::ai::render(f, tracker, dialog),
+        Overlay::WinFoss(dialog) => super::win_foss::render(f, tracker, dialog),
         _ => {}
     }
 }

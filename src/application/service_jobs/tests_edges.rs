@@ -65,7 +65,9 @@ fn mcp_dialog(url: &str) -> McpRemoteDialog {
         url: url.into(),
         ..Default::default()
     };
-    McpRemoteDialog::new(vec![srv])
+    let mut dialog = McpRemoteDialog::new(vec![srv]);
+    dialog.queue_list_tools();
+    dialog
 }
 
 #[test]

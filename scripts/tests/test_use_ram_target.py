@@ -91,7 +91,7 @@ class RamTargetTests(RamTargetTestCase):
         self.assertEqual(result.stderr, f"ffm: cargo target -> {ram_dir} (tmpfs, 42G free)\n")
         self.assertEqual(self.sandbox.args("df")[0], ["-h", "--output=avail", str(ram_dir)])
 
-    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "root may write to any directory")
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: -1)() == 0, "root may write to any directory")
     def test_a_read_only_parent_keeps_the_disk_target(self):
         self.parent.mkdir(mode=0o555)
         self.addCleanup(self.parent.chmod, 0o755)
@@ -99,7 +99,7 @@ class RamTargetTests(RamTargetTestCase):
         self.assertEqual((result.returncode, result.stdout), (0, ""))
         self.assertEqual(result.stderr, f"ffm: no writable {self.parent}; using on-disk ./target.\n")
 
-    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "root may search any directory")
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: -1)() == 0, "root may search any directory")
     def test_a_parent_that_cannot_be_searched_still_exports_the_target(self):
         self.parent.mkdir(mode=0o222)
         self.addCleanup(self.parent.chmod, 0o755)

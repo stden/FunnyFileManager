@@ -34,7 +34,7 @@ fn closed_dialog_ignores_fixes_selection_navigation_and_refresh() {
     select_issues(&mut app);
     request_fix(&mut app);
     space_checked(&mut app);
-    move_focus(&mut app, true);
+    move_focus(&mut app, FocusDirection::Forward);
     toggle_and_advance(&mut app);
     toggle_confirm(&mut app);
     dismiss_confirm(&mut app);
@@ -46,7 +46,7 @@ fn closed_dialog_ignores_fixes_selection_navigation_and_refresh() {
 #[test]
 fn list_and_confirmation_ignore_each_others_actions() {
     let mut app = test_app();
-    open_with(&mut app, sample_findings(), false);
+    open_with(&mut app, sample_findings(), Elevation::Standard);
     toggle_confirm(&mut app);
     answer_confirm(&mut app, Confirm::No);
     confirm_fix_with(&mut app, must_not_run, sample_findings);
@@ -54,7 +54,7 @@ fn list_and_confirmation_ignore_each_others_actions() {
     let initial = current_state(&app);
     space_checked(&mut app);
     toggle_and_advance(&mut app);
-    move_focus(&mut app, true);
+    move_focus(&mut app, FocusDirection::Forward);
     assert_eq!(current_state(&app), initial);
     confirm_fix_with(&mut app, must_not_run, sample_findings);
     assert_eq!(dialog_mut(&mut app).unwrap().mode, BottleneckMode::List);
@@ -67,7 +67,7 @@ fn list_and_confirmation_ignore_each_others_actions() {
 #[test]
 fn confirmed_batch_reports_success_or_the_first_failure_without_an_admin_hint() {
     let mut app = test_app();
-    open_with(&mut app, sample_findings(), true);
+    open_with(&mut app, sample_findings(), Elevation::Administrator);
     request_fix(&mut app);
     toggle_confirm(&mut app);
     confirm_fix_with(&mut app, |_| Ok(()), sample_findings);
@@ -94,8 +94,19 @@ fn confirmed_cleanup_only_affects_the_supplied_temp_folder_then_rescans() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("stale");
     std::fs::write(&file, b"trash").unwrap();
+    let stale = std::time::SystemTime::now() - std::time::Duration::from_hours(48);
+    std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(stale))
+        .unwrap();
     let mut app = test_app();
-    open_with(&mut app, vec![sample_findings().remove(1)], false);
+    open_with(
+        &mut app,
+        vec![sample_findings().remove(1)],
+        Elevation::Standard,
+    );
     request_fix(&mut app);
     toggle_confirm(&mut app);
     apply::confirm_with_tools(

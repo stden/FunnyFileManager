@@ -71,6 +71,7 @@ const fn durability(command: &Command) -> Durability {
         | Command::WinPerf
         | Command::WinOpt
         | Command::WinBottlenecks
+        | Command::WinFoss
         | Command::StartSpooler
         | Command::Mcp
         | Command::Lsp
@@ -79,9 +80,10 @@ const fn durability(command: &Command) -> Durability {
         | Command::Jira(_)
         | Command::McpServices(_)
         | Command::Ai(_)
+        | Command::Holiday(_)
         | Command::Sessions(_)
         | Command::Quit => Durability::Durable,
         #[rustfmt::skip]
-        Command::Shell(_) | Command::NewConsole(_) | Command::Ftp(_) | Command::Invalid { .. } | Command::Empty => Durability::SessionOnly,
+        Command::Tool(_) | Command::Shell(_) | Command::NewConsole(_) | Command::Ftp(_) | Command::Invalid { .. } | Command::Empty => Durability::SessionOnly,
     }
 }

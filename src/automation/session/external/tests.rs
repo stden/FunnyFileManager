@@ -77,5 +77,16 @@ fn failed_spawn_is_reported_without_a_fabricated_exit_code() {
     assert!(snapshot(&host)["code"].is_null());
 }
 
+#[test]
+fn large_pastes_split_cleanly_on_utf8_boundaries() {
+    let payload = format!("{}\u{1F980}{}", "a".repeat(8191), "b".repeat(100));
+    let (first, rest) = next_input_chunk(&payload).expect("chunked");
+    assert_eq!(first.len(), 8191);
+    assert_eq!(format!("{first}{rest}"), payload);
+    assert!(next_input_chunk(rest).is_none());
+}
+
+#[cfg(any(unix, windows))]
+mod large_input;
 #[cfg(any(unix, windows))]
 mod process;

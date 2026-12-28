@@ -57,3 +57,30 @@ Feature: Images can be inspected without leaving the file manager
     And the image preview finishes loading
     Then the right quick view shows "photo-with-a-name-longer-than-the-right-panel-can-display-in-one-line.png" as a 4 by 3 image
     And the image is rendered in its original color
+
+  Scenario: Arrow keys walk the pictures of the folder
+    Given a PNG image named "a.png" with size 2 by 1
+    And a PNG image named "b.png" with size 3 by 2
+    When I dispatch the keys "F3 Left"
+    And the image preview finishes loading
+    Then the rendered screen contains "2×1"
+    When I dispatch the keys "Right"
+    And the image preview finishes loading
+    Then the rendered screen contains "3×2"
+    When I dispatch the keys "Esc"
+    Then the left panel cursor selects "b.png"
+
+  Scenario: Enter opens a gallery of the folder and Enter again a picture from it
+    Given a PNG image named "a.png" with size 2 by 1
+    And a PNG image named "b.png" with size 30 by 20
+    When I dispatch the keys "F3 Enter"
+    And the gallery finishes loading
+    Then the rendered screen contains "Gallery│2/2"
+    And the rendered screen contains "Enter Open"
+    And the image is rendered in its original color
+    When I dispatch the keys "Left Enter"
+    And the image preview finishes loading
+    Then the rendered screen contains "2×1"
+    When I dispatch the keys "Esc"
+    Then the overlay is closed
+    And the left panel cursor selects "a.png"

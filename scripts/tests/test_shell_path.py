@@ -11,7 +11,7 @@ from unittest.mock import patch
 from sandbox import REPO
 
 sys.path.insert(0, str(REPO / "scripts"))
-import shell_path  # noqa: E402
+import shell_path
 
 
 @unittest.skipIf(os.name == "nt", "PATH lookup by execute permission is POSIX")

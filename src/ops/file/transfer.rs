@@ -21,7 +21,7 @@ pub(in crate::ops::file) use outcome::{stopped_status, BatchOutcome};
 const MAX_TRANSFER_ATTEMPTS: u32 = 10_000;
 
 pub(super) fn copy_into(source: &Path, target_dir: &Path) -> io::Result<PathBuf> {
-    reject_transfer_into_itself(source, target_dir)?;
+    reject_transfer_into_itself(source, target_dir, CopyRules::PLAIN.links)?;
     let file_name = source.file_name().unwrap_or_default();
     for _ in 0..MAX_TRANSFER_ATTEMPTS {
         crate::progress::transfer_checkpoint()?;
@@ -43,7 +43,7 @@ pub(super) fn copy_into(source: &Path, target_dir: &Path) -> io::Result<PathBuf>
 }
 
 pub(super) fn move_into(source: &Path, target_dir: &Path) -> io::Result<PathBuf> {
-    reject_transfer_into_itself(source, target_dir)?;
+    reject_transfer_into_itself(source, target_dir, CopyRules::MOVE.links)?;
     let file_name = source.file_name().unwrap_or_default();
     for _ in 0..MAX_TRANSFER_ATTEMPTS {
         crate::progress::transfer_checkpoint()?;

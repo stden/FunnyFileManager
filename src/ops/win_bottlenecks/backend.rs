@@ -3,8 +3,8 @@
 use std::io;
 use std::process::Output;
 
-use super::parse::HIGH_PERF_GUID;
 use super::temp_clean;
+use super::types::HIGH_PERF_GUID;
 use crate::models::win_bottlenecks::BottleneckId;
 use crate::ops::windows_tools::{command_error, ensure_success};
 

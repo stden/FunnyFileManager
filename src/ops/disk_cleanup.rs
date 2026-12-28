@@ -23,7 +23,10 @@ pub fn open(app: &mut App) -> io::Result<()> {
 
 fn open_dialog(app: &mut App, mut dialog: DiskCleanupDialog) {
     // Resolve relative paths (the Rust `target` dir) against the active panel.
-    let panel_path = app.get_active_panel_ref().path.clone();
+    let raw_panel = &app.get_active_panel_ref().path;
+    let panel_path = raw_panel
+        .canonicalize()
+        .map_or_else(|_| raw_panel.clone(), crate::path_display::normalize);
     match files::project::candidates(&panel_path, &dialog.candidates) {
         Ok(candidates) => dialog.candidates.extend(candidates),
         Err(error) => {
@@ -85,6 +88,9 @@ fn cleanup_summary(outcome: &files::CleanupOutcome) -> String {
 /// The JVM heap-dump candidate scans for `*.hprof` files instead of sizing
 /// the whole home directory.
 pub fn measure(dialog: &mut DiskCleanupDialog, base: &Path) {
+    let base = base
+        .canonicalize()
+        .map_or_else(|_| base.to_path_buf(), crate::path_display::normalize);
     for candidate in &mut dialog.candidates {
         if !candidate.path.is_absolute() {
             candidate.path = base.join(&candidate.path);

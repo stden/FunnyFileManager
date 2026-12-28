@@ -76,15 +76,16 @@ class PythonCoverageTests(unittest.TestCase):
 
     def test_missing_coverage_fails_with_the_install_command(self):
         failed = subprocess.CompletedProcess([], 1, stdout="", stderr="No module named coverage")
-        with patch.object(self.backend.subprocess, "run", return_value=failed):
-            with self.assertRaisesRegex(SystemExit, r"pip install -r requirements-coverage\.txt"):
-                self.backend.require_coverage()
+        with (
+            patch.object(self.backend.subprocess, "run", return_value=failed),
+            self.assertRaisesRegex(SystemExit, r"pip install -r requirements-coverage\.txt"),
+        ):
+            self.backend.require_coverage()
 
     def test_old_coverage_fails_before_running_tests(self):
         old = subprocess.CompletedProcess([], 0, stdout="Coverage.py, version 7.9.0\n")
-        with patch.object(self.backend.subprocess, "run", return_value=old):
-            with self.assertRaisesRegex(SystemExit, "7.10"):
-                self.backend.require_coverage()
+        with patch.object(self.backend.subprocess, "run", return_value=old), self.assertRaisesRegex(SystemExit, "7.10"):
+            self.backend.require_coverage()
 
     def test_collector_runs_the_real_readability_validator(self):
         self.assertIn(("scripts/test_readability.py",), self.backend.SUITES)
@@ -94,22 +95,22 @@ class PythonCoverageTests(unittest.TestCase):
             patch.object(self.backend, "require_coverage"),
             patch.object(self.backend, "production_files", return_value=[]),
             patch.object(self.backend.subprocess, "run") as execute,
+            self.assertRaisesRegex(SystemExit, "no production Python"),
         ):
-            with self.assertRaisesRegex(SystemExit, "no production Python"):
-                self.backend.run(Path("unused"))
+            self.backend.run(Path("unused"))
         execute.assert_not_called()
 
     def test_failed_tests_keep_the_original_command_failure(self):
         failed = subprocess.CalledProcessError(23, [sys.executable, "-m", "coverage", "run"])
         erased = subprocess.CompletedProcess([], 0)
-        with tempfile.TemporaryDirectory() as directory:
-            with (
-                patch.object(self.backend, "require_coverage"),
-                patch.object(self.backend, "production_files", return_value=["ffm.py"]),
-                patch.object(self.backend.subprocess, "run", side_effect=[erased, failed]) as execute,
-            ):
-                with self.assertRaises(subprocess.CalledProcessError) as caught:
-                    self.backend.run(Path(directory))
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(self.backend, "require_coverage"),
+            patch.object(self.backend, "production_files", return_value=["ffm.py"]),
+            patch.object(self.backend.subprocess, "run", side_effect=[erased, failed]) as execute,
+            self.assertRaises(subprocess.CalledProcessError) as caught,
+        ):
+            self.backend.run(Path(directory))
         self.assertEqual(caught.exception.returncode, 23)
         self.assertEqual(execute.call_args_list[0].args[0][3], "erase")
 

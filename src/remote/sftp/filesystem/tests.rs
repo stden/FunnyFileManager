@@ -1,5 +1,6 @@
-use super::{replace_with, RemoteError, RemotePath, RenameFlags};
+use super::{posix_file_name, replace_with, RemoteError, RemotePath, RenameFlags};
 use ssh2::{Error, ErrorCode};
+use std::path::Path;
 
 #[test]
 fn replacement_retries_only_an_unsupported_native_rename() {
@@ -62,4 +63,16 @@ fn successful_and_non_retryable_results_make_one_native_request() {
         Err(RemoteError::Failed("remote operation: permission denied"))
     );
     assert_eq!(calls, 1);
+}
+
+#[test]
+fn posix_file_name_preserves_backslashes_and_rejects_empty_or_root() {
+    assert_eq!(posix_file_name(Path::new("/dir/a\\b.txt")), Ok("a\\b.txt"));
+    assert_eq!(posix_file_name(Path::new("/dir/sub/")), Ok("sub"));
+    for bad in ["", "/"] {
+        assert_eq!(
+            posix_file_name(Path::new(bad)),
+            Err(RemoteError::Failed("SFTP returned a non-UTF-8 file name"))
+        );
+    }
 }

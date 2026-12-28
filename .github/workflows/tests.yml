@@ -74,6 +74,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust (rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
@@ -99,6 +101,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -113,10 +117,10 @@ jobs:
 
       - name: Install Python self-test dependencies
         run: |
-          python3 -m venv "${{ runner.temp }}/ffm-coverage-python"
-          "${{ runner.temp }}/ffm-coverage-python/bin/python" -m pip install -r requirements-coverage.txt
-          echo "PYTHON=${{ runner.temp }}/ffm-coverage-python/bin/python" >> "$GITHUB_ENV"
-          echo "${{ runner.temp }}/ffm-coverage-python/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/ffm-coverage-python"
+          "$RUNNER_TEMP/ffm-coverage-python/bin/python" -m pip install -r requirements-coverage.txt
+          echo "PYTHON=$RUNNER_TEMP/ffm-coverage-python/bin/python" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ffm-coverage-python/bin" >> "$GITHUB_PATH"
 
       # mcp and colorer-sys build into the shared target/ (.cargo/config.toml).
       # Listing each with a target dir it never writes keys the cache on its
@@ -140,14 +144,16 @@ jobs:
       # Run every non-coverage check from scripts/lint.py (`clippy` ends with
       # `architecture`); the 100% Rust/Python coverage gate runs in parallel
       # in the dedicated `coverage` job rather than compiling twice.
-      - name: Static lint, Clippy matrix, and architecture contracts
+      - name: Static lint, Clippy matrix, rustdoc, and architecture contracts
         run: |
           "$PYTHON" ffm.py lint fmt
           "$PYTHON" ffm.py lint spelling
           "$PYTHON" ffm.py lint markdown
           "$PYTHON" ffm.py lint complexity
           "$PYTHON" ffm.py lint duplication
+          "$PYTHON" ffm.py lint config
           "$PYTHON" ffm.py lint clippy
+          "$PYTHON" ffm.py lint doc
 
       # Spelling probes, script unit tests (scripts/tests), readability
       # fixtures, then the manifest lint policy (scripts/test_lint_policy.py).
@@ -166,16 +172,6 @@ jobs:
             echo "$BAD"
             exit 1
           fi
-
-      - name: Python type checking (mypy)
-        run: |
-          "$PYTHON" -m pip install --quiet mypy 2>&1 | tail -1
-          "$PYTHON" -m mypy scripts/ \
-            src/ops/packages/elevated_upgrade.py \
-            --ignore-missing-imports --no-strict-optional 2>&1 || true
-
-      - name: Rustdoc — no broken intra-doc links or missing re-exports
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps 2>&1
 
       - name: MSRV consistency — rust-version matches rust-toolchain.toml
         run: |
@@ -201,8 +197,11 @@ jobs:
       FFM_TUI_ARTIFACT_DIR: target/tui-bdd
       # Exercise the real SFTP adapter against a private loopback sshd.
       FFM_TEST_SFTP_SERVER: "1"
+      FFM_TEST_SFTP_DOCKER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -243,10 +242,10 @@ jobs:
 
       - name: Install Python coverage
         run: |
-          python3 -m venv "${{ runner.temp }}/ffm-coverage-python"
-          "${{ runner.temp }}/ffm-coverage-python/bin/python" -m pip install -r requirements-coverage.txt
-          echo "PYTHON=${{ runner.temp }}/ffm-coverage-python/bin/python" >> "$GITHUB_ENV"
-          echo "${{ runner.temp }}/ffm-coverage-python/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/ffm-coverage-python"
+          "$RUNNER_TEMP/ffm-coverage-python/bin/python" -m pip install -r requirements-coverage.txt
+          echo "PYTHON=$RUNNER_TEMP/ffm-coverage-python/bin/python" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ffm-coverage-python/bin" >> "$GITHUB_PATH"
 
       - name: Start PostgreSQL for the driver tests
         run: |
@@ -309,6 +308,8 @@ jobs:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: link.exe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -354,6 +355,8 @@ jobs:
       FFM_TUI_ARTIFACT_DIR: target/tui-bdd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -434,6 +437,8 @@ jobs:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: link.exe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -476,6 +481,8 @@ jobs:
       FFM_APPLICATION_TEST_BINARY: ${{ github.workspace }}/target/debug/${{ matrix.binary }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -513,6 +520,8 @@ jobs:
         working-directory: mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install mold (fast linker)
         uses: rui314/setup-mold@994fdadcbca47d3bda98b229de2e82f050bd4bdf # v1
@@ -549,6 +558,8 @@ jobs:
       COLORER_SCHEMES_SHA: ebc9b537fd62e8a070410124940f9dc31dfbe555
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -599,10 +610,10 @@ jobs:
         run: rustup component add llvm-tools
       - name: Install Python for native coverage fixtures
         run: |
-          python3 -m venv "${{ runner.temp }}/ffm-coverage-python"
-          "${{ runner.temp }}/ffm-coverage-python/bin/python" -m pip install -r requirements-coverage.txt
-          echo "PYTHON=${{ runner.temp }}/ffm-coverage-python/bin/python" >> "$GITHUB_ENV"
-          echo "${{ runner.temp }}/ffm-coverage-python/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/ffm-coverage-python"
+          "$RUNNER_TEMP/ffm-coverage-python/bin/python" -m pip install -r requirements-coverage.txt
+          echo "PYTHON=$RUNNER_TEMP/ffm-coverage-python/bin/python" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ffm-coverage-python/bin" >> "$GITHUB_PATH"
       - name: Start PostgreSQL for the driver tests
         run: |
           password="$(openssl rand -hex 16)"
@@ -643,6 +654,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -680,6 +693,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust (rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
@@ -710,6 +725,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Fetch this run's Cargo.lock
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -782,6 +799,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # The base branch or parent commit must be present to diff against.
           fetch-depth: 0
 
@@ -816,13 +834,19 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
+          DIFF_RANGE=""
           if [ -n "$BASE_REF" ]; then
             DIFF_RANGE="origin/$BASE_REF...HEAD"
-          else
+          elif git rev-parse --verify -q HEAD~1 >/dev/null; then
             DIFF_RANGE="HEAD~1...HEAD"
           fi
-          git diff "$DIFF_RANGE" > "$RUNNER_TEMP/pr.diff"
-          git -C mcp diff --relative "$DIFF_RANGE" > "$RUNNER_TEMP/pr-mcp.diff"
+          if [ -n "$DIFF_RANGE" ]; then
+            git diff "$DIFF_RANGE" > "$RUNNER_TEMP/pr.diff"
+            git -C mcp diff --relative "$DIFF_RANGE" > "$RUNNER_TEMP/pr-mcp.diff"
+          else
+            : > "$RUNNER_TEMP/pr.diff"
+            : > "$RUNNER_TEMP/pr-mcp.diff"
+          fi
 
       - name: Mutants in changed application code
         timeout-minutes: 60

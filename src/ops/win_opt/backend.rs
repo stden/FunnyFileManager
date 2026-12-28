@@ -8,12 +8,13 @@ use super::parse::{
     HIGH_PERFORMANCE_GUID,
 };
 use crate::models::win_opt::{OptimizationId, OptimizationStatus};
-use crate::ops::windows_tools::ensure_success;
+use crate::ops::windows_tools::{decode_output, ensure_success};
 
+#[cfg(windows)]
 pub(super) use crate::platform::run_system;
 
 /// Probes the current state of one optimization on Windows.
-pub(super) fn probe(
+pub fn probe(
     id: OptimizationId,
     run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
 ) -> OptimizationStatus {
@@ -24,7 +25,7 @@ pub(super) fn probe(
 }
 
 /// Applies the optimized value for one item.
-pub(super) fn apply(
+pub fn apply(
     id: OptimizationId,
     run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
 ) -> io::Result<()> {
@@ -35,7 +36,7 @@ pub(super) fn apply(
 }
 
 /// Reverts one item to its Windows default value.
-pub(super) fn revert(
+pub fn revert(
     id: OptimizationId,
     run: impl FnOnce(&str, &[&str]) -> io::Result<Output>,
 ) -> io::Result<()> {
@@ -52,7 +53,7 @@ fn probe_power_plan(run: impl FnOnce(&str, &[&str]) -> io::Result<Output>) -> Op
     if !output.status.success() {
         return OptimizationStatus::Unknown;
     }
-    parse_active_power_scheme(&String::from_utf8_lossy(&output.stdout))
+    parse_active_power_scheme(&decode_output(&output.stdout))
 }
 
 fn probe_registry(
@@ -64,7 +65,7 @@ fn probe_registry(
         return OptimizationStatus::Unknown;
     };
     if output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stdout = decode_output(&output.stdout);
         evaluate_reg_status(id, Some(&stdout))
     } else {
         evaluate_reg_status(id, None)

@@ -7,7 +7,7 @@ use std::{
 };
 
 #[cfg(unix)]
-fn start(
+pub(super) fn start(
     host: &HeadlessHost,
     script: &str,
 ) -> thread::JoinHandle<io::Result<headless::ExternalOutcome>> {
@@ -23,7 +23,7 @@ fn start(
 }
 
 #[cfg(windows)]
-fn start(
+pub(super) fn start(
     host: &HeadlessHost,
     script: &str,
 ) -> thread::JoinHandle<io::Result<headless::ExternalOutcome>> {
@@ -39,7 +39,7 @@ fn start(
 }
 
 #[cfg(unix)]
-fn wait_for_prompt(host: &HeadlessHost) {
+pub(super) fn wait_for_prompt(host: &HeadlessHost) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while !host.snapshot().output.contains("READY") && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(10));
@@ -52,7 +52,7 @@ fn wait_for_prompt(host: &HeadlessHost) {
 }
 
 #[cfg(windows)]
-fn wait_for_running(host: &HeadlessHost) {
+pub(super) fn wait_for_running(host: &HeadlessHost) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while host.snapshot().state == ExternalState::Idle && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(5));
@@ -161,4 +161,35 @@ fn cancelled_child_is_reported_without_an_exit_code() {
     let state = snapshot(&host);
     assert_eq!(state["state"], "cancelled");
     assert!(state["code"].is_null());
+}
+
+#[test]
+fn twenty_key_events_reach_running_child_without_blocking() {
+    let host = HeadlessHost::new();
+    #[cfg(windows)]
+    let child = start(&host, "set /p line=& exit /b 9");
+    #[cfg(unix)]
+    let child = start(&host, "stty -echo; printf READY; IFS= read -r line; exit 9");
+    #[cfg(windows)]
+    wait_for_running(&host);
+    #[cfg(unix)]
+    wait_for_prompt(&host);
+    let mut events = vec![Event::Key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::NONE)); 20];
+    events.push(Event::Key(KeyEvent::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    )));
+    input(&host, events).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while host.snapshot().state == ExternalState::Running && Instant::now() < deadline {
+        drop(input(
+            &host,
+            vec![Event::Key(KeyEvent::new(
+                KeyCode::Enter,
+                KeyModifiers::NONE,
+            ))],
+        ));
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(child.join().unwrap().unwrap().code, 9);
 }

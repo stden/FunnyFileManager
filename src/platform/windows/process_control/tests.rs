@@ -47,3 +47,31 @@ fn control_helpers_reject_null_handles_missing_pids_and_exited_children() {
     exited.wait().unwrap();
     assert_eq!(do_terminate(exited.as_raw_handle()), Ok(()));
 }
+
+#[test]
+fn sid_lookup_retries_with_grown_buffer_up_to_cap() {
+    use windows_sys::Win32::Foundation::ERROR_INSUFFICIENT_BUFFER;
+
+    let mut calls = 0;
+    let ok = lookup_sid_with(|name, name_len, _, dom_len| {
+        calls += 1;
+        if calls == 1 {
+            *name_len = 260;
+            *dom_len = 260;
+            return (false, ERROR_INSUFFICIENT_BUFFER);
+        }
+        let text: Vec<u16> = "alice".encode_utf16().collect();
+        name[..text.len()].copy_from_slice(&text);
+        *name_len = u32::try_from(text.len()).unwrap();
+        (true, 0)
+    });
+    assert_eq!(ok.as_deref(), Some("alice"));
+    assert_eq!(
+        lookup_sid_with(|_, name_len, _, dom_len| {
+            *name_len = 5000;
+            *dom_len = 16;
+            (false, ERROR_INSUFFICIENT_BUFFER)
+        }),
+        None
+    );
+}

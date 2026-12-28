@@ -15,7 +15,7 @@ const ENTRY_ROWS: [MenuCommand; 6] = [
 ];
 
 /// Menu rows that belong to the program.
-const PROGRAM_ROWS: [MenuCommand; 19] = [
+const PROGRAM_ROWS: [MenuCommand; 20] = [
     MenuCommand::Performance,
     MenuCommand::LanguageServers,
     MenuCommand::DatabaseExplorer,
@@ -31,6 +31,7 @@ const PROGRAM_ROWS: [MenuCommand; 19] = [
     MenuCommand::JiraIssues,
     MenuCommand::McpServices,
     MenuCommand::AiAssistant,
+    MenuCommand::HolidayEffects,
     MenuCommand::WindowsOptimizations,
     MenuCommand::Settings(SettingsPage::Colors),
     MenuCommand::SaveSetup,

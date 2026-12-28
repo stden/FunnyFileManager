@@ -76,8 +76,28 @@ fn draw_cached(frame: &mut Frame<'_>, area: Rect, worker: &mut Worker, key: Key)
         }
     } else {
         worker.request(key);
-        frame.render_widget(Paragraph::new("Preparing image…"), area);
+        if !draw_last(frame, area, worker) {
+            frame.render_widget(Paragraph::new("Preparing image…"), area);
+        }
     }
+}
+
+fn draw_last(frame: &mut Frame<'_>, area: Rect, worker: &Worker) -> bool {
+    let size = Size::new(area.width, area.height);
+    let Some((_, Some(protocol))) = worker.cache.front().filter(|(key, _)| key.size == size) else {
+        return false;
+    };
+    frame.render_widget(Image::new(protocol), area);
+    true
+}
+
+pub fn render_last(frame: &mut Frame<'_>, area: Rect) -> bool {
+    RENDERER.with_borrow(|renderer| {
+        renderer
+            .worker
+            .as_ref()
+            .is_some_and(|worker| draw_last(frame, area, worker))
+    })
 }
 
 fn unavailable(frame: &mut Frame<'_>, area: Rect) {

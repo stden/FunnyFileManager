@@ -3,7 +3,6 @@
 use super::connection;
 use crate::remote::{Credentials, RemoteError, RemoteFs};
 use crate::values::session::Session;
-use std::net::IpAddr;
 use std::sync::Arc;
 use suppaftp::rustls::crypto::aws_lc_rs;
 use suppaftp::rustls::{ClientConfig, RootCertStore};
@@ -51,30 +50,16 @@ pub(super) fn connect_with_config(
 ) -> Result<Box<dyn RemoteFs>, RemoteError> {
     let connector = RustlsConnector::from(config);
     let domain = session.host.as_str();
-    let (client, peer) = if implicit {
-        let client = RustlsFtpStream::connect_secure_implicit(
-            (domain, session.port.get()),
-            connector,
-            domain,
-        )
-        .map_err(tls_failed)?;
-        let peer = configure_socket(&client)?;
-        (client, peer)
+    let socket = connection::socket(session)?;
+    let peer = socket.peer_addr()?.ip();
+    let client = if implicit {
+        RustlsFtpStream::connect_secure_implicit_with_stream(socket, connector, domain)
+            .map_err(tls_failed)?
     } else {
-        let socket = connection::socket(session)?;
-        let peer = socket.peer_addr()?.ip();
         let client = RustlsFtpStream::connect_with_stream(socket).map_err(super::failed)?;
-        let client = client.into_secure(connector, domain).map_err(tls_failed)?;
-        (client, peer)
+        client.into_secure(connector, domain).map_err(tls_failed)?
     };
     super::finish_login(client, peer, user, credentials.password.as_str())
-}
-
-fn configure_socket(client: &RustlsFtpStream) -> Result<IpAddr, RemoteError> {
-    let socket = client.get_ref();
-    socket.set_read_timeout(Some(connection::TIMEOUT))?;
-    socket.set_write_timeout(Some(connection::TIMEOUT))?;
-    Ok(socket.peer_addr()?.ip())
 }
 
 pub(super) fn tls_failed(error: FtpError) -> RemoteError {

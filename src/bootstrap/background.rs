@@ -27,6 +27,14 @@ fn system_hosts(app: &mut App) {
     crate::ops::network_drives::start();
 }
 
+pub(super) fn install_live(app: &mut App) {
+    let setting = std::env::var("FFM_IMAGE_PROTOCOL").unwrap_or_default();
+    crate::ui::image::set_mode(crate::image_render::Mode::from_setting(&setting));
+    crate::ops::network_drives::start();
+    crate::complete::execs::warm();
+    crate::ops::holiday::init_live(app);
+}
+
 pub(super) fn install_task_host(
     app: &mut App,
     host: Option<std::sync::Arc<dyn crate::models::ProcessHost>>,

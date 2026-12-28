@@ -6,7 +6,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio_postgres::tls::{ChannelBinding, MakeTlsConnect, TlsConnect};
 use tokio_rustls::client::TlsStream as RustlsStream;
@@ -122,7 +121,9 @@ where
             .peer_certificates()
             .and_then(|chain| chain.first())
             .map_or_else(ChannelBinding::none, |cert| {
-                ChannelBinding::tls_server_end_point(Sha256::digest(cert.as_ref()).to_vec())
+                ChannelBinding::tls_server_end_point(super::tls_binding::server_end_point(
+                    cert.as_ref(),
+                ))
             })
     }
 }

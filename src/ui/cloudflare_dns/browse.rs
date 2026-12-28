@@ -7,8 +7,7 @@ use crate::ui::dialog::{self, Ground, Row};
 use ratatui::Frame;
 
 const TITLE: &str = "Cloudflare DNS";
-const KEYS: &str =
-    "Up/Down move | Tab zone/records | Enter edit | a add this host | r reload | Esc close";
+const KEYS: &str = "Tab lists | Enter edit | a add this host | g Google TXT | r reload | Esc close";
 const ZONE_ROWS: usize = 6;
 const RECORD_ROWS: usize = 10;
 

@@ -90,7 +90,7 @@ class SpellingTests(unittest.TestCase):
         sandbox.fake("typos", status=2)
         result = sandbox.run("scripts/lint.py", "self-test", env=checks_env(sandbox))
         self.assertEqual(result.returncode, 2)
-        self.assertEqual(steps(sandbox), PREFLIGHT + [SPELLING])
+        self.assertEqual(steps(sandbox), [*PREFLIGHT, SPELLING])
 
 
 if __name__ == "__main__":

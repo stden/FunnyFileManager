@@ -14,14 +14,27 @@ pub(super) fn ensure_success(
     Err(io::Error::other(command_error(program, &output)))
 }
 
-pub(super) fn command_error(program: &str, output: &Output) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-    if !stderr.is_empty() {
-        return stderr;
+pub(super) fn decode_output(bytes: &[u8]) -> String {
+    #[cfg(windows)]
+    {
+        crate::platform::decode_oem(bytes)
     }
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    #[cfg(not(windows))]
+    {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+}
+
+pub(super) fn command_error(program: &str, output: &Output) -> String {
+    let stderr = decode_output(&output.stderr);
+    let stderr = stderr.trim();
+    if !stderr.is_empty() {
+        return stderr.to_owned();
+    }
+    let stdout = decode_output(&output.stdout);
+    let stdout = stdout.trim();
     if !stdout.is_empty() {
-        return stdout;
+        return stdout.to_owned();
     }
     format!("{program} exited with status {}", output.status)
 }

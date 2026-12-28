@@ -72,7 +72,7 @@ fn complete(world: &mut BehaviorWorld) {
     wait_until("mcp remote request", || {
         let work = fix.work();
         fix.jobs.pump_mcp_with(&mut case.app, work);
-        matches!(&case.app.overlay, Overlay::McpServices(d) if !d.is_busy() && d.queued.is_none())
+        matches!(&case.app.overlay, Overlay::McpServices(d) if !d.is_busy())
     });
     case.paint();
 }
@@ -82,7 +82,7 @@ fn offline_pump(world: &mut BehaviorWorld) {
     let (case, fix) = parts(world);
     wait_until("offline mcp", || {
         let _ = fix.jobs.pump(&mut case.app);
-        matches!(&case.app.overlay, Overlay::McpServices(d) if !d.is_busy() && d.queued.is_none())
+        matches!(&case.app.overlay, Overlay::McpServices(d) if !d.is_busy())
     });
     case.paint();
 }
@@ -117,6 +117,6 @@ fn reopened_waits(world: &mut BehaviorWorld) {
     let Overlay::McpServices(dialog) = &world.case().app.overlay else {
         panic!("expected MCP services dialog");
     };
-    assert!(dialog.is_busy() || dialog.queued.is_some());
+    assert!(dialog.is_busy());
     assert_eq!(dialog.tools.len(), 0);
 }

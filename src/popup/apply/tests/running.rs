@@ -2,6 +2,8 @@
 
 use super::*;
 
+const COPY_CMD: &str = if cfg!(windows) { "copy /Y /B" } else { "cp" };
+
 /// The Far idiom: `cp !.! !.bak` over two marked files makes two backups, each
 /// run is echoed with its own substituted line, and the panel shows the new
 /// files without a manual refresh.
@@ -10,7 +12,7 @@ fn enter_runs_the_command_once_per_marked_entry() {
     let dir = TempDir::new().expect("tempdir");
     let mut app = app_at(&dir);
     mark(&mut app, &["a.txt", "b.txt"]);
-    type_command(&mut app, "cp !.! !.bak");
+    type_command(&mut app, &format!("{COPY_CMD} !.! !.bak"));
     process_popup_input(&mut app, key(KeyCode::Enter));
 
     assert!(!app.overlay.is_active());
@@ -27,8 +29,8 @@ fn enter_runs_the_command_once_per_marked_entry() {
     assert_eq!(
         echoed_commands(&app),
         vec![
-            format!("{cwd}> cp a.txt a.bak"),
-            format!("{cwd}> cp b.txt b.bak")
+            format!("{cwd}> {COPY_CMD} a.txt a.bak"),
+            format!("{cwd}> {COPY_CMD} b.txt b.bak")
         ]
     );
     assert_eq!(status_text(&app), "Apply command: 2 run");
@@ -88,7 +90,7 @@ fn the_list_file_holds_every_selected_name_and_is_removed_after() {
     let dir = TempDir::new().expect("tempdir");
     let mut app = app_at(&dir);
     mark(&mut app, &["a.txt", "b.txt"]);
-    type_command(&mut app, "cp \"!@U!\" list-of-!.!");
+    type_command(&mut app, &format!("{COPY_CMD} \"!@U!\" list-of-!.!"));
     process_popup_input(&mut app, key(KeyCode::Enter));
 
     let copied = fs::read_to_string(dir.path().join("list-of-a.txt")).expect("copied list");

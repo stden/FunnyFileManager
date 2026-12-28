@@ -6,7 +6,7 @@ use crate::lineedit::LineEditor;
 use crate::models::services::mcp_remote::{McpFocus, McpMode, McpRemoteDialog};
 use crate::models::{App, Overlay, Panel};
 use crate::ui::overlays::render_overlay_text as render_text;
-use crate::values::mcp_remote::{HttpMcpServer, McpTool};
+use crate::values::mcp_remote::{HttpMcpServer, McpTool, TlsPolicy};
 use serde_json::json;
 
 fn seeded_mcp_dialog() -> McpRemoteDialog {
@@ -16,8 +16,7 @@ fn seeded_mcp_dialog() -> McpRemoteDialog {
         headers: BTreeMap::new(),
         disabled_tools: Vec::new(),
         source: "ffm.yml".into(),
-        tls_verify: true,
-        ca_cert: None,
+        tls: TlsPolicy::default(),
     }]);
     dialog.tools = vec![McpTool {
         name: "search".into(),

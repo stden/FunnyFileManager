@@ -52,3 +52,15 @@ fn full_screen_image_metadata_is_absent_for_ordinary_text_viewers() {
     assert_eq!(value["zoom"], 2);
     assert_eq!(value["pan"]["x"], 1);
 }
+
+#[test]
+fn an_open_gallery_is_described_by_its_choice_and_size() {
+    let mut opened = Viewer::image("b.png".into());
+    let paths = vec!["a.png".into(), "folder/b.png".into()];
+    opened.gallery = crate::models::Gallery::new(paths, "folder/b.png".as_ref());
+    let value = viewer(&Overlay::Viewer(opened));
+    assert_eq!(
+        value["gallery"],
+        json!({"selected": "b.png", "number": 2, "count": 2})
+    );
+}

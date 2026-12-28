@@ -16,6 +16,15 @@ pub(super) fn more_button_key(overlay: &mut Overlay, index: usize) -> Option<Key
         Overlay::Duplicates(dialog) => Some(duplicates_button_key(dialog, index)),
         Overlay::SessionEdit(dialog) => Some(session_edit_button_key(dialog, index)),
         Overlay::DiskCleanup(dialog) => Some(disk_cleanup_button_key(dialog, index)),
+        Overlay::WinBottlenecks(dialog) => {
+            Some(super::super::win_bottlenecks::button_key(dialog, index))
+        }
+        Overlay::WinFoss(dialog) => Some(super::super::win_foss::button_key(dialog, index)),
+        Overlay::Holiday(_) => Some(plain(match index {
+            0 => KeyCode::Char(' '),
+            1 => KeyCode::Tab,
+            _ => KeyCode::Enter,
+        })),
         Overlay::WinOpt(dialog) => Some(win_opt_button_key(dialog, index)),
         Overlay::InputPrompt(prompt) => Some(input_prompt_button_key(prompt, index)),
         Overlay::Question(_) => Some(plain(KeyCode::Char(if index == 0 { 'y' } else { 'n' }))),

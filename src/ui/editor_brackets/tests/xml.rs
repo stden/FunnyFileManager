@@ -113,7 +113,7 @@ fn rust_generic_angle_brackets_without_closing_tags_return_none() {
 #[test]
 fn xml_scanner_bounds_search_window_around_cursor_line() {
     let mut lines = vec!["<far>".to_owned()];
-    lines.extend((0..1_050).map(|_| "  <item>ok</item>".to_owned()));
+    lines.extend(std::iter::repeat_with(|| "  <item>ok</item>".to_owned()).take(1_050));
     lines.push("</far>".to_owned());
     let text = lines.join("\n");
     // `<far>` at line 0 and `</far>` at line 1051 are more than MAX_SCAN_LINES apart.

@@ -113,12 +113,20 @@ fn command_label(text: &str) -> String {
 fn command_label_for(command: &crate::command::Command) -> String {
     use crate::command::Command;
     let kind = match command {
+        Command::Tool(tool) => tool.label(),
         Command::Shell(_) => "Shell",
         Command::NewConsole(_) => "NewConsole",
         Command::Cd(_) => "Cd",
         Command::Sort(_) => "Sort",
         Command::BookmarkSet(_) => "BookmarkSet",
         Command::BookmarkGo(_) => "BookmarkGo",
+        Command::Ai(_) => "Ai",
+        Command::Ftp(_) => "Ftp",
+        Command::Jira(_) => "Jira",
+        Command::Sessions(_) => "Sessions",
+        Command::NetDrives(_) => "NetDrives",
+        Command::McpServices(_) => "McpServices",
+        Command::Holiday(_) => "Holiday",
         Command::Invalid { .. } => "Invalid",
         Command::Empty => "Empty",
         other => return format!("Command/{other:?}"),

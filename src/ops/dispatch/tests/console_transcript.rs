@@ -18,12 +18,16 @@ fn command_output_lands_in_the_console_behind_the_panels() {
     let temp = TempDir::new().expect("temp dir");
     let mut app = make_app(&temp);
 
-    execute_command(&mut app, r"printf 'alpha\nbeta\n'").expect("shell command");
+    #[cfg(windows)]
+    let cmd = "echo alpha&echo beta";
+    #[cfg(not(windows))]
+    let cmd = r"printf 'alpha\nbeta\n'";
+    execute_command(&mut app, cmd).expect("shell command");
 
     let transcript = console_text(&app);
     assert_eq!(
         transcript[0],
-        format!(r"{}> printf 'alpha\nbeta\n'", temp.path().display()),
+        format!("{}> {cmd}", temp.path().display()),
         "the command is echoed behind its prompt, as Far prints it"
     );
     assert_eq!(&transcript[1..], ["alpha".to_owned(), "beta".to_owned()]);
@@ -96,7 +100,14 @@ fn the_status_bar_agrees_with_the_transcript_about_colour_codes() {
     let temp = TempDir::new().expect("temp dir");
     let mut app = make_app(&temp);
 
-    execute_command(&mut app, r"printf '\033[31mred\033[0m\n'").expect("shell command");
+    #[cfg(windows)]
+    let cmd = {
+        fs::write(temp.path().join("ansi.txt"), "\x1b[31mred\x1b[0m\r\n").expect("ansi file");
+        "type ansi.txt"
+    };
+    #[cfg(not(windows))]
+    let cmd = r"printf '\033[31mred\033[0m\n'";
+    execute_command(&mut app, cmd).expect("shell command");
 
     assert_eq!(app.status_text(), "red");
     assert_eq!(console_text(&app).last().map(String::as_str), Some("red"));

@@ -27,8 +27,10 @@ mod duplicates;
 mod file_name;
 mod filter;
 mod findfile;
+mod gallery;
 pub(crate) mod help;
 mod histories;
+pub mod holiday;
 mod lifecycle;
 pub mod lsp_editor;
 mod mcp_install;
@@ -59,6 +61,7 @@ mod view_mode;
 mod viewer;
 mod viewport;
 pub mod win_bottlenecks;
+pub mod win_foss;
 pub mod win_opt;
 mod wsl;
 pub use app::{App, LiveInput, ProgramPause, TerminalMode};
@@ -95,6 +98,10 @@ pub(crate) use filter::{FilterField, FilterInput};
 pub use filter::{FilterPrompt, PanelFilter};
 pub use findfile::{FindFile, FindFileField};
 pub use histories::{FolderHistory, HistoryFile, PathHistory, ViewHistory, Viewed, Visited};
+pub use holiday::{
+    AnimationTick, CalendarDay, HolidayDialog, HolidayIntensity, HolidayMode, HolidayState,
+    SeasonStatus,
+};
 pub use network_drive::{
     MountPoint, NetworkAddress, NetworkDrive, NetworkDriveError, NetworkProtocol,
 };
@@ -107,7 +114,7 @@ pub use panel::{DirectoryListing, Panel, PanelCollection, PanelDetails, PanelOpt
 pub(crate) use panel::{DirtyProbe, IgnoredCandidate, IgnoredProbe, PanelMetadata};
 pub use panelview::{PanelKind, PanelsShown, SortMode};
 pub use plugin_commands::{PluginCommand, PluginCommands};
-pub use prompts::{InputPrompt, InputPurpose, Question, QuestionPurpose};
+pub use prompts::{AiClient, InputPrompt, InputPurpose, Question, QuestionPurpose};
 pub use quickview::{Preview, QuickView, Refusal, TextPreview};
 pub use row_cursor::{RowCursor, RowMotion};
 pub use session::{
@@ -139,7 +146,7 @@ pub use tree::{Branch, Expansion, FolderTree, Guide, TreeRow};
 pub use {apply::ApplyPrompt, describe::DescribePrompt};
 pub use {file_name::FileName, lifecycle::Lifecycle, lsp_editor::LspEditor};
 pub use {panel_side::PanelSide, remote_panel::RemotePanel, remote_path::RemotePath};
-pub use {win_bottlenecks::WinBottlenecksDialog, win_opt::WinOptDialog};
+pub use {win_bottlenecks::WinBottlenecksDialog, win_foss::WinFossDialog, win_opt::WinOptDialog};
 mod menu_dialog;
 mod panel_side;
 pub mod settings;
@@ -151,6 +158,7 @@ pub(crate) mod cloudflare_dns;
 pub(crate) mod network_drive;
 pub(crate) mod services;
 pub(crate) mod token_usage;
+pub use gallery::{Gallery, GalleryMove, Grid, SheetKey};
 pub use services::{ai::AiDialog, jira::JiraDialog, mcp_remote::McpRemoteDialog};
 #[cfg(feature = "keepass")]
 pub use vault_browser::KdbxOverlay;

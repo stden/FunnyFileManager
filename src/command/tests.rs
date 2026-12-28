@@ -165,3 +165,19 @@ fn shell_command_displays_as_its_text() {
     assert_eq!(command.to_string(), "grep -r needle .");
     assert_eq!(Command::parse_external("   ", ""), Command::Empty);
 }
+#[test]
+fn download_and_audit_commands_never_fall_through_to_the_shell() {
+    for line in [
+        "torrent",
+        "torrent add movie name.torrent",
+        "torrent pause 3",
+        "seo site.seo",
+        "llms",
+        "debug",
+        "md",
+        "pdf",
+        "winevents application errors 10",
+    ] {
+        assert!(!matches!(Command::parse(line), Command::Shell(_)));
+    }
+}

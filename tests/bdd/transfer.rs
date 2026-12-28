@@ -20,7 +20,7 @@ fn push_transfer_with_policy(
         // Destination -> access rights -> existing-file policy.
         events.push(key_event(KeyCode::Tab));
         events.push(key_event(KeyCode::Tab));
-        events.extend((0..choice_steps).map(|_| key_event(KeyCode::Right)));
+        events.extend(std::iter::repeat_with(|| key_event(KeyCode::Right)).take(choice_steps));
     }
     events.push(key_event(KeyCode::Enter));
     Ok(())

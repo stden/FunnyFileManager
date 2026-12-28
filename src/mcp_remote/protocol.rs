@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 
-use crate::values::mcp_remote::{McpCallResult, McpRemoteError, McpTool};
+use crate::values::mcp_remote::{McpCallOutcome, McpCallResult, McpRemoteError, McpTool};
 
 /// JSON-RPC `initialize` request payload.
 #[must_use]
@@ -166,10 +166,10 @@ fn decode_tool_entry(entry: &Value, disabled_tools: &[String]) -> Option<McpTool
 /// Format `tools/call` response blocks into readable text.
 #[must_use]
 pub fn decode_call_result(server: &str, tool: &str, result: &Value) -> McpCallResult {
-    let is_error = result
-        .get("isError")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
+    let outcome = match result.get("isError").and_then(Value::as_bool) {
+        Some(true) => McpCallOutcome::Error,
+        _ => McpCallOutcome::Ok,
+    };
     let blocks = result
         .get("content")
         .and_then(Value::as_array)
@@ -187,7 +187,7 @@ pub fn decode_call_result(server: &str, tool: &str, result: &Value) -> McpCallRe
     McpCallResult {
         server: server.to_owned(),
         tool: tool.to_owned(),
-        is_error,
+        outcome,
         text,
     }
 }

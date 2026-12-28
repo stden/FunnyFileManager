@@ -147,7 +147,20 @@ fn replace(
     [remove, add]: &[CliCall; 2],
 ) -> (Outcome, Vec<String>) {
     let (removing, adding) = (command_line(remove), command_line(add));
-    if let Err(failure) = execute(host, remove, &format!("{removing} && {adding}")) {
+    let combined = format!("{removing} && {adding}");
+    if let Err(err) =
+        super::system::preflight_call(remove).and_then(|()| super::system::preflight_call(add))
+    {
+        return (
+            Outcome::Failed(Failure::CliFailed {
+                exit: None,
+                message: err.to_string(),
+                command: combined,
+            }),
+            Vec::new(),
+        );
+    }
+    if let Err(failure) = execute(host, remove, &combined) {
         return (Outcome::Failed(failure), vec![removing]);
     }
     let ran = vec![removing, adding.clone()];

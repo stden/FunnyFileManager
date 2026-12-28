@@ -14,6 +14,9 @@ use super::viewer::open_mcp_status;
 mod shell_commands;
 mod simple;
 mod spooler;
+mod tools;
+pub(super) use tools::chats;
+pub(super) use tools::submit_torrent;
 
 use shell_commands::{cmd_new_console, cmd_shell};
 
@@ -99,6 +102,7 @@ fn dispatch_parsed_with_console(
     spawn_console: impl FnOnce(&ShellCommand, &Path) -> io::Result<()>,
 ) -> io::Result<()> {
     match parsed {
+        Command::Tool(tool) => return tools::run(app, tool),
         Command::Cd(path) => return cmd_cd_path(app, &path),
         Command::Sort(mode) => return cmd_sort_mode(app, mode),
         Command::BookmarkSet(slot) => cmd_bookmark_set(app, slot),
@@ -115,6 +119,7 @@ fn dispatch_parsed_with_console(
         Command::Jira(command) => return super::jira::command(app, command),
         Command::McpServices(command) => return super::mcp_remote::command(app, command),
         Command::Ai(command) => return super::ai::command(app, command),
+        Command::Holiday(command) => super::holiday::execute(app, command),
         Command::Sessions(command) => return super::sessions::execute(app, command),
         Command::Shell(shell) => return cmd_shell(app, &shell),
         Command::NewConsole(shell) => return cmd_new_console(app, &shell, spawn_console),

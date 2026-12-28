@@ -84,3 +84,10 @@ fn real_clock_cache_reuses_formatted_string_within_epoch_second_and_refreshes_on
     super::set_test_time(Some(12 * 3600));
     assert_eq!(now(), "12:00 PM");
 }
+
+#[test]
+fn local_month_day_returns_valid_calendar_date() {
+    let (month, day) = super::local_month_day();
+    assert!((1..=12).contains(&month), "month out of range: {month}");
+    assert!((1..=31).contains(&day), "day out of range: {day}");
+}

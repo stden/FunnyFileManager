@@ -2,7 +2,7 @@
 
 use crossterm::event::{KeyCode, KeyModifiers};
 
-use crate::models::win_bottlenecks::{BottleneckField, BottleneckMode};
+use crate::models::win_bottlenecks::{BottleneckField, BottleneckMode, FocusDirection};
 use crate::models::{App, Confirm};
 use crate::ops::win_bottlenecks as op;
 
@@ -25,11 +25,17 @@ fn process_list(app: &mut App, field: BottleneckField, code: KeyCode, plain: boo
         KeyCode::F(5) => op::rescan(app),
         KeyCode::Char('r' | 'R') if plain => op::rescan(app),
         KeyCode::Char('a' | 'A') if plain => op::select_issues(app),
+        KeyCode::Char('f' | 'F') if plain => op::request_fix(app),
+        KeyCode::Char('c' | 'C') if plain => op::cancel(app),
         KeyCode::Char(' ') => op::space_checked(app),
-        KeyCode::Down | KeyCode::Tab => op::move_focus(app, true),
-        KeyCode::Up | KeyCode::BackTab => op::move_focus(app, false),
-        KeyCode::Right if !matches!(field, BottleneckField::Item(_)) => op::move_focus(app, true),
-        KeyCode::Left if !matches!(field, BottleneckField::Item(_)) => op::move_focus(app, false),
+        KeyCode::Down | KeyCode::Tab => op::move_focus(app, FocusDirection::Forward),
+        KeyCode::Up | KeyCode::BackTab => op::move_focus(app, FocusDirection::Backward),
+        KeyCode::Right if !matches!(field, BottleneckField::Item(_)) => {
+            op::move_focus(app, FocusDirection::Forward);
+        }
+        KeyCode::Left if !matches!(field, BottleneckField::Item(_)) => {
+            op::move_focus(app, FocusDirection::Backward);
+        }
         KeyCode::Enter => activate_field(app, field),
         _ => {}
     }

@@ -139,3 +139,34 @@ fn test_upload_object_rejects_file_exceeding_100_mib_before_network() -> io::Res
     assert!(err.to_string().contains("100 MiB"), "{err}");
     Ok(())
 }
+
+#[test]
+fn test_encode_copy_source_and_special_key_copy() -> io::Result<()> {
+    assert_eq!(
+        transfer::CopySource::parse("my-bucket", "a+b c привет/sub/f.txt")
+            .expect("valid")
+            .as_str(),
+        "my-bucket/a%2Bb%20c%20%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82/sub/f.txt"
+    );
+    let http_client = StaticReplayClient::new(vec![ok_event()]);
+    let config = aws_sdk_s3::Config::builder()
+        .credentials_provider(SharedCredentialsProvider::new(Credentials::for_tests()))
+        .region(Region::new("us-east-1"))
+        .http_client(http_client.clone())
+        .behavior_version_latest()
+        .build();
+    let client = S3Client {
+        client: Client::from_conf(config),
+        runtime: tokio::runtime::Runtime::new().expect("runtime"),
+        profile: "test".to_owned(),
+        current_bucket: None,
+        current_prefix: String::new(),
+    };
+    client.copy_object("alpha", "dir/a+b c привет.txt", "alpha", "out.txt")?;
+    let requests = http_client.actual_requests().collect::<Vec<_>>();
+    assert_eq!(
+        requests[0].headers().get("x-amz-copy-source"),
+        Some("alpha/dir/a%2Bb%20c%20%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82.txt")
+    );
+    Ok(())
+}

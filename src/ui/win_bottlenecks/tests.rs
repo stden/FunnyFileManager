@@ -3,7 +3,7 @@
 use ratatui::Terminal;
 
 use crate::models::win_bottlenecks::{
-    BottleneckField, BottleneckFinding, BottleneckId, BottleneckMode, BottleneckSeverity,
+    BottleneckField, BottleneckFinding, BottleneckId, BottleneckMode, BottleneckSeverity, Elevation,
 };
 use crate::models::{App, Confirm, Overlay};
 use crate::ops::win_bottlenecks::open_with;
@@ -35,7 +35,7 @@ fn findings() -> Vec<BottleneckFinding> {
 #[test]
 fn list_screen_renders_summary_privilege_findings_and_buttons() {
     let mut app = App::new().expect("app");
-    open_with(&mut app, findings(), false);
+    open_with(&mut app, findings(), Elevation::Standard);
     let terminal = draw(&mut app);
     let text = buffer_text(&terminal);
     for expected in [
@@ -56,7 +56,7 @@ fn list_screen_renders_summary_privilege_findings_and_buttons() {
 #[test]
 fn confirm_screen_renders_checked_items_and_admin_note() {
     let mut app = App::new().expect("app");
-    open_with(&mut app, findings(), false);
+    open_with(&mut app, findings(), Elevation::Standard);
     if let Overlay::WinBottlenecks(dialog) = &mut app.overlay {
         dialog.field = BottleneckField::FixSelected;
         dialog.findings[1].checked = true;
@@ -81,7 +81,7 @@ fn confirm_screen_renders_checked_items_and_admin_note() {
 #[test]
 fn elevated_sessions_skip_the_admin_warning() {
     let mut app = App::new().unwrap();
-    open_with(&mut app, findings(), true);
+    open_with(&mut app, findings(), Elevation::Administrator);
     assert!(buffer_text(&draw(&mut app)).contains("Session: Administrator"));
     crate::ops::win_bottlenecks::select_issues(&mut app);
     crate::ops::win_bottlenecks::request_fix(&mut app);

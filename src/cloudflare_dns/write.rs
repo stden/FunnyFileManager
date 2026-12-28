@@ -24,7 +24,7 @@ pub fn apply(transport: &mut dyn Transport, change: &Change) -> Result<Record, C
 
 pub fn create_body(new: &NewRecord) -> Value {
     json!({
-        "type": "A",
+        "type": new.kind.label(),
         "name": new.name,
         "content": new.content,
         "ttl": ttl_wire(new.ttl),

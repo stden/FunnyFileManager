@@ -5,14 +5,20 @@ use std::path::PathBuf;
 use std::process::Output;
 
 use super::parse::{
-    classify_cpu, classify_disk_and_temp, classify_memory, classify_power_plan, classify_startup,
+    classify_cpu, classify_disk_and_temp, classify_memory, classify_power_plan_with_throttle,
 };
 use super::parse_helpers::{
-    classify_ntfs_last_access, classify_sysmain, count_reg_values, parse_reg_dword,
+    classify_ntfs_last_access, classify_startup, classify_sysmain, count_reg_values,
+    parse_ac_power_index, parse_reg_dword,
 };
 use super::temp_clean::measure_dir_bytes;
+use super::types::{
+    BackgroundApps, Diagnosis, DiskCapacity, GameMode, MemoryUsage, PowerScheme, StartupDelay,
+};
 use crate::models::tasks::ProcessSample;
 use crate::models::win_bottlenecks::{BottleneckFinding, BottleneckId};
+use crate::ops::windows_tools::decode_output;
+use crate::values::entry::FileSize;
 
 /// Collects live Windows host metrics across all 7 bottleneck checks.
 pub(super) fn probe_all(
@@ -22,91 +28,102 @@ pub(super) fn probe_all(
     let procs = crate::platform::list_processes(&mut owners).map_or_default(|(list, _)| list);
     let sample = crate::platform::read_system_sample().ok();
     vec![
-        finding(BottleneckId::PowerThrottling, probe_power(run)),
-        finding(BottleneckId::LowDiskAndTemp, probe_disk()),
-        finding(
-            BottleneckId::MemoryPressure,
-            probe_mem(sample.as_ref(), &procs, run),
-        ),
-        finding(BottleneckId::CpuContention, probe_cpu(&procs, run)),
-        finding(BottleneckId::StartupBloat, probe_startup(run)),
-        finding(BottleneckId::NtfsLastAccess, probe_ntfs(run)),
-        finding(BottleneckId::SysMainDiskIo, probe_sysmain(run)),
+        probe_power(run).into_finding(BottleneckId::PowerThrottling),
+        probe_disk().into_finding(BottleneckId::LowDiskAndTemp),
+        probe_mem(sample.as_ref(), &procs, run).into_finding(BottleneckId::MemoryPressure),
+        probe_cpu(crate::platform::cpu_load_percent().ok(), &procs, run)
+            .into_finding(BottleneckId::CpuContention),
+        probe_startup(run).into_finding(BottleneckId::StartupBloat),
+        probe_ntfs(run).into_finding(BottleneckId::NtfsLastAccess),
+        probe_sysmain(run).into_finding(BottleneckId::SysMainDiskIo),
     ]
 }
 
-fn finding(
-    id: BottleneckId,
-    (severity, detail): (crate::models::win_bottlenecks::BottleneckSeverity, String),
-) -> BottleneckFinding {
-    BottleneckFinding {
-        id,
-        severity,
-        detail,
-        checked: false,
-    }
-}
-
-fn probe_power(
-    run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
-) -> (crate::models::win_bottlenecks::BottleneckSeverity, String) {
+fn probe_power(run: &impl Fn(&str, &[&str]) -> io::Result<Output>) -> Diagnosis {
     let text = run_stdout("powercfg.exe", &["/getactivescheme"], run).unwrap_or_default();
-    classify_power_plan(&text)
+    let is_balanced = matches!(PowerScheme::parse(&text), Some(PowerScheme::Balanced));
+    let ac_throttle = if is_balanced {
+        run_stdout(
+            "powercfg.exe",
+            &[
+                "/query",
+                "SCHEME_CURRENT",
+                "SUB_PROCESSOR",
+                "PROCTHROTTLEMAX",
+            ],
+            run,
+        )
+        .and_then(|out| parse_ac_power_index(&out))
+    } else {
+        None
+    };
+    classify_power_plan_with_throttle(&text, ac_throttle)
 }
 
-fn probe_disk() -> (crate::models::win_bottlenecks::BottleneckSeverity, String) {
+fn probe_disk() -> Diagnosis {
     let temp = std::env::temp_dir();
-    let temp_bytes = measure_dir_bytes(&temp, 4_000);
+    let temp_size = measure_dir_bytes(&temp, 4_000);
     let root = temp
         .ancestors()
         .last()
         .map_or_else(|| PathBuf::from(r"C:\"), PathBuf::from);
-    let (free, total) = crate::diskfree::capacity(&root).map_or((0, 0), |c| (c.available, c.total));
-    classify_disk_and_temp(free, total, temp_bytes)
+    let capacity = crate::diskfree::capacity(&root).map(|c| DiskCapacity {
+        free: FileSize::from_bytes(c.available),
+        total: FileSize::from_bytes(c.total),
+    });
+    classify_disk_and_temp(capacity, temp_size)
 }
 
 fn probe_mem(
     sample: Option<&crate::models::tasks::SystemSample>,
     procs: &[ProcessSample],
     run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
-) -> (crate::models::win_bottlenecks::BottleneckSeverity, String) {
-    let (total, avail) = sample
-        .and_then(|s| s.memory)
-        .map_or((0, 0), |m| (m.total.bytes(), m.available.bytes()));
-    let used = total.saturating_sub(avail);
+) -> Diagnosis {
+    let memory = sample.and_then(|s| s.memory).map(|m| MemoryUsage {
+        used: FileSize::from_bytes(m.total.bytes().saturating_sub(m.available.bytes())),
+        total: FileSize::from_bytes(m.total.bytes()),
+    });
     let disabled = reg_dword(
         r"HKCU\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications",
         "GlobalUserDisabled",
         run,
     ) == Some(1);
+    let bg_apps = if disabled {
+        BackgroundApps::Disabled
+    } else {
+        BackgroundApps::Enabled
+    };
     let top = procs
         .iter()
         .max_by_key(|p| p.memory.map_or(0, |m| m.resident.bytes()))
         .map(|p| p.name.as_str());
-    classify_memory(used, total, disabled, top)
+    classify_memory(memory, bg_apps, top)
 }
 
-fn probe_cpu(
+pub(super) fn probe_cpu(
+    cpu_pct: Option<f64>,
     procs: &[ProcessSample],
     run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
-) -> (crate::models::win_bottlenecks::BottleneckSeverity, String) {
-    let cpu = crate::platform::cpu_load_percent().unwrap_or(0.0);
-    let game_mode = reg_dword(
+) -> Diagnosis {
+    let game_mode = if reg_dword(
         r"HKCU\Software\Microsoft\GameBar",
         "AutoGameModeEnabled",
         run,
-    ) == Some(1);
+    ) == Some(0)
+    {
+        GameMode::Off
+    } else {
+        GameMode::On
+    };
     let top = procs
         .iter()
         .filter(|p| !p.name.eq_ignore_ascii_case("System Idle Process"))
         .max_by_key(|p| p.cpu_time)
         .map(|p| p.name.as_str());
-    classify_cpu(cpu, game_mode, top)
+    classify_cpu(cpu_pct, game_mode, top)
 }
 
-fn probe_startup(
-    run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
-) -> (crate::models::win_bottlenecks::BottleneckSeverity, String) {
+fn probe_startup(run: &impl Fn(&str, &[&str]) -> io::Result<Output>) -> Diagnosis {
     let hkcu = run_stdout(
         "reg.exe",
         &[
@@ -125,17 +142,20 @@ fn probe_startup(
         run,
     )
     .map_or(0, |s| count_reg_values(&s));
-    let delay_disabled = reg_dword(
+    let delay = if reg_dword(
         r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize",
         "StartupDelayInMSec",
         run,
-    ) == Some(0);
-    classify_startup(hkcu.saturating_add(hklm), delay_disabled)
+    ) == Some(0)
+    {
+        StartupDelay::Disabled
+    } else {
+        StartupDelay::Default
+    };
+    classify_startup(hkcu.saturating_add(hklm), delay)
 }
 
-fn probe_ntfs(
-    run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
-) -> (crate::models::win_bottlenecks::BottleneckSeverity, String) {
+fn probe_ntfs(run: &impl Fn(&str, &[&str]) -> io::Result<Output>) -> Diagnosis {
     let text = run_stdout(
         "fsutil.exe",
         &["behavior", "query", "disablelastaccess"],
@@ -145,9 +165,7 @@ fn probe_ntfs(
     classify_ntfs_last_access(&text)
 }
 
-fn probe_sysmain(
-    run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
-) -> (crate::models::win_bottlenecks::BottleneckSeverity, String) {
+fn probe_sysmain(run: &impl Fn(&str, &[&str]) -> io::Result<Output>) -> Diagnosis {
     let text = run_stdout("sc.exe", &["query", "SysMain"], run).unwrap_or_default();
     classify_sysmain(&text)
 }
@@ -170,5 +188,5 @@ fn run_stdout(
     output
         .status
         .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+        .then(|| decode_output(&output.stdout))
 }

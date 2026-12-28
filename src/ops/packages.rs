@@ -23,14 +23,11 @@ pub fn open(app: &mut App) {
 }
 
 fn open_with(app: &mut App, plans: Vec<UpdatePlan>) {
+    #[cfg(not(windows))]
     if plans.is_empty() {
-        #[cfg(windows)]
-        let managers = "winget, mise, choco, scoop";
-        #[cfg(not(windows))]
-        let managers = "apt-get, brew";
-        app.set_status(Status::Error(format!(
-            "No supported package manager found in PATH ({managers})"
-        )));
+        app.set_status(Status::Error(
+            "No supported package manager found in PATH (apt-get, brew)".to_owned(),
+        ));
         return;
     }
     let rows = build_choices(plans);
@@ -48,13 +45,17 @@ fn build_choices(plans: Vec<UpdatePlan>) -> Vec<MenuChoice> {
     }];
     #[cfg(windows)]
     {
-        rows.push(choice(PackageJob::Upgrade(plans.clone())));
-        let clear = PackageJob::ClearCaches(plans.clone());
-        if clear.has_steps() {
-            rows.push(choice(clear));
+        if !plans.is_empty() {
+            rows.push(choice(PackageJob::Upgrade(plans.clone())));
+            let clear = PackageJob::ClearCaches(plans.clone());
+            if clear.has_steps() {
+                rows.push(choice(clear));
+            }
         }
         rows.push(choice(PackageJob::WindowsUpdate));
-        rows.push(choice(PackageJob::UpgradeWithWindowsUpdate(plans)));
+        if !plans.is_empty() {
+            rows.push(choice(PackageJob::UpgradeWithWindowsUpdate(plans)));
+        }
     }
     #[cfg(not(windows))]
     rows.push(choice(PackageJob::Upgrade(plans)));

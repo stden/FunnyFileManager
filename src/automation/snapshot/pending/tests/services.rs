@@ -6,7 +6,7 @@ use crate::models::services::jira::JiraDialog;
 use crate::models::services::mcp_remote::McpRemoteDialog;
 use crate::values::ai::AiSettings;
 use crate::values::jira::JiraRequest;
-use crate::values::mcp_remote::HttpMcpServer;
+use crate::values::mcp_remote::{HttpMcpServer, TlsPolicy};
 use std::collections::BTreeMap;
 
 #[test]
@@ -30,10 +30,13 @@ fn service_dialogs_are_pending_only_while_queued_or_in_flight() {
         headers: BTreeMap::new(),
         disabled_tools: Vec::new(),
         source: "ffm.yml".into(),
-        tls_verify: true,
-        ca_cert: None,
+        tls: TlsPolicy::default(),
     }]);
     app.overlay = Overlay::McpServices(Box::new(mcp));
+    assert!(!is_pending(&app));
+    if let Overlay::McpServices(dialog) = &mut app.overlay {
+        dialog.queue_list_tools();
+    }
     assert!(is_pending(&app));
 
     let ai = AiDialog::new(AiSettings::default());

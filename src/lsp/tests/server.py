@@ -6,7 +6,7 @@ import time
 
 
 def send(value):
-    body = json.dumps(dict(jsonrpc="2.0", **value)).encode()
+    body = json.dumps({"jsonrpc": "2.0", **value}).encode()
     sys.stdout.buffer.write(f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
     sys.stdout.buffer.flush()
 
@@ -24,10 +24,18 @@ def read():
 
 
 def diagnostics(document):
-    send(dict(method="textDocument/publishDiagnostics", params=dict(
-        uri=document["uri"], version=document["version"], diagnostics=[dict(
-            range=dict(start=dict(line=0, character=0), end=dict(line=0, character=2)),
-            severity=2, message="Test warning")])) )
+    send({
+        "method": "textDocument/publishDiagnostics",
+        "params": {
+            "uri": document["uri"],
+            "version": document["version"],
+            "diagnostics": [{
+                "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 2}},
+                "severity": 2,
+                "message": "Test warning",
+            }],
+        },
+    })
 
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
@@ -48,12 +56,23 @@ while (message := read()) is not None:
             sys.stdout.buffer.write(b"Content-Length: invalid\r\n\r\n")
             sys.stdout.buffer.flush()
             continue
-        send(dict(id=message["id"], result=dict(capabilities=dict(
-            textDocumentSync=2, hoverProvider=(mode != "unsupported"), definitionProvider=True,
-            completionProvider={}))))
+        send({
+            "id": message["id"],
+            "result": {
+                "capabilities": {
+                    "textDocumentSync": 2,
+                    "hoverProvider": mode != "unsupported",
+                    "definitionProvider": True,
+                    "completionProvider": {},
+                },
+            },
+        })
     elif method == "initialized" and mode == "configuration-registration":
-        send(dict(id="registration", method="client/registerCapability", params=dict(
-            registrations=[dict(id="configuration", method="workspace/didChangeConfiguration")])))
+        send({
+            "id": "registration",
+            "method": "client/registerCapability",
+            "params": {"registrations": [{"id": "configuration", "method": "workspace/didChangeConfiguration"}]},
+        })
     elif message.get("id") == "registration":
         if "error" in message:
             sys.exit(3)
@@ -68,14 +87,23 @@ while (message := read()) is not None:
         else:
             pending_document = doc
     elif method == "textDocument/hover":
-        send(dict(id=message["id"], result=dict(contents=dict(kind="markdown", value="`symbol`"))))
+        send({"id": message["id"], "result": {"contents": {"kind": "markdown", "value": "`symbol`"}}})
     elif method == "textDocument/completion":
-        send(dict(id=message["id"], result=[dict(label="completed", detail="function", documentation="Test documentation", kind=3)]))
+        send({
+            "id": message["id"],
+            "result": [{"label": "completed", "detail": "function", "documentation": "Test documentation", "kind": 3}],
+        })
     elif method == "textDocument/definition":
-        send(dict(id=message["id"], result=dict(uri=message["params"]["textDocument"]["uri"], range=dict(start=dict(line=0, character=0), end=dict(line=0, character=2)))))
+        send({
+            "id": message["id"],
+            "result": {
+                "uri": message["params"]["textDocument"]["uri"],
+                "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 2}},
+            },
+        })
     elif method == "shutdown" and mode == "shutdown-crash":
         sys.exit(3)
     elif method == "shutdown" and mode != "hang":
-        send(dict(id=message["id"], result=None))
+        send({"id": message["id"], "result": None})
     elif method == "exit" and mode != "hang":
         break

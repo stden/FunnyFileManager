@@ -3,7 +3,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::models::win_bottlenecks::{
-    BottleneckField, BottleneckFinding, BottleneckId, BottleneckMode, BottleneckSeverity,
+    BottleneckField, BottleneckFinding, BottleneckId, BottleneckMode, BottleneckSeverity, Elevation,
 };
 use crate::models::{App, Confirm, Overlay};
 use crate::ops::win_bottlenecks::open_with;
@@ -26,7 +26,7 @@ fn test_app() -> App {
                 checked: false,
             },
         ],
-        false,
+        Elevation::Standard,
     );
     app
 }
@@ -148,4 +148,14 @@ fn confirmation_keys_dismiss_or_confirm_an_empty_selection_safely() {
         press(&mut app, code);
         assert_eq!(dialog(&app).mode, BottleneckMode::List);
     }
+}
+
+#[test]
+fn fix_and_close_ampersand_hotkeys_work() {
+    let mut app = test_app();
+    press(&mut app, KeyCode::Char('f'));
+    assert!(matches!(dialog(&app).mode, BottleneckMode::Confirm { .. }));
+    press(&mut app, KeyCode::Char('n'));
+    press(&mut app, KeyCode::Char('c'));
+    assert!(matches!(app.overlay, Overlay::None));
 }

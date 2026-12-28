@@ -17,12 +17,12 @@ fn test_verb_completion_accepts_a_fuzzy_query() {
 
 #[test]
 fn test_exact_prefix_candidate_ranks_first() {
-    // "m" prefixes both "mark" and "mcp"; a fuzzy hit must not displace them.
+    // "md" is now the shortest exact prefix match for "m".
     let completion = complete("m", Path::new(".")).expect("prefix match");
     let names = texts(&completion);
     assert_eq!(
         names.first(),
-        Some(&"mcp".to_owned()),
+        Some(&"md".to_owned()),
         "candidates were {names:?}"
     );
 }

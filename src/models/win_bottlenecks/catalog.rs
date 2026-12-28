@@ -73,3 +73,35 @@ impl BottleneckSeverity {
         matches!(self, Self::Critical | Self::Warning)
     }
 }
+
+/// Direction to step keyboard focus across bottleneck rows and action buttons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FocusDirection {
+    Forward,
+    Backward,
+}
+
+/// Windows process privilege level for bottleneck diagnostics and fixes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Elevation {
+    Standard,
+    Administrator,
+}
+
+impl Elevation {
+    /// Converts a platform elevation check into a typed privilege state.
+    #[must_use]
+    pub const fn from_elevated(elevated: bool) -> Self {
+        if elevated {
+            Self::Administrator
+        } else {
+            Self::Standard
+        }
+    }
+
+    /// Whether the current session has Administrator rights.
+    #[must_use]
+    pub const fn is_admin(self) -> bool {
+        matches!(self, Self::Administrator)
+    }
+}

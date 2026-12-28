@@ -1,9 +1,11 @@
 //! Purpose: Unit tests for HTTP MCP discovery, env header expansion, JSON-RPC/SSE, and execution.
 
 mod client_env;
+mod failures;
 mod http;
 mod http_errors;
 mod protocol_edges;
+mod tls_env;
 
 use std::collections::BTreeMap;
 
@@ -11,7 +13,8 @@ use serde_json::{json, Value};
 
 use super::client::RpcResponse;
 use super::config::{
-    expand_template, load_yaml_settings, parse_mcp_json, split_config_paths, YamlMcpSettings,
+    expand_template, load_yaml_settings, parse_mcp_json, split_config_paths, TlsDefaults,
+    YamlMcpSettings,
 };
 use super::protocol::{
     decode_call_result, decode_tools, initialize_body, initialized_notification, list_tools_body,
@@ -19,7 +22,9 @@ use super::protocol::{
 };
 use super::schema::default_args_template;
 use super::*;
-use crate::values::mcp_remote::{HttpMcpServer, McpBusy};
+use crate::values::mcp_remote::{
+    HttpMcpServer, McpBusy, McpCallOutcome, TlsEnvOverride, TlsPolicy,
+};
 
 struct StubRpc {
     responses: Vec<Result<RpcResponse, McpRemoteError>>,
@@ -74,27 +79,27 @@ fn env_templates_expand_and_reject_missing_or_malformed_vars() {
 #[test]
 fn discover_merges_claude_kiro_json_and_yaml_with_disabled_filters() {
     let temp = tempfile::TempDir::new().expect("temp");
-    let (json_a, json_b, yml) = (
-        temp.path().join("a.json"),
-        temp.path().join("b.json"),
-        temp.path().join("ffm.yml"),
-    );
-    std::fs::write(&json_a, r#"{"mcpServers":{"svc-a":{"type":"http","url":"https://mcp.example.test/a/","headers":{"x-key":"${K}"}},"stdio-x":{"command":"ffm-mcp"},"off":{"type":"http","url":"https://mcp.example.test/off","disabled":true}}}"#).expect("a");
-    std::fs::write(&json_b, r#"{"mcpServers":{"svc-a":{"type":"streamable-http","url":"https://mcp.example.test/a2","disabledTools":["drop_me"]}}}"#).expect("b");
+    let p = temp.path();
+    let (ja, jb, yml) = (p.join("a.json"), p.join("b.json"), p.join("ffm.yml"));
+    std::fs::write(&ja, r#"{"mcpServers":{"svc-a":{"type":"http","url":"https://mcp.example.test/a/","headers":{"x-key":"${K}"}},"stdio-x":{"command":"ffm-mcp"},"off":{"type":"http","url":"https://mcp.example.test/off","disabled":true}}}"#).expect("a");
+    std::fs::write(&jb, r#"{"mcpServers":{"svc-a":{"type":"streamable-http","url":"https://mcp.example.test/a2","disabledTools":["drop_me"]}}}"#).expect("b");
     std::fs::write(&yml, "mcp_tls_verify: false\nmcp_servers:\n  svc-yml:\n    type: http\n    url: https://mcp.example.test/y\n").expect("yml");
-    let empty = load_yaml_settings(&temp.path().join("missing.yml")).expect("empty");
+    let empty = load_yaml_settings(&p.join("missing.yml")).expect("empty");
     assert_eq!(empty.servers.len(), 0);
-    assert!(parse_mcp_json("{bad", "bad.json", true, None).is_err());
-    let extra_str = std::env::join_paths([&json_b])
-        .expect("join")
-        .to_string_lossy()
-        .into_owned();
+    assert!(parse_mcp_json("{bad", "bad.json", TlsDefaults::STRICT).is_err());
+    let extra = std::env::join_paths([&jb]).expect("join");
+    let extra_str = extra.to_string_lossy();
     assert_eq!(split_config_paths(None).len(), 0);
-    let found = config::discover(&[json_a], Some(&yml), Some(&extra_str), None);
+    let found = config::discover(&[ja], Some(&yml), Some(&extra_str), TlsEnvOverride::Inherit);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].url, "https://mcp.example.test/a2");
     assert_eq!(found[0].disabled_tools, vec!["drop_me"]);
-    assert!(!found[1].tls_verify);
+    assert_eq!(found[1].tls, TlsPolicy::Insecure);
+    std::fs::write(&yml, "mcp_tls_verify: true\n").expect("yml true");
+    let def = TlsDefaults::from_settings(TlsEnvOverride::AllowInsecure, Some(true), None);
+    assert_eq!(def.resolve(None, None), TlsPolicy::Insecure);
+    let from_true = config::discover(&[], Some(&yml), None, TlsEnvOverride::Inherit);
+    assert_eq!(from_true, []);
     drop(YamlMcpSettings::default());
 }
 
@@ -116,12 +121,12 @@ fn protocol_codec_handles_json_sse_errors_and_schema_defaults() {
         tmpl.contains("\"q\":\"\"") && tmpl.contains("\"b\":false") && tmpl.contains("\"n\":0")
     );
 
-    let call = decode_call_result(
-        "svc",
-        "keep",
-        &json!({"isError": false, "content": [{"type": "text", "text": "ok"}]}),
+    let call_json = json!({"isError": false, "content": [{"type": "text", "text": "ok"}]});
+    let call = decode_call_result("svc", "keep", &call_json);
+    assert_eq!(
+        (call.outcome, call.text.as_str()),
+        (McpCallOutcome::Ok, "ok")
     );
-    assert_eq!(call.text, "ok");
     let fallback = decode_call_result("svc", "keep", &json!({"raw": 1}));
     assert!(fallback.text.contains("raw"));
     assert!(parse_rpc_payload(

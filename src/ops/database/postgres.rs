@@ -20,6 +20,7 @@ use crate::models::database::{
 #[cfg(test)]
 mod tests;
 mod tls;
+mod tls_binding;
 mod verifier;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -172,6 +173,9 @@ pub(super) fn rows(client: &mut Client, table: &TableRef, offset: usize) -> Resu
         .iter()
         .map(|column| column.name().to_owned())
         .collect();
+    if names.is_empty() {
+        return Ok(page_of(names, Vec::new()));
+    }
     let select = sql::text_columns(&names);
     let mut rows = Vec::new();
     for message in client

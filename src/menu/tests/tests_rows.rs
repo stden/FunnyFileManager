@@ -107,13 +107,13 @@ fn every_far_menu_is_present_in_full() {
     );
     assert_eq!(
         rows(Heading::Commands),
-        40 + 5 * usize::from(cfg!(windows)),
+        41 + 6 * usize::from(cfg!(windows)),
         "Far commands, root navigation, statistics, LSP, the database explorer, package \
          updates, two PATH scopes, bulk Git pulls, temporary-file cleanup, the space analysis, \
          token usage, the Things catalog, the Cloudflare DNS editor, duplicate blocks, disk \
          cleanup, branch synchronization, the MCP server installer, network drives and FTP \
-         quick-connect, Jira issues, MCP services, AI assistant, and Windows volume, \
-         optimizations, bottlenecks, print, and WSL tools",
+         quick-connect, Jira issues, MCP services, AI assistant, Christmas & New Year effects, \
+         and Windows volume, optimizations, bottlenecks, OpenSource alternatives, print, and WSL tools",
     );
     assert_eq!(rows(Heading::Options), 23, "Far's Options menu");
 }
@@ -143,6 +143,22 @@ fn commands_menu_offers_windows_optimizations_only_on_windows() {
     if let Some(entry) = row {
         assert!(entry.is_selectable());
         let action = Action::Menu(MenuCommand::WindowsOptimizations);
+        assert_eq!(entry.action(), Some(action));
+        assert_eq!(action.scope(), crate::action::ActionScope::Program);
+    }
+}
+
+#[test]
+fn commands_menu_offers_windows_foss_only_on_windows() {
+    let menu = Menu::open(Heading::Commands);
+    let row = menu
+        .entries()
+        .iter()
+        .find(|entry| label_of(entry) == "Windows OpenSource alternatives");
+    assert_eq!(row.is_some(), cfg!(windows));
+    if let Some(entry) = row {
+        assert!(entry.is_selectable());
+        let action = Action::Menu(MenuCommand::WindowsFoss);
         assert_eq!(entry.action(), Some(action));
         assert_eq!(action.scope(), crate::action::ActionScope::Program);
     }

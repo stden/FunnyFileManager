@@ -9,6 +9,7 @@ use crate::values::remote_path::RemotePath;
 use super::S3Client;
 
 mod ops;
+mod rename;
 
 enum S3Location<'a> {
     Root,
@@ -24,6 +25,16 @@ fn parse_location(path: &RemotePath) -> S3Location<'_> {
     match trimmed.split_once('/') {
         Some((bucket, key)) => S3Location::Object { bucket, key },
         None => S3Location::Bucket(trimmed),
+    }
+}
+
+fn parse_object<'a>(
+    path: &'a RemotePath,
+    unsupported: &'static str,
+) -> Result<rename::ObjectTarget<'a>, RemoteError> {
+    match parse_location(path) {
+        S3Location::Object { bucket, key } => Ok(rename::ObjectTarget { bucket, key, path }),
+        S3Location::Root | S3Location::Bucket(_) => Err(RemoteError::Unsupported(unsupported)),
     }
 }
 
@@ -101,24 +112,35 @@ impl RemoteFs for S3RemoteFs {
             .delete_object(bucket, &ops::folder_marker(key))?)
     }
 
+    fn validate_remove(&mut self, path: &RemotePath) -> Result<(), RemoteError> {
+        match parse_location(path) {
+            S3Location::Root | S3Location::Bucket(_) => {
+                Err(RemoteError::Unsupported("removing an S3 bucket"))
+            }
+            S3Location::Object { .. } => Ok(()),
+        }
+    }
+
     fn rename(&mut self, from: &RemotePath, to: &RemotePath) -> Result<(), RemoteError> {
-        let (
-            S3Location::Object {
-                bucket: sb,
-                key: sk,
-            },
-            S3Location::Object {
-                bucket: db,
-                key: dk,
-            },
-        ) = (parse_location(from), parse_location(to))
-        else {
-            return Err(RemoteError::Unsupported("renaming S3 buckets or root"));
-        };
-        if ops::object_exists(&self.client, db, dk)? {
+        let source = parse_object(from, "renaming S3 buckets or root")?;
+        let destination = parse_object(to, "renaming S3 buckets or root")?;
+        if ops::object_exists(&self.client, destination.bucket, destination.key)? {
             return Err(RemoteError::AlreadyExists(to.clone()));
         }
-        ops::move_object(&self.client, sb, sk, db, dk)
+        ops::move_object(
+            &self.client,
+            source.bucket,
+            source.key,
+            destination.bucket,
+            destination.key,
+        )
+        .or_else(|err| {
+            let target = rename::FolderRename {
+                source,
+                destination,
+            };
+            rename::rename_folder(&self.client, &target, err)
+        })
     }
 
     fn chmod(&mut self, _path: &RemotePath, _mode: UnixMode) -> Result<(), RemoteError> {
@@ -131,19 +153,14 @@ impl RemoteFs for S3RemoteFs {
         temporary: &RemotePath,
         target: &RemotePath,
     ) -> Result<(), RemoteError> {
-        let (
-            S3Location::Object {
-                bucket: sb,
-                key: sk,
-            },
-            S3Location::Object {
-                bucket: db,
-                key: dk,
-            },
-        ) = (parse_location(temporary), parse_location(target))
-        else {
-            return Err(RemoteError::Unsupported("replacing S3 buckets or root"));
-        };
-        ops::move_object(&self.client, sb, sk, db, dk)
+        let source = parse_object(temporary, "replacing S3 buckets or root")?;
+        let dest = parse_object(target, "replacing S3 buckets or root")?;
+        ops::move_object(
+            &self.client,
+            source.bucket,
+            source.key,
+            dest.bucket,
+            dest.key,
+        )
     }
 }

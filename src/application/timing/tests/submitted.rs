@@ -3,6 +3,17 @@
 use super::*;
 use crate::action::{FileCommand, PanelCommand, ToolCommand};
 
+#[test]
+fn test_service_timing_labels_omit_prompts_targets_and_queries() {
+    for (input, expected) in [
+        ("ask private prompt", "Command/Ai"),
+        ("jira jql private-query", "Command/Jira"),
+        ("ftp private-host", "Command/Ftp"),
+    ] {
+        assert_eq!(command_label(input), expected);
+    }
+}
+
 /// The drop-down `heading`, with the cursor on the row that runs `action`.
 fn menu_at(heading: Heading, action: Action) -> Menu {
     let mut menu = Menu::open(heading);

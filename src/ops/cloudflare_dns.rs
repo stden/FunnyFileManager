@@ -6,6 +6,8 @@ mod form;
 mod tests;
 
 pub use form::{apply, back, edit_selected, review};
+mod verification;
+pub use verification::google;
 
 use crate::models::cloudflare_dns::{CloudflareDnsPanel, Reply, Request};
 use crate::models::{App, Overlay};

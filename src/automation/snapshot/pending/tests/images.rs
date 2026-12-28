@@ -79,3 +79,23 @@ fn text_previews_do_not_keep_automation_wait_pending() {
     }));
     assert!(!is_pending(&app));
 }
+
+#[test]
+fn a_gallery_waits_for_the_thumbnails_on_screen() {
+    let root = TempDir::new().unwrap();
+    let mut app = application(&root);
+    let path = root.path().join("fixture.png");
+    let mut viewer = Viewer::image(path.clone());
+    viewer.image = Some(ImageState::Failed("fixture".into()));
+    let mut gallery = crate::models::Gallery::new(vec![path.clone()], &path).unwrap();
+    for (state, pending) in [
+        (ImageState::Pending, true),
+        (ImageState::Loading(1), true),
+        (ImageState::Failed("fixture".into()), false),
+    ] {
+        *gallery.thumbnail_mut(&path).unwrap() = state;
+        viewer.gallery = Some(gallery.clone());
+        app.overlay = Overlay::Viewer(viewer.clone());
+        assert_eq!(is_pending(&app), pending);
+    }
+}

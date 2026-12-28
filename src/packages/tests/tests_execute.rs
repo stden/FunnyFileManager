@@ -168,3 +168,18 @@ fn combined_update_and_scoop_cache_clear_report_their_operations() {
         "Windows and package updates completed"
     );
 }
+
+#[test]
+fn winget_reboot_exit_codes_report_restart_required() {
+    let winget = UpdatePlan {
+        manager: Manager::Winget,
+        ..apt(Elevation::CurrentUser)
+    };
+    for code in [-1_978_334_967, -1_978_334_965, -1_978_335_167] {
+        assert!(winget
+            .execute_with(|_, _| Ok(exited(code, None)))
+            .expect("winget reboot code")
+            .contains("restart"));
+    }
+    assert!(winget.execute_with(|_, _| Ok(exited(-1, None))).is_err());
+}

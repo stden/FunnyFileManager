@@ -12,7 +12,7 @@ use super::super::client::response::read_rpc_body;
 use super::super::client::{
     build_http, encode_body, parse_header_value, HttpRpcTransport, RpcTransport,
 };
-use crate::values::mcp_remote::{HttpMcpServer, McpRemoteError};
+use crate::values::mcp_remote::{HttpMcpServer, McpRemoteError, TlsPolicy};
 
 const TEST_CA_PEM: &str = concat!(
     "-----BEGIN CERTIFICATE-----\n",
@@ -74,7 +74,9 @@ fn ca_bundle_rejects_invalid_and_empty_pem() {
     let pem = temp.path().join("ca.pem");
     let srv = HttpMcpServer {
         url: "https://mcp.example.test/svc".into(),
-        ca_cert: Some(pem.clone()),
+        tls: TlsPolicy::Verify {
+            ca_cert: Some(pem.clone()),
+        },
         ..Default::default()
     };
     std::fs::write(
@@ -103,13 +105,12 @@ fn ca_bundle_rejects_bad_der_and_accepts_valid_pem() {
     let pem = temp.path().join("ca.pem");
     let mut srv = HttpMcpServer {
         url: "https://mcp.example.test/svc".into(),
-        tls_verify: false,
-        ca_cert: Some(pem.clone()),
+        tls: TlsPolicy::Insecure,
         ..Default::default()
     };
     std::fs::write(&pem, TEST_CA_PEM).expect("valid");
     assert!(HttpRpcTransport::from_server_with(&srv, |_| None).is_ok());
-    srv.tls_verify = true;
+    srv.tls = TlsPolicy::Verify { ca_cert: Some(pem) };
     assert!(HttpRpcTransport::from_server_with(&srv, |_| None).is_ok());
 }
 

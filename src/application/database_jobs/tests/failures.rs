@@ -23,6 +23,10 @@ fn a_worker_that_cannot_start_frees_the_queue_and_says_so() {
 
     assert!(jobs.running.is_none());
     assert!(app.database_requests.is_idle());
+    assert!(matches!(
+        &app.overlay,
+        crate::models::Overlay::Database(explorer) if !explorer.is_loading()
+    ));
     assert_eq!(
         app.status,
         Status::Error("Cannot start database worker".to_owned())
@@ -47,6 +51,10 @@ fn a_worker_that_stops_without_an_answer_frees_the_queue_and_says_so() {
 
     assert!(jobs.running.is_none());
     assert!(app.database_requests.is_idle());
+    assert!(matches!(
+        &app.overlay,
+        crate::models::Overlay::Database(explorer) if !explorer.is_loading()
+    ));
     assert_eq!(
         app.status,
         Status::Error("Database worker stopped unexpectedly".to_owned())

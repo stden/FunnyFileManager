@@ -18,6 +18,7 @@ pub mod filter;
 pub mod findfile;
 pub(crate) mod git_pull;
 pub(crate) mod git_sync;
+pub(crate) mod holiday;
 pub(crate) mod jira;
 pub mod link;
 pub mod longnames;
@@ -51,9 +52,10 @@ pub mod tree;
 #[cfg(feature = "keepass")]
 pub(crate) mod vault;
 pub mod videomode;
-mod viewer;
+pub mod viewer;
 pub(crate) mod volume_maintenance;
 pub mod win_bottlenecks;
+pub mod win_foss;
 pub mod win_opt;
 #[cfg(any(windows, test))]
 mod windows_tools;

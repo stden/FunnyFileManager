@@ -99,6 +99,8 @@ fn process_commands_dialog(app: &mut App, code: KeyCode, modifiers: KeyModifiers
         Overlay::PluginCommands(_) => plugin_commands::process(app, code, modifiers),
         Overlay::InputPrompt(_) => input_prompt::process(app, code, modifiers),
         Overlay::WinBottlenecks(_) => win_bottlenecks::process(app, code, modifiers),
+        Overlay::WinFoss(_) => win_foss::process(app, code, modifiers),
+        Overlay::Holiday(_) => holiday::process(app, code, modifiers),
         Overlay::Question(_) => question::process(app, code, modifiers),
         _ => services::process(app, code, modifiers),
     }
@@ -121,6 +123,7 @@ pub(crate) mod editor;
 mod extract_prompt;
 mod filter;
 mod findfile;
+mod holiday;
 mod input_prompt;
 mod mask_prompt;
 mod mcp_install;
@@ -145,6 +148,7 @@ pub(crate) mod tree;
 pub(crate) mod viewer;
 mod wheel;
 mod win_bottlenecks;
+mod win_foss;
 mod win_opt;
 mod wipe;
 pub(crate) mod wsl;

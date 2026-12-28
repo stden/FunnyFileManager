@@ -2,10 +2,10 @@
 
 use std::path::Path;
 
-use super::{discover_for, live_overrides};
+use super::{discover_for, live_overrides, LiveOverrides};
 use crate::mcp_clients::Host;
 use crate::test_support::{EnvVarGuard, EnvVarsGuard, CONFIG_HOME};
-use crate::values::mcp_remote::McpAccess;
+use crate::values::mcp_remote::{McpAccess, TlsEnvOverride};
 
 #[test]
 fn discover_reads_user_home_network_yaml_and_skips_relative_folder() {
@@ -31,8 +31,7 @@ fn discover_reads_user_home_network_yaml_and_skips_relative_folder() {
         McpAccess::Network,
         Path::new("relative"),
         None,
-        None,
-        None,
+        &LiveOverrides::default(),
     );
     assert_eq!(found.len(), 2);
 }
@@ -45,14 +44,23 @@ fn live_overrides_parses_env_flags_when_network_enabled() {
     ]);
     assert_eq!(
         live_overrides(McpAccess::Network),
-        (Some("extra.json".to_owned()), Some(false))
+        LiveOverrides {
+            extra_configs: Some("extra.json".to_owned()),
+            tls: TlsEnvOverride::AllowInsecure,
+        }
     );
     drop(g1);
 
     let g2 = EnvVarGuard::set("FFM_MCP_TLS_VERIFY", Path::new("yes"));
-    assert_eq!(live_overrides(McpAccess::Network).1, Some(true));
+    assert_eq!(
+        live_overrides(McpAccess::Network).tls,
+        TlsEnvOverride::EnforceVerify
+    );
     drop(g2);
 
     let _g3 = EnvVarGuard::set("FFM_MCP_TLS_VERIFY", Path::new("maybe"));
-    assert_eq!(live_overrides(McpAccess::Network).1, None);
+    assert_eq!(
+        live_overrides(McpAccess::Network).tls,
+        TlsEnvOverride::Inherit
+    );
 }

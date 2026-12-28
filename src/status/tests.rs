@@ -9,6 +9,22 @@ mod path_message;
 mod typed;
 
 #[test]
+fn test_diagnostics_record_categories_without_status_payloads() {
+    let mut app = App::new().unwrap();
+    assert!(app
+        .performance
+        .diagnostics()
+        .join("\n")
+        .contains("No slow actions"));
+    app.set_status(Status::Error("private message".into()));
+    app.set_status(Status::CommandOutput("private output".into()));
+    let report = app.performance.diagnostics().join("\n");
+    assert!(report.contains("1 errors retained"));
+    assert!(report.contains("Operation failed"));
+    assert!(!report.contains("private"));
+}
+
+#[test]
 fn console_start_status_reports_launch_without_claiming_completion() {
     let command = crate::command::ShellCommand::new("codex resume").expect("command");
     assert_eq!(

@@ -5,7 +5,7 @@ use std::{fs, io, path::Path};
 
 #[cfg(any(test, tarpaulin))]
 use super::FORCE_TRANSFER_COLLISION;
-use crate::utils::{copy_dir_all_with, copy_file, copy_link, CopyRules};
+use crate::utils::{copy_dir_all_with, copy_file, copy_link, CopyRules, LinkPolicy};
 
 /// Refuse to copy or move a directory into itself or into one of its children.
 ///
@@ -13,7 +13,16 @@ use crate::utils::{copy_dir_all_with, copy_file, copy_link, CopyRules};
 /// directory under the cursor; the recursive copy would then descend into the
 /// copy it is writing and duplicate the tree until the path length gives out.
 /// Far Manager and mc both refuse this outright.
-pub(super) fn reject_transfer_into_itself(source: &Path, target_dir: &Path) -> io::Result<()> {
+pub(super) fn reject_transfer_into_itself(
+    source: &Path,
+    target_dir: &Path,
+    links: LinkPolicy,
+) -> io::Result<()> {
+    if links == LinkPolicy::Recreate
+        && fs::symlink_metadata(source).is_ok_and(|meta| meta.file_type().is_symlink())
+    {
+        return Ok(());
+    }
     // Canonical paths, so `..` and symlinked panel paths cannot slip past. The
     // target may not exist yet — a typed `project/archive` is created on the
     // way — so its closest existing ancestor stands in for it; otherwise a

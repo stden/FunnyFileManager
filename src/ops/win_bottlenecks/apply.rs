@@ -5,7 +5,7 @@ use std::io;
 #[cfg(any(windows, test))]
 use super::backend;
 use super::{dialog_mut, dismiss_confirm};
-use crate::models::win_bottlenecks::{BottleneckFinding, BottleneckId, BottleneckMode};
+use crate::models::win_bottlenecks::{BottleneckFinding, BottleneckId, BottleneckMode, Elevation};
 use crate::models::App;
 use crate::status::Status;
 
@@ -46,19 +46,46 @@ pub fn confirm_fix_with(
         return;
     }
     let selected = dialog.checked_ids();
-    let elevated = dialog.elevated;
+    let elevation = dialog.elevation;
     let outcome = run_fixes(&selected, fix_fn);
     let updated = probe_fn();
     dialog.set_findings(updated);
     dialog.mode = BottleneckMode::List;
-    app.set_status(Status::CommandOutput(outcome_message(&outcome, elevated)));
+    app.set_status(Status::CommandOutput(outcome_message(&outcome, elevation)));
+}
+
+enum Failures {
+    None,
+    Some {
+        count: usize,
+        needs_admin: bool,
+        first_error: String,
+    },
 }
 
 struct FixOutcome {
     fixed: usize,
-    failed: usize,
-    failed_admin: bool,
-    first_error: Option<String>,
+    failures: Failures,
+}
+
+impl FixOutcome {
+    fn record_failure(&mut self, id: BottleneckId, error: &io::Error) {
+        match &mut self.failures {
+            Failures::None => {
+                self.failures = Failures::Some {
+                    count: 1,
+                    needs_admin: id.requires_admin(),
+                    first_error: error.to_string(),
+                };
+            }
+            Failures::Some {
+                count, needs_admin, ..
+            } => {
+                *count += 1;
+                *needs_admin |= id.requires_admin();
+            }
+        }
+    }
 }
 
 fn run_fixes(
@@ -67,37 +94,33 @@ fn run_fixes(
 ) -> FixOutcome {
     let mut outcome = FixOutcome {
         fixed: 0,
-        failed: 0,
-        failed_admin: false,
-        first_error: None,
+        failures: Failures::None,
     };
     for &id in selected {
         match fix_fn(id) {
             Ok(()) => outcome.fixed += 1,
-            Err(error) => {
-                outcome.failed += 1;
-                outcome.failed_admin |= id.requires_admin();
-                if outcome.first_error.is_none() {
-                    outcome.first_error = Some(error.to_string());
-                }
-            }
+            Err(error) => outcome.record_failure(id, &error),
         }
     }
     outcome
 }
 
-fn outcome_message(outcome: &FixOutcome, elevated: bool) -> String {
-    if outcome.failed == 0 {
+fn outcome_message(outcome: &FixOutcome, elevation: Elevation) -> String {
+    let Failures::Some {
+        count,
+        needs_admin,
+        first_error,
+    } = &outcome.failures
+    else {
         return format!("Fixed {} bottleneck(s)", outcome.fixed);
-    }
-    let hint = if outcome.failed_admin && !elevated {
+    };
+    let hint = if *needs_admin && !elevation.is_admin() {
         "; run as Administrator for [Admin] items"
     } else {
         ""
     };
-    let detail = outcome.first_error.as_deref().unwrap_or("command failed");
     format!(
-        "Fixed {}, {} failed{hint}: {detail}",
-        outcome.fixed, outcome.failed
+        "Fixed {}, {count} failed{hint}: {first_error}",
+        outcome.fixed
     )
 }

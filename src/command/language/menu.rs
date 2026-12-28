@@ -36,6 +36,7 @@ pub enum MenuCommand {
     VolumeMaintenance,
     WindowsOptimizations,
     WindowsBottlenecks,
+    WindowsFoss,
     Settings(SettingsPage),
     /// `Shift+F9`.
     SaveSetup,
@@ -45,6 +46,7 @@ pub enum MenuCommand {
     JiraIssues,
     McpServices,
     AiAssistant,
+    HolidayEffects,
 }
 
 #[derive(

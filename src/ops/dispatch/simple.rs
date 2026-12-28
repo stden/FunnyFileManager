@@ -7,7 +7,7 @@ use crate::status::Status;
 type SimpleHandler = fn(&mut App);
 
 pub(super) fn run(app: &mut App, command: &Command) {
-    let handlers: [(Command, SimpleHandler); 8] = [
+    let handlers: [(Command, SimpleHandler); 9] = [
         (Command::Pwd, cmd_pwd),
         (Command::MarkAll, cmd_mark_all),
         (Command::UnmarkAll, cmd_unmark_all),
@@ -15,6 +15,7 @@ pub(super) fn run(app: &mut App, command: &Command) {
         (Command::Stats, super::super::performance::open),
         (Command::Lsp, super::super::lsp_editor::open),
         (Command::Wsl, super::super::wsl::open_manager),
+        (Command::WinFoss, super::super::win_foss::open),
         (Command::Quit, cmd_quit),
     ];
     for (candidate, handler) in handlers {

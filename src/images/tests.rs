@@ -1,8 +1,6 @@
 //! Image decode limits and format detection.
-
 use super::*;
 use image::ImageEncoder;
-
 fn image_file(name: &str, format: ImageFormat) -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join(name);
@@ -44,6 +42,7 @@ fn image_editor_extensions_include_common_rasters_and_exclude_text() {
 fn png_and_jpeg_decode_with_metadata() {
     for (name, format, label) in [
         ("image.png", ImageFormat::Png, "PNG"),
+        ("image.gif", ImageFormat::Gif, "GIF"),
         ("image.jpeg", ImageFormat::Jpeg, "JPEG"),
     ] {
         let (_dir, path) = image_file(name, format);

@@ -4,14 +4,16 @@ use crate::ops::file::{FORCE_RENAME_FAILURE, RENAME_TEST_MUTEX};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::sync::atomic::Ordering;
 
-#[cfg(feature = "test-helpers")]
+#[cfg(all(feature = "test-helpers", windows))]
 pub(super) fn fake_exit_status(code: i32) -> std::process::ExitStatus {
-    use std::process::Command;
-    if code == 0 {
-        Command::new("true").status().unwrap()
-    } else {
-        Command::new("false").status().unwrap()
-    }
+    use std::os::windows::process::ExitStatusExt;
+    std::process::ExitStatus::from_raw(u32::try_from(code).unwrap_or(1))
+}
+
+#[cfg(all(feature = "test-helpers", unix))]
+pub(super) fn fake_exit_status(code: i32) -> std::process::ExitStatus {
+    use std::os::unix::process::ExitStatusExt;
+    std::process::ExitStatus::from_raw(code << 8)
 }
 
 pub(super) struct ForceRenameFailureGuard {

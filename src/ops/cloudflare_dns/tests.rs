@@ -10,6 +10,7 @@ use crate::models::Panel;
 mod answers;
 mod confirm;
 mod form_paths;
+mod google;
 mod host;
 mod menu_row;
 

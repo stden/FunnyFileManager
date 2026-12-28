@@ -7,6 +7,7 @@ import ast
 import sys
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 ROOT = Path(__file__).resolve().parents[1]
 # format_markdown.py beside this file, and the command cases under scripts/tests. Explicitly first on
@@ -118,7 +119,7 @@ class CellTests(unittest.TestCase):
 
 class RaggedTableTests(unittest.TestCase):
     # Text, then the (line, cells, header cells) of each row whose cell count is not its header's.
-    CASES = {
+    CASES: ClassVar[dict[str, tuple[str, list[tuple[int, int, int]]]]] = {
         "short and long rows, in two tables": (
             "| a | b |\n|---|---|\n| 1 |\n| 2 | 3 |\n| 4 | 5 | 6 |\n\n| c |\n|---|\n| 7 | 8 |\n",
             [(3, 1, 2), (5, 3, 2), (9, 2, 1)],

@@ -1,6 +1,6 @@
 //! Purpose: Publish worker results only to the panel or document that requested them.
 
-use super::{context, enqueue};
+use super::{context, enqueue_quiet};
 use crate::models::remote_work::{
     RemoteListing, RemoteOutcome, RemoteRefresh, RemoteRequest, RemoteTarget, RemoteTask,
 };
@@ -97,7 +97,7 @@ pub fn refresh(app: &mut App) {
         }
     }
     if let Ok(target) = context::operation_target(app) {
-        enqueue(app, target, RemoteTask::Refresh(listings));
+        enqueue_quiet(app, target, RemoteTask::Refresh(listings));
     }
 }
 

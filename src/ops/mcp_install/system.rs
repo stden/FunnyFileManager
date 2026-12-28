@@ -94,9 +94,7 @@ impl Runner for SystemRunner {
     }
 }
 
-fn build_command(call: &CliCall) -> io::Result<Command> {
-    let mut command = Command::new(&call.program);
-    command.current_dir(&call.cwd);
+pub(super) fn preflight_call(call: &CliCall) -> io::Result<()> {
     if is_batch_file(&call.program) && call.args.iter().any(|arg| arg.contains('"')) {
         for arg in &call.args {
             if arg.chars().any(|c| {
@@ -107,6 +105,17 @@ fn build_command(call: &CliCall) -> io::Result<Command> {
                     "batch argument contains cmd.exe metacharacters",
                 ));
             }
+        }
+    }
+    Ok(())
+}
+
+fn build_command(call: &CliCall) -> io::Result<Command> {
+    preflight_call(call)?;
+    let mut command = Command::new(&call.program);
+    command.current_dir(&call.cwd);
+    if is_batch_file(&call.program) && call.args.iter().any(|arg| arg.contains('"')) {
+        for arg in &call.args {
             let quoted = quote_c_arg(arg);
             #[cfg(windows)]
             {

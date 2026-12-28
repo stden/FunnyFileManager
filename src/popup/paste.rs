@@ -28,6 +28,13 @@ fn paste_plain(app: &mut App, text: &str) {
     match &mut app.overlay {
         Overlay::SessionEdit(dialog) => dialog.insert_text(&line),
         Overlay::Attributes(dialog) => dialog.insert_text(&line),
+        Overlay::CloudflareDns(panel) => {
+            if let crate::models::cloudflare_dns::View::Edit(form) = &mut panel.view {
+                for ch in line.chars().take(4096) {
+                    form.type_char(ch);
+                }
+            }
+        }
         _ => {}
     }
 }

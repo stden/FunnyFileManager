@@ -44,6 +44,11 @@ impl DatabaseJobs {
         });
         if spawned.is_err() {
             app.database_requests.finish(id);
+            crate::ops::database::apply(
+                app,
+                id,
+                Err(DbError::Driver("Cannot start database worker".to_owned())),
+            );
             app.set_status(Status::Error("Cannot start database worker".to_owned()));
             return;
         }
@@ -67,6 +72,13 @@ impl DatabaseJobs {
             Err(TryRecvError::Disconnected) => {
                 self.running = None;
                 app.database_requests.finish(pending_id);
+                crate::ops::database::apply(
+                    app,
+                    pending_id,
+                    Err(DbError::Driver(
+                        "Database worker stopped unexpectedly".to_owned(),
+                    )),
+                );
                 app.set_status(Status::Error(
                     "Database worker stopped unexpectedly".to_owned(),
                 ));

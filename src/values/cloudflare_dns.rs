@@ -5,7 +5,7 @@ mod change;
 mod request;
 mod types;
 
-pub use change::{full_name, Change, NewRecord, RecordUpdate};
+pub use change::{full_name, Change, CreateKind, NewRecord, RecordUpdate};
 pub use request::{Busy, CurrentHost, Reply, Request};
 pub use types::{
     CloudflareAccess, CloudflareError, Proxy, Record, RecordId, Ttl, Zone, ZoneId, TOKEN_VARIABLE,

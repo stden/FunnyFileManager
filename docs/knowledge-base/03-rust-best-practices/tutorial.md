@@ -428,7 +428,7 @@ violations to avoid:
 Run the full gate before every commit:
 
 ```bash
-./ffm.py lint                      # fmt + spelling + markdown + complexity + duplication + clippy + coverage
+./ffm.py lint                      # fmt + spelling + markdown + complexity + duplication + clippy + doc + coverage
 cargo test --features test-helpers # unit + integration + test-helper-gated tests
 ```
 

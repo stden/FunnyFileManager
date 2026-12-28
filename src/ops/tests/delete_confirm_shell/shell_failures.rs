@@ -49,7 +49,12 @@ fn test_shell_command_no_output_success() -> io::Result<()> {
     app.right_panel = Panel::new(temp_dir.path().to_path_buf())?;
 
     // Command with no output
-    execute_command(&mut app, "true")?;
+    let cmd = if cfg!(windows) {
+        "cmd /c exit 0"
+    } else {
+        "true"
+    };
+    execute_command(&mut app, cmd)?;
     assert!(
         app.status_text().starts_with("OK:"),
         "status: {}",
@@ -66,7 +71,12 @@ fn test_shell_command_no_output_failure() -> io::Result<()> {
     app.right_panel = Panel::new(temp_dir.path().to_path_buf())?;
 
     // Command that fails silently
-    execute_command(&mut app, "false")?;
+    let cmd = if cfg!(windows) {
+        "cmd /c exit 1"
+    } else {
+        "false"
+    };
+    execute_command(&mut app, cmd)?;
     assert!(
         app.status_text().starts_with("Exit"),
         "status: {}",

@@ -49,6 +49,7 @@ fn changed_fields_are_only_those_whose_new_value_differs() {
 #[test]
 fn create_confirmation_names_the_full_record_name() {
     let change = Change::Create(NewRecord {
+        kind: crate::values::cloudflare_dns::CreateKind::Address,
         zone: zone("0000000000000000000000000000000a", "example.com"),
         name: "host".to_owned(),
         content: "203.0.113.5".to_owned(),

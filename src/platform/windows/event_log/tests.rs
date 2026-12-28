@@ -49,3 +49,27 @@ fn a_failed_second_read_propagates_the_error_for_both_buffer_units() {
         assert_eq!(calls, 2);
     }
 }
+
+#[test]
+fn zero_limit_returns_empty_and_collect_batches_skips_corrupt_entries() -> io::Result<()> {
+    assert!(query_system_events(0)?.is_empty());
+    assert!(read_event_batch(0, 0)?.is_empty());
+    assert!(collect_batches(0, |_| Ok::<Vec<u32>, io::Error>(vec![1]), |_| None)?.is_empty());
+    let mut call = 0;
+    let items = collect_batches(
+        3,
+        |_| {
+            call += 1;
+            Ok::<Vec<u32>, io::Error>(if call == 1 { vec![1, 2] } else { vec![3, 4, 5] })
+        },
+        |id| {
+            (*id != 2).then(|| RawEvent {
+                xml: id.to_string(),
+                message: String::new(),
+            })
+        },
+    )?;
+    let ids: Vec<&str> = items.iter().map(|e| e.xml.as_str()).collect();
+    assert_eq!(ids, ["1", "3", "4"]);
+    Ok(())
+}

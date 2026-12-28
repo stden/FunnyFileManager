@@ -15,7 +15,7 @@ EXTENSIONS = {".md", ".markdown", ".rst", ".txt", ".hlf", ".chm", ".html", ".htm
 
 
 def documentation(path):
-    return path.suffix.lower() in EXTENSIONS or re.fullmatch(r"(?:README|LICENSE|COPYING)(?:\..*)?", path.name, re.I)
+    return path.suffix.lower() in EXTENSIONS or re.fullmatch(r"(?:README|LICENSE|COPYING)(?:\..*)?", path.name, re.IGNORECASE)
 
 
 def git(*arguments):

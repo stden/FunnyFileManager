@@ -13,6 +13,7 @@ from lint_case import (
     CLIPPY_DEFAULT_LINE,
     CLIPPY_MATRIX,
     COVERAGE,
+    DOC_MATRIX,
     FMT_CHECK,
     MARKDOWN,
     PREFLIGHT,
@@ -80,7 +81,7 @@ class FailureTests(unittest.TestCase):
     def test_a_failing_preflight_ends_lint_before_any_check(self):
         sandbox = gate_sandbox(self)
         fake_preflight(sandbox, status=5)
-        for mode in ("all", "clippy", "clippy-fast", "fix", "self-test", "architecture"):
+        for mode in ("all", "clippy", "clippy-fast", "doc", "fix", "self-test", "architecture"):
             with self.subTest(mode=mode):
                 sandbox.log.unlink(missing_ok=True)
                 result = sandbox.run("scripts/lint.py", mode, env=checks_env(sandbox))
@@ -102,8 +103,8 @@ class FailureTests(unittest.TestCase):
                 elif broken:
                     (sandbox.bin / broken).chmod(0o644)
                 # Only the sandbox's bin directory: no system cargo can stand in.
-                env = {"PATH": str(sandbox.bin), "PYTHON": str(sandbox.bin / CHECKS), **env}
-                result = sandbox.run("scripts/lint.py", "clippy-fast" if broken else "architecture", env=env)
+                run_env = {"PATH": str(sandbox.bin), "PYTHON": str(sandbox.bin / CHECKS), **env}
+                result = sandbox.run("scripts/lint.py", "clippy-fast" if broken else "architecture", env=run_env)
                 self.assertEqual((result.returncode, result.stderr), (status, f"{reason}\n"))
                 self.assertNotIn("✓", result.stdout)
 
@@ -117,6 +118,25 @@ class FailureTests(unittest.TestCase):
         result = sandbox.run("scripts/lint.py", "architecture", env={"PYTHON": str(plain)})
         self.assertEqual((result.returncode, result.stderr), (126, f"{plain}: Exec format error\n"))
         self.assertFalse(ran.exists())
+
+    def test_doc_sets_rustdocflags_to_deny_warnings(self):
+        sandbox = gate_sandbox(self)
+        result = sandbox.run("scripts/lint.py", "doc", env=checks_env(sandbox, RUSTDOCFLAGS="-A warnings"))
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(steps(sandbox), PREFLIGHT + DOC_MATRIX)
+        for call in sandbox.calls("cargo"):
+            self.assertEqual(call.env.get("RUSTDOCFLAGS"), "-D warnings")
+
+    def test_a_failing_doc_step_ends_lint_with_its_status(self):
+        sandbox = gate_sandbox(self)
+        sandbox.fake("cargo", effect=f"""
+            if args[:1] == ["doc"] and os.path.samefile(os.getcwd(), {str(sandbox.repo / "mcp")!r}):
+                sys.exit(4)
+        """)
+        result = sandbox.run("scripts/lint.py", "doc", env=checks_env(sandbox))
+        self.assertEqual((result.returncode, result.stderr), (4, ""))
+        self.assertEqual(steps(sandbox), PREFLIGHT + DOC_MATRIX[:2])
+        self.assertNotIn("✓ doc OK", result.stdout)
 
 
 @unittest.skipUnless(os.name == "posix", "signal tests require POSIX process groups and fake executables")

@@ -90,14 +90,11 @@ fn server_rows(dialog: &McpRemoteDialog, max_w: usize, height: usize) -> Vec<Str
         return vec!["No HTTP MCP services discovered — check ffm.yml / .mcp.json".to_owned()];
     }
     let active = dialog.focus == McpFocus::Servers;
-    window(dialog.servers.len(), dialog.server_cursor, height)
+    let cursor = dialog.server_cursor.index();
+    window(dialog.servers.len(), cursor, height)
         .filter_map(|idx| dialog.servers.get(idx).map(|s| (idx, s)))
         .map(|(idx, s)| {
-            let cur = if active && idx == dialog.server_cursor {
-                ">"
-            } else {
-                " "
-            };
+            let cur = if active && idx == cursor { ">" } else { " " };
             clip(&format!("{cur} {} -> {}", s.name, s.url), max_w)
         })
         .collect()
@@ -108,14 +105,11 @@ fn tool_rows(dialog: &McpRemoteDialog, max_w: usize, height: usize) -> Vec<Strin
         return vec!["Press Enter on a service to list MCP tools".to_owned()];
     }
     let active = dialog.focus == McpFocus::Tools;
-    window(dialog.tools.len(), dialog.tool_cursor, height)
+    let cursor = dialog.tool_cursor.index();
+    window(dialog.tools.len(), cursor, height)
         .filter_map(|idx| dialog.tools.get(idx).map(|t| (idx, t)))
         .map(|(idx, t)| {
-            let cur = if active && idx == dialog.tool_cursor {
-                ">"
-            } else {
-                " "
-            };
+            let cur = if active && idx == cursor { ">" } else { " " };
             let desc = t.description.lines().next().unwrap_or("");
             clip(&format!("{cur} {} — {desc}", t.name), max_w)
         })

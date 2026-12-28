@@ -7,10 +7,8 @@ import sys
 import time
 import unittest
 
-from k9s_eks_case import (  # isort: skip
-    ADDED, ALIAS_REJECTIONS, CONTEXT_TOOLS, NO_CONTEXT, REGION_REQUIRED, SCRIPT, UPDATE_PROD, EksTestCase,
-    killed_by, old_aws_cli, writes,
-)
+import k9s_eks_case
+from k9s_eks_case import ADDED, CONTEXT_TOOLS, UPDATE_PROD, EksTestCase
 
 
 class ContextTests(EksTestCase):
@@ -56,12 +54,12 @@ class ContextTests(EksTestCase):
         for subcommand, (tool, *_) in CONTEXT_TOOLS.items():
             for signal_number, report in reports.items():
                 with self.subTest(subcommand=subcommand, signal=signal_number):
-                    self.sandbox.fake(tool, effect=killed_by(signal_number))
+                    self.sandbox.fake(tool, effect=k9s_eks_case.killed_by(signal_number))
                     result = self.run_script(subcommand, "prod", "us-east-1")
                     self.assert_result(result, 128 + signal_number, stderr=ADDED + report)
 
     def test_an_aws_killed_by_a_signal_ends_with_the_shell_status(self):
-        self.sandbox.fake("aws", effect=killed_by(signal.SIGKILL))
+        self.sandbox.fake("aws", effect=k9s_eks_case.killed_by(signal.SIGKILL))
         for subcommand, (tool, *_) in CONTEXT_TOOLS.items():
             with self.subTest(subcommand=subcommand):
                 self.sandbox.fake(tool)
@@ -91,7 +89,7 @@ class ContextTests(EksTestCase):
                 self.assertEqual(self.sandbox.args(tool), [[*arguments, "admin"]])
 
     def test_the_aws_output_is_echoed_byte_for_byte(self):
-        self.sandbox.fake("aws", effect=writes(b"Added context \xe9t\xe9\r\n\n"))
+        self.sandbox.fake("aws", effect=k9s_eks_case.writes(b"Added context \xe9t\xe9\r\n\n"))
         self.sandbox.fake("kubectl")
         self.assertEqual(self.run_for_bytes("use", "prod", "us-east-1"),
                          (0, b"", b"Added context \xe9t\xe9\r\n"))
@@ -100,10 +98,10 @@ class ContextTests(EksTestCase):
     def test_an_old_aws_cli_is_asked_again_without_the_alias(self):
         self.sandbox.fake("kubectl")
         updated = "Updated kubeconfig\nUpdated context first in /a\nUpdated context second in /b\n"
-        for rejection in ALIAS_REJECTIONS:
+        for rejection in k9s_eks_case.ALIAS_REJECTIONS:
             with self.subTest(rejection=rejection):
                 self.forget_calls()
-                self.sandbox.fake("aws", effect=old_aws_cli(rejection, updated))
+                self.sandbox.fake("aws", effect=k9s_eks_case.old_aws_cli(rejection, updated))
                 self.assert_result(self.run_script("use", "prod", "us-east-1"), 0, stderr=updated)
                 self.assertEqual(self.sandbox.args("aws"),
                                  [[*UPDATE_PROD, "--alias", "prod@us-east-1"], UPDATE_PROD])
@@ -121,21 +119,21 @@ class ContextTests(EksTestCase):
         ):
             with self.subTest(output=output):
                 self.forget_calls()
-                self.sandbox.fake("aws", effect=old_aws_cli(ALIAS_REJECTIONS[0], output))
+                self.sandbox.fake("aws", effect=k9s_eks_case.old_aws_cli(k9s_eks_case.ALIAS_REJECTIONS[0], output))
                 self.assertEqual(self.run_for_bytes("use", "prod", "us-east-1"),
                                  (0, b"", output))
                 self.assertEqual(self.sandbox.args("kubectl"), [["config", "use-context", context]])
 
     def test_a_failed_retry_ends_with_its_status(self):
-        self.sandbox.fake("aws", effect=old_aws_cli(ALIAS_REJECTIONS[0], "denied\n", retry_status=3))
+        self.sandbox.fake("aws", effect=k9s_eks_case.old_aws_cli(k9s_eks_case.ALIAS_REJECTIONS[0], "denied\n", retry_status=3))
         self.assert_result(self.run_script("use", "prod", "us-east-1"), 3, stderr="denied\n")
         self.assertEqual(len(self.sandbox.calls("aws")), 2)
         self.assertEqual(self.sandbox.calls("kubectl"), [])
 
     def test_a_retry_that_names_no_context_fails(self):
-        self.sandbox.fake("aws", effect=old_aws_cli(ALIAS_REJECTIONS[0], "Updated kubeconfig\n"))
+        self.sandbox.fake("aws", effect=k9s_eks_case.old_aws_cli(k9s_eks_case.ALIAS_REJECTIONS[0], "Updated kubeconfig\n"))
         result = self.run_script("open", "prod", "us-east-1")
-        self.assert_result(result, 1, stderr="Updated kubeconfig\n" + NO_CONTEXT)
+        self.assert_result(result, 1, stderr="Updated kubeconfig\n" + k9s_eks_case.NO_CONTEXT)
         self.assertEqual(self.sandbox.calls("k9s"), [])
 
     def test_any_other_aws_failure_is_echoed_and_ends_the_script(self):
@@ -162,7 +160,7 @@ class ContextTests(EksTestCase):
     def test_a_missing_region_stops_before_aws(self):
         for subcommand in CONTEXT_TOOLS:
             with self.subTest(subcommand=subcommand):
-                self.assert_result(self.run_script(subcommand, "prod"), 2, stderr=REGION_REQUIRED)
+                self.assert_result(self.run_script(subcommand, "prod"), 2, stderr=k9s_eks_case.REGION_REQUIRED)
         self.assertEqual(self.sandbox.calls(), [])
 
     def test_a_missing_tool_exits_127_after_the_kubeconfig_update(self):
@@ -179,7 +177,7 @@ class ContextTests(EksTestCase):
         self.sandbox.fake("aws", effect="import time; time.sleep(30)")
         # A session of its own, so that the SIGINT reaches only the script and aws.
         process = subprocess.Popen(
-            [sys.executable, self.sandbox.repo / SCRIPT, "use", "prod", "us-east-1"],
+            [sys.executable, self.sandbox.repo / k9s_eks_case.SCRIPT, "use", "prod", "us-east-1"],
             cwd=self.sandbox.repo, env=self.sandbox.env(), start_new_session=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )

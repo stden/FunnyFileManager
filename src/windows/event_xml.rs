@@ -10,7 +10,7 @@ const EVENT_NS: &str = "http://schemas.microsoft.com/win/2004/08/events/event";
 
 /// Formats one rendered Windows Event XML document and optional message text
 /// into a single human-readable diagnostic line.
-pub(super) fn format_event_line(xml: &str, message: &str) -> io::Result<String> {
+pub fn format_event_line(xml: &str, message: &str) -> io::Result<String> {
     let doc = Document::parse(xml).map_err(io::Error::other)?;
     let system = system_node(&doc).ok_or_else(|| io::Error::other("missing System node"))?;
     let provider = child_by_name(system, "Provider")
@@ -59,6 +59,8 @@ const fn level_label(level: u8) -> &'static str {
         1 => "Critical",
         2 => "Error",
         3 => "Warning",
+        4 => "Information",
+        5 => "Verbose",
         _ => "Unknown",
     }
 }

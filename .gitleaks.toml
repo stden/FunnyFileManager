@@ -1,0 +1,12 @@
+# Purpose: Configures gitleaks secret scanning while allowlisting synthetic test fixtures.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic credentials in unit, integration, and BDD test fixtures"
+paths = [
+    '''^tests/integration_suite/private_data_lint_test/''',
+    '''^mcp/src/tests_tools/tests_s3_mock\.rs$''',
+    '''^mcp/tests/features/system_info\.feature$''',
+]

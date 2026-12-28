@@ -83,6 +83,20 @@ fn clicking_the_console_does_not_pretend_a_hidden_panel_was_clicked() {
     assert_eq!(app.active_panel, PanelSide::Left);
 }
 
+#[test]
+fn left_clicks_are_ignored_in_console_view_without_overlay() {
+    let (mut app, mut terminal, _dir) = app_and_terminal(&["a.txt"]);
+    app.view = ViewMode::Console;
+    terminal.draw(|f| ui(f, &mut app)).expect("draw");
+    let area = terminal.get_frame().area();
+    let mut clicks = crate::mouse::PanelClicks::default();
+    for pos in [(1, 0), (60, 5), (0, area.height - 1)] {
+        click_at(&mut terminal, &mut app, pos, &mut clicks);
+        assert!(!app.overlay.is_active());
+        assert_eq!(app.active_panel, PanelSide::Left);
+    }
+}
+
 /// Panel chrome belongs to its panel even though it is not an entry row. A
 /// click on the other panel's column heading switches sides without moving its
 /// cursor.

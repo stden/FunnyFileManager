@@ -4,6 +4,46 @@ use super::S3Client;
 use std::io;
 use std::path::Path;
 
+#[derive(Clone, Copy)]
+enum SlashEncoding {
+    Encode,
+    Preserve,
+}
+
+/// Validated, RFC-3986 encoded S3 `x-amz-copy-source` header value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct CopySource(String);
+
+impl CopySource {
+    pub(super) fn parse(source_bucket: &str, source_key: &str) -> io::Result<Self> {
+        let bad_bucket = source_bucket.is_empty()
+            || source_bucket
+                .chars()
+                .any(|c| matches!(c, '?' | '#' | '/' | '%') || c.is_control());
+        let bad_key = source_key.is_empty()
+            || source_key
+                .chars()
+                .any(|c| matches!(c, '?' | '#' | '%') || c.is_control());
+        if bad_bucket || bad_key {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Invalid S3 copy source",
+            ));
+        }
+        let mut encoded = String::with_capacity(source_bucket.len() + 1 + source_key.len());
+        percent_encode(&mut encoded, source_bucket, SlashEncoding::Encode);
+        encoded.push('/');
+        percent_encode(&mut encoded, source_key, SlashEncoding::Preserve);
+        Ok(Self(encoded))
+    }
+
+    pub(super) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+const HEX_UPPER: [u8; 16] = *b"0123456789ABCDEF";
+
 const MAX_S3_OBJECT_BYTES: u64 = 100 * 1024 * 1024;
 
 impl S3Client {
@@ -101,34 +141,39 @@ impl S3Client {
         dest_bucket: &str,
         dest_key: &str,
     ) -> io::Result<()> {
-        if source_bucket.is_empty()
-            || source_key.is_empty()
-            || source_bucket
-                .chars()
-                .any(|c| matches!(c, '?' | '#' | '/' | '%') || c.is_control())
-            || source_key
-                .chars()
-                .any(|c| matches!(c, '?' | '#' | '%') || c.is_control())
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Invalid S3 copy source",
-            ));
-        }
+        let copy_source = CopySource::parse(source_bucket, source_key)?;
         self.runtime.block_on(async {
-            let copy_source = format!("{source_bucket}/{source_key}");
-
             self.client
                 .copy_object()
                 .bucket(dest_bucket)
                 .key(dest_key)
-                .copy_source(&copy_source)
+                .copy_source(copy_source.as_str())
                 .send()
                 .await
                 .map_err(|e| io::Error::other(e.to_string()))?;
 
             Ok(())
         })
+    }
+}
+
+fn percent_encode(out: &mut String, value: &str, slashes: SlashEncoding) {
+    let preserve_slash = matches!(slashes, SlashEncoding::Preserve);
+    for &byte in value.as_bytes() {
+        let is_unreserved = byte.is_ascii_alphanumeric()
+            || matches!(byte, b'-' | b'_' | b'.' | b'~')
+            || (preserve_slash && byte == b'/');
+        if is_unreserved {
+            out.push(char::from(byte));
+        } else {
+            out.push('%');
+            out.push(char::from(
+                *HEX_UPPER.get(usize::from(byte >> 4)).unwrap_or(&b'0'),
+            ));
+            out.push(char::from(
+                *HEX_UPPER.get(usize::from(byte & 0x0f)).unwrap_or(&b'0'),
+            ));
+        }
     }
 }
 

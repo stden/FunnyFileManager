@@ -43,7 +43,12 @@ fn clicking_ok_runs_the_command_and_clicking_cancel_does_not() {
     let mut term = terminal();
     assert!(app.get_active_panel().select_named("a.txt"));
 
-    open_with(&mut app, "cp !.! !.bak");
+    let copy_cmd = if cfg!(windows) {
+        "copy /Y /B !.! !.bak"
+    } else {
+        "cp !.! !.bak"
+    };
+    open_with(&mut app, copy_cmd);
     popup::process_popup_input(&mut app, KeyCode::Tab.into());
     assert!(on_cancel(&app), "the keyboard focus is on Cancel");
     click_text(&mut term, &mut app, "OK");

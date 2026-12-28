@@ -22,12 +22,12 @@ fn the_arrows_cycle_the_radio_group_both_ways() {
 fn the_arrows_cycle_the_existing_files_choice_both_ways() {
     let mut prompt = prompt();
     prompt.field = CopyField::Existing;
-    let forward: Vec<_> = (0..4)
-        .map(|_| {
-            prompt.cycle(true);
-            prompt.existing
-        })
-        .collect();
+    let forward: Vec<_> = std::iter::repeat_with(|| {
+        prompt.cycle(true);
+        prompt.existing
+    })
+    .take(4)
+    .collect();
     assert_eq!(
         forward,
         vec![

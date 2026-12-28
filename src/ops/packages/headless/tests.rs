@@ -119,7 +119,9 @@ fn the_windows_update_step_builds_a_noninteractive_command_only_on_windows() {
     #[cfg(windows)]
     {
         let (command, label) = result.unwrap();
-        assert_eq!(command.get_program(), "powershell.exe");
+        assert!(
+            Path::new(command.get_program()).ends_with(r"WindowsPowerShell\v1.0\powershell.exe")
+        );
         assert!(command.get_args().any(|arg| arg == "-NonInteractive"));
         assert_eq!(label, "Windows Update (scan, download, install)");
     }

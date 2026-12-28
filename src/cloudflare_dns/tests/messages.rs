@@ -6,6 +6,7 @@ use crate::values::cloudflare_dns::{Change, NewRecord, Proxy, Ttl, Zone, ZoneId}
 
 fn create() -> Change {
     Change::Create(NewRecord {
+        kind: crate::values::cloudflare_dns::CreateKind::Address,
         zone: Zone {
             id: ZoneId::new(ZONE_ID),
             name: "example.com".to_owned(),

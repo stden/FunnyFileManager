@@ -29,6 +29,8 @@ mod rows;
 mod tasks;
 #[cfg(test)]
 mod tests;
+mod win_bottlenecks;
+mod win_foss;
 
 use button_keys::dialog_button_key;
 // The tests module reaches these through `super::*`.

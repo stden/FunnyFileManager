@@ -4,12 +4,29 @@ use crate::models::App;
 
 use super::{Status, StatusCursor, StatusDisplay};
 
+fn error_category(status: &Status) -> Option<&'static str> {
+    let kind = match status {
+        Status::Error(_) => "Operation failed",
+        Status::ErrorAt(_) => "File operation failed",
+        Status::RefreshFailed(_) => "Directory refresh failed",
+        Status::SaveFailed { .. } => "Save failed",
+        Status::CreateFileFailed { .. } => "File creation failed",
+        Status::DeleteFailed { .. } => "Deletion failed",
+        Status::LaunchEditorFailed { .. } => "Editor launch failed",
+        _ => return None,
+    };
+    Some(kind)
+}
+
 impl App {
     /// Set the status-bar message from a typed [`Status`] outcome.
     ///
     /// This is the one place handlers should go through to report an outcome —
     /// they name *what happened*; [`Status`] decides *how it reads*.
     pub fn set_status(&mut self, status: Status) {
+        if let Some(kind) = error_category(&status) {
+            self.performance.observe(kind);
+        }
         self.status = status;
         // A message that has never been drawn has no cursor yet; the next
         // frame gives it one. Without this, a message produced by an operation

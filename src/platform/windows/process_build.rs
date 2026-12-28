@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::io;
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER};
+use windows_sys::Win32::Foundation::{
+    ERROR_ACCESS_DENIED, ERROR_INSUFFICIENT_BUFFER, ERROR_INVALID_PARAMETER,
+};
 
 use crate::models::{
     ControlError, ControlRefusal, MemoryUsage, Owner, Pid, Priority, PriorityChange, ProcessKey,
@@ -117,6 +119,67 @@ pub(super) fn map_win32_error(err: &io::Error) -> ControlError {
         _ if err.kind() == io::ErrorKind::PermissionDenied => ControlError::PermissionDenied,
         _ => ControlError::Failed(err.kind()),
     }
+}
+
+pub(super) fn lookup_sid_with(
+    mut call: impl FnMut(&mut Vec<u16>, &mut u32, &mut Vec<u16>, &mut u32) -> (bool, u32),
+) -> Option<String> {
+    let (mut name, mut domain) = (vec![0_u16; 128], vec![0_u16; 128]);
+    let (mut name_len, mut dom_len) = (128_u32, 128_u32);
+    let (ok, err) = call(&mut name, &mut name_len, &mut domain, &mut dom_len);
+    let final_ok = if ok {
+        true
+    } else if err == ERROR_INSUFFICIENT_BUFFER
+        && (1..=4096).contains(&name_len)
+        && (1..=4096).contains(&dom_len)
+    {
+        name.resize(usize::try_from(name_len).ok()?, 0);
+        domain.resize(usize::try_from(dom_len).ok()?, 0);
+        call(&mut name, &mut name_len, &mut domain, &mut dom_len).0
+    } else {
+        false
+    };
+    let n = usize::try_from(name_len).ok()?;
+    (final_ok && n > 0).then(|| String::from_utf16_lossy(name.get(..n).unwrap_or(&[])))
+}
+
+pub(super) fn read_growing_utf16(
+    initial: usize,
+    max: usize,
+    mut fill: impl FnMut(&mut [u16], &mut u32) -> (bool, u32),
+) -> Option<String> {
+    let mut cap = initial.min(max);
+    loop {
+        let mut buf = vec![0_u16; cap];
+        let mut len = u32::try_from(buf.len()).unwrap_or(0);
+        let (ok, err) = fill(&mut buf, &mut len);
+        if ok {
+            let written = usize::try_from(len).ok()?;
+            return (written > 0)
+                .then(|| String::from_utf16_lossy(buf.get(..written).unwrap_or(&[])));
+        }
+        if err != ERROR_INSUFFICIENT_BUFFER || cap >= max {
+            return None;
+        }
+        cap = cap.saturating_mul(2).min(max);
+    }
+}
+
+pub(super) fn resolve_owner_sid(
+    sid_bytes: Option<Vec<u8>>,
+    cache: &mut HashMap<Vec<u8>, String>,
+    lookup: fn(&[u8]) -> Option<String>,
+) -> Owner {
+    let Some(sid_bytes) = sid_bytes else {
+        return Owner::Unknown;
+    };
+    if let Some(cached) = cache.get(&sid_bytes) {
+        return Owner::Named(cached.clone());
+    }
+    lookup(&sid_bytes).map_or(Owner::Unknown, |name| {
+        cache.insert(sid_bytes, name.clone());
+        Owner::Named(name)
+    })
 }
 
 #[cfg(test)]

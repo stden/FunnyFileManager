@@ -148,3 +148,27 @@ fn windows_menu_offers_upgrade_caches_windows_update_and_combined() -> io::Resul
         .contains("Windows Update (scan, download, install) &&"));
     Ok(())
 }
+
+#[cfg(windows)]
+#[test]
+fn windows_menu_offers_standalone_windows_update_without_package_managers() {
+    let (_temp, mut app, _) = super::tests::fixture();
+    super::open_with(&mut app, vec![]);
+    let crate::models::Overlay::MenuDialog(dialog) = &app.overlay else {
+        panic!("dialog")
+    };
+    let crate::models::MenuDialog::Choices { rows, .. } = dialog.as_ref() else {
+        panic!("choices")
+    };
+    assert_eq!(rows.len(), 2);
+    assert!(rows[1].label.contains("Windows Update"));
+}
+
+#[test]
+fn apt_cache_cleanup_offers_no_command() {
+    let (_temp, _app, plan) = super::tests::fixture();
+    assert_eq!(
+        crate::packages::PackageJob::ClearCaches(vec![plan]).description(),
+        ""
+    );
+}

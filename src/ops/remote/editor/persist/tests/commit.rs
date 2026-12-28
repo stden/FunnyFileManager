@@ -9,6 +9,7 @@ enum Scenario {
     Permissions,
     Replacement,
     UnknownMode,
+    UnsupportedMode,
 }
 
 struct Host {
@@ -44,6 +45,9 @@ impl RemoteFs for Host {
         if matches!(self.scenario, Scenario::Permissions) {
             return Err(RemoteError::Failed("fixture chmod refused"));
         }
+        if matches!(self.scenario, Scenario::UnsupportedMode) {
+            return Err(RemoteError::Unsupported("SITE CHMOD"));
+        }
         self.inner.chmod(path, mode)
     }
     fn replace_file(
@@ -51,7 +55,10 @@ impl RemoteFs for Host {
         temporary: &RemotePath,
         target: &RemotePath,
     ) -> Result<(), RemoteError> {
-        if matches!(self.scenario, Scenario::UnknownMode) {
+        if matches!(
+            self.scenario,
+            Scenario::UnknownMode | Scenario::UnsupportedMode
+        ) {
             return self.inner.replace_file(temporary, target);
         }
         Err(RemoteError::Failed("fixture rename refused"))
@@ -123,6 +130,25 @@ fn a_save_succeeds_when_the_server_does_not_report_permissions() {
     let link = RemoteLink::new(Box::new(Host {
         inner: FakeRemoteFs::with_files(&[("/file", 3)]),
         scenario: Scenario::UnknownMode,
+        stats: 0,
+    }));
+    let path = RemotePath::parse("/file").expect("path");
+    let source = FileLocation::Remote {
+        link: link.clone(),
+        path: path.clone(),
+    };
+    assert_eq!(
+        save(&source, Fingerprint::of(b"old"), b"updated", true),
+        Ok(())
+    );
+    assert_target(&link, &path, 7);
+}
+
+#[test]
+fn a_save_succeeds_when_remote_chmod_is_unsupported() {
+    let link = RemoteLink::new(Box::new(Host {
+        inner: FakeRemoteFs::with_files(&[("/file", 3)]),
+        scenario: Scenario::UnsupportedMode,
         stats: 0,
     }));
     let path = RemotePath::parse("/file").expect("path");

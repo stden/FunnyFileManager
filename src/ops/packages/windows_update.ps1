@@ -14,23 +14,29 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit 5
 }
 $coll = New-Object -ComObject Microsoft.Update.UpdateColl
+$dlCollection = New-Object -ComObject Microsoft.Update.UpdateColl
 foreach ($update in $found.Updates) {
     if (-not $update.EulaAccepted) { $update.AcceptEula() }
     [void]$coll.Add($update)
+    if (-not $update.IsDownloaded) { [void]$dlCollection.Add($update) }
     Write-Output "Update: $($update.Title)"
 }
-$downloader = $session.CreateUpdateDownloader()
-$downloader.Updates = $coll
-$dl = $downloader.Download()
-if ($dl.ResultCode -ne 2 -and $dl.ResultCode -ne 3) {
-    [Console]::Error.WriteLine("Windows Update download failed (result code $($dl.ResultCode)).")
-    exit 1
+if ($dlCollection.Count -gt 0) {
+    $downloader = $session.CreateUpdateDownloader()
+    $downloader.Updates = $dlCollection
+    $dl = $downloader.Download()
+    if ($dl.ResultCode -ne 2 -and $dl.ResultCode -ne 3) {
+        [Console]::Error.WriteLine("Windows Update download failed (result code $($dl.ResultCode)).")
+        exit 1
+    }
 }
 $installer = $session.CreateUpdateInstaller()
 $installer.Updates = $coll
 $inst = $installer.Install()
 Write-Output "Windows Update install result: $($inst.ResultCode), RebootRequired: $($inst.RebootRequired)"
+if ($inst.ResultCode -ne 2 -and $inst.ResultCode -ne 3) {
+    [Console]::Error.WriteLine("Windows Update install failed (result code $($inst.ResultCode)).")
+    exit 1
+}
 if ($inst.RebootRequired) { exit 3010 }
-if ($inst.ResultCode -eq 2 -or $inst.ResultCode -eq 3) { exit 0 }
-[Console]::Error.WriteLine("Windows Update install failed (result code $($inst.ResultCode)).")
-exit 1
+exit 0

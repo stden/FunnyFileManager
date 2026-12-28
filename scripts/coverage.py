@@ -19,8 +19,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import coverage_report  # noqa: E402
-import lint_steps  # noqa: E402
+import coverage_report
+import lint_steps
 
 CHECKERS = {"Rust": coverage_report.check_rust, "Python": coverage_report.check_python}
 

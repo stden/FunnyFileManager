@@ -29,6 +29,7 @@ mod volumes;
 #[cfg(not(test))]
 pub use elevation::{edit_associated, open_associated};
 pub use elevation::{is_elevated, launch_as_administrator, ElevatedProcess};
+pub use event_log::query_events;
 pub use event_log::query_system_events;
 pub use network::{icmp_ping, read_network_adapters};
 pub use network_addrs::read_net_endpoints;

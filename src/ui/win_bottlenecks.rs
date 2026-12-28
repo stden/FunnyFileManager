@@ -39,7 +39,7 @@ fn render_list(
 }
 
 fn list_rows<'a>(dialog_state: &'a WinBottlenecksDialog, labels: &'a [String]) -> Vec<Row<'a>> {
-    let privilege = if dialog_state.elevated {
+    let privilege = if dialog_state.elevation.is_admin() {
         "Session: Administrator — all bottleneck fixes available"
     } else {
         "Session: Standard user — [Admin] fixes need elevation"
@@ -82,7 +82,7 @@ fn render_confirm(
     let checked = dialog_state.checked_ids();
     let mut lines = vec!["Apply automated fixes for the selected bottlenecks?".to_owned()];
     dialog::preview_lines(&checked, |id| id.title().to_owned(), &mut lines);
-    if !dialog_state.elevated && dialog_state.has_checked_admin() {
+    if !dialog_state.elevation.is_admin() && dialog_state.has_checked_admin() {
         lines.push("Note: [Admin] fixes require Administrator rights.".to_owned());
     }
     let buttons = [

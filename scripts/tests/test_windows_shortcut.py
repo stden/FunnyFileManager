@@ -15,9 +15,9 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import windows_shortcut  # noqa: E402
+import windows_shortcut
 
-import create_desktop_shortcut  # noqa: E402
+import create_desktop_shortcut
 
 
 def run_main(root):
@@ -126,7 +126,7 @@ class WindowsShortcutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, \
              patch.object(windows_shortcut.subprocess, "run"), \
              patch.object(windows_shortcut, "desktop_directory") as desktop:
-            status, out, err = run_main(Path(folder))
+            status, _out, err = run_main(Path(folder))
         self.assertEqual(status, 1)
         self.assertEqual(err, "Failed to build FFM. Please run 'cargo build --release' manually.\n")
         desktop.assert_not_called()

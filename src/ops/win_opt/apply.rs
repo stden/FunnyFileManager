@@ -2,7 +2,7 @@
 
 use std::io;
 
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 use super::backend;
 use super::{collect_statuses, dialog_mut, dismiss_confirm};
 use crate::models::win_opt::{OptimizationId, OptimizationStatus, WinOptAction, WinOptMode};
@@ -17,8 +17,8 @@ pub fn confirm_selected(app: &mut App) {
     dismiss_confirm(app);
 }
 
-#[cfg(windows)]
-pub(super) fn confirm_windows(
+#[cfg(any(windows, test))]
+pub fn confirm_windows(
     app: &mut App,
     run: impl Fn(&str, &[&str]) -> io::Result<std::process::Output>,
 ) {

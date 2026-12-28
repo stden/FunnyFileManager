@@ -94,6 +94,12 @@ fn ftps_maps_closed_ports_and_tls_configuration_failures() {
         tls_failed(suppaftp::FtpError::SecureError("invalid".to_owned())),
         RemoteError::Failed("FTPS TLS handshake failed")
     );
+    assert_eq!(
+        tls_failed(suppaftp::FtpError::ConnectionError(
+            std::io::ErrorKind::ConnectionReset.into()
+        )),
+        RemoteError::Failed("remote connection closed")
+    );
 
     let closed_listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let closed_port = closed_listener.local_addr().expect("addr").port();

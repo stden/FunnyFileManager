@@ -24,6 +24,7 @@ mod duplicates;
 mod editor_body;
 mod editor_dialogs;
 mod filter;
+mod holiday;
 mod lsp_editor;
 mod menu_bar;
 mod menu_dialog;
@@ -38,6 +39,8 @@ mod temp_cleanup;
 mod things;
 mod tool_buttons;
 mod wheel;
+mod win_bottlenecks;
+mod win_foss;
 mod win_opt;
 mod wsl;
 

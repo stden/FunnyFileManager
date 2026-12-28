@@ -1,9 +1,9 @@
 //! Purpose: Key routing tests for the HTTP MCP services browser and tool call editor.
 
 use super::{app_in, press};
-use crate::models::services::mcp_remote::{McpFocus, McpMode, McpRemoteDialog};
+use crate::models::services::mcp_remote::{McpActivity, McpFocus, McpMode, McpRemoteDialog};
 use crate::models::Overlay;
-use crate::values::mcp_remote::{HttpMcpServer, McpRequest, McpTool};
+use crate::values::mcp_remote::{HttpMcpServer, McpRequest, McpTool, TlsPolicy};
 use crossterm::event::{KeyCode, KeyModifiers};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -16,15 +16,14 @@ fn seed_mcp(dir: &std::path::Path) -> crate::models::App {
         headers: BTreeMap::new(),
         disabled_tools: Vec::new(),
         source: "ffm.yml".into(),
-        tls_verify: true,
-        ca_cert: None,
+        tls: TlsPolicy::default(),
     }]);
     dialog.tools = vec![McpTool {
         name: "search".into(),
         description: "Find docs".into(),
         input_schema: json!({"type": "object", "required": ["q"], "properties": {"q": {"type": "string"}}}),
     }];
-    drop(dialog.take_queued());
+    assert!(dialog.take_queued().is_none());
     app.set_overlay(Overlay::McpServices(Box::new(dialog)));
     app
 }
@@ -49,7 +48,11 @@ fn mcp_browse_call_input_output_and_save() {
     let Overlay::McpServices(d) = &mut app.overlay else {
         panic!("mcp")
     };
-    assert!(matches!(d.queued, Some((_, McpRequest::CallTool { .. }))));
+    assert!(matches!(
+        &d.activity,
+        McpActivity::Queued { request, .. }
+            if matches!(request.as_ref(), McpRequest::CallTool { .. })
+    ));
     assert_eq!(d.focus, McpFocus::Tools);
     verify_output_and_editor(&mut app, temp.path());
 }

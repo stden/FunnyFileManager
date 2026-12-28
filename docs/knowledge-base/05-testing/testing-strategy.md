@@ -266,9 +266,9 @@ The shared `./ffm.py lint` script also runs `module_boundaries_test`,
 `file_line_limit_test`, `scripts/test_readability.py`, and
 `scripts/test_recording.py`. These checks can be run together with
 `./ffm.py lint architecture`. The CI `lint` job calls the non-coverage `ffm.py lint`
-subcommands (`fmt`, `spelling`, `markdown`, `complexity`, `duplication`, `clippy`),
+subcommands (`fmt`, `spelling`, `markdown`, `complexity`, `duplication`, `clippy`, `doc`),
 then runs `self-test` (script unit tests, readability fixtures, lint policy), plus
-scratch-file, `mypy`, `cargo doc -D warnings`, and MSRV consistency checks.
+scratch-file, `mypy`, and MSRV consistency checks.
 Optional-feature behavior needs its own test run when changed:
 
 ```sh

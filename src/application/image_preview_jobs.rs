@@ -12,7 +12,11 @@ use crate::models::{App, DecodedImage, ImageState};
 #[cfg(test)]
 use crate::models::{Overlay, PanelKind, Preview};
 
+mod ahead;
+mod thumbnails;
 mod visibility;
+use ahead::Ahead;
+use thumbnails::Thumbnails;
 use visibility::{has_ready_image, next_request, state_for, Target};
 
 type Decoder = dyn Fn(&Path) -> Result<DecodedImage, String> + Send + Sync;
@@ -29,15 +33,21 @@ pub(super) struct ImagePreviewJobs {
     running: Option<Running>,
     next_id: u64,
     had_ready_image: bool,
+    thumbnails: Thumbnails,
+    /// `None` with a test's decoder: nothing is remembered or read ahead.
+    ahead: Option<Ahead>,
 }
 
 impl Default for ImagePreviewJobs {
     fn default() -> Self {
+        let ahead = Ahead::default();
         Self {
-            decoder: Arc::new(crate::images::decode),
+            decoder: ahead.decoder(),
             running: None,
             next_id: 0,
             had_ready_image: false,
+            thumbnails: Thumbnails::default(),
+            ahead: Some(ahead),
         }
     }
 }
@@ -49,6 +59,7 @@ impl ImagePreviewJobs {
     ) -> Self {
         Self {
             decoder: Arc::new(decoder),
+            ahead: None,
             ..Self::default()
         }
     }
@@ -59,6 +70,7 @@ impl ImagePreviewJobs {
         let has_image = has_ready_image(app);
         if self.had_ready_image && !has_image {
             crate::ui::image::clear();
+            self.ahead.iter().for_each(Ahead::forget);
         }
         self.had_ready_image = has_image;
         if crate::ui::image::pump() {
@@ -70,6 +82,10 @@ impl ImagePreviewJobs {
 
     pub(super) fn pump(&mut self, app: &mut App) -> Redraw {
         let redraw = self.collect(app);
+        let redraw = redraw.or(self.thumbnails.pump(app, &self.decoder));
+        if let Some(ahead) = &mut self.ahead {
+            ahead.pump(app);
+        }
         if self.running.is_some() {
             return redraw;
         }
@@ -132,7 +148,10 @@ fn spawn_decoder(
     }
     std::thread::Builder::new()
         .name("ffm-image-preview".to_owned())
-        .spawn(move || drop(sender.send(decoder(&path))))
+        .spawn(move || {
+            drop(sender.send(decoder(&path)));
+            crate::recording::wake();
+        })
 }
 
 #[cfg(test)]
@@ -141,5 +160,7 @@ mod tests;
 mod tests_cleanup;
 #[cfg(test)]
 mod tests_failures;
+#[cfg(test)]
+mod tests_gallery;
 #[cfg(test)]
 mod tests_visibility;

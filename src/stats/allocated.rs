@@ -65,7 +65,13 @@ fn visit(
         stack.pop();
         return Ok(());
     };
-    let entry = entry?;
+    let entry = match entry {
+        Ok(entry) => entry,
+        Err(err) => {
+            stack.pop();
+            return Err(err);
+        }
+    };
     let name = entry.file_name();
     if matches!(name.to_bytes(), b"." | b"..") {
         return Ok(());
@@ -84,7 +90,7 @@ fn visit(
 
 /// No entry or time budget here: this walk only runs on a worker.
 pub fn measure(root: &Path, cancel: &AtomicBool) -> io::Result<(Vec<Measured>, usize)> {
-    let dir = Dir::new(open(root, flags(), Mode::empty())?)?;
+    let dir = Dir::new(open(root, flags() & !OFlags::NOFOLLOW, Mode::empty())?)?;
     let root_stat = dir.stat()?;
     let mut seen = HashSet::from([root_stat.st_ino]);
     walk(dir, cancel, |stat, kind| {

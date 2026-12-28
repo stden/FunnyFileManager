@@ -153,10 +153,7 @@ impl<S: Send + 'static, F: Read + Write + 'static> SftpFs<S, F> {
 
 impl<S: 'static, F: 'static> SftpFs<S, F> {
     fn entry(&self, path: &Path, stat: &ssh2::FileStat) -> Result<DirEntry, RemoteError> {
-        let name = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or(RemoteError::Failed("SFTP returned a non-UTF-8 file name"))?;
+        let name = posix_file_name(path)?;
         let mut entry = metadata::entry(name.to_owned(), stat);
         if entry.kind.is_symlink() {
             entry.kind = match (self.ops.stat)(&self.sftp, path) {
@@ -167,4 +164,11 @@ impl<S: 'static, F: 'static> SftpFs<S, F> {
         }
         Ok(entry)
     }
+}
+
+fn posix_file_name(path: &Path) -> Result<&str, RemoteError> {
+    path.to_str()
+        .and_then(|raw| raw.trim_end_matches('/').rsplit('/').next())
+        .filter(|name| !name.is_empty())
+        .ok_or(RemoteError::Failed("SFTP returned a non-UTF-8 file name"))
 }

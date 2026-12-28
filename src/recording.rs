@@ -38,7 +38,7 @@ use storage::{default_path, default_root};
 // Only the Unix permission test calls this; on Windows it would be unused.
 #[cfg(all(test, unix))]
 use storage::create_private_dir;
-pub use tty::{wait as wait_for_terminal, TerminalLost};
+pub use tty::{listen, wait as wait_for_terminal, wake, TerminalLost};
 
 type ClipboardReads = Rc<RefCell<VecDeque<Result<String, String>>>>;
 

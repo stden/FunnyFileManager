@@ -34,6 +34,7 @@ pub struct App {
     pub overlay: Overlay,
 
     pub bookmarks: Bookmarks,
+    pub holiday: super::HolidayState,
     pub settings: settings::Settings,
     pub lifecycle: Lifecycle,
     pub status: crate::status::Status,
@@ -144,6 +145,7 @@ impl App {
             view: ViewMode::default(),
             overlay: Overlay::default(),
             bookmarks: Bookmarks::default(),
+            holiday: super::HolidayState::default(),
             settings: settings::Settings::default(),
             lifecycle: Lifecycle::default(),
             status: crate::status::Status::KeyHints,

@@ -6,7 +6,7 @@ use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{FILETIME, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{GetLastError, FILETIME, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
@@ -16,7 +16,7 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
-use super::process_build::{build_sample, HandleDetails, WinOwnerCache};
+use super::process_build::{build_sample, read_growing_utf16, HandleDetails, WinOwnerCache};
 use super::process_control::read_process_owner;
 use super::system_info::now_filetime_ticks;
 use crate::models::{MemoryBytes, MemoryUsage, Priority, ProcessSample, Start, StartTime};
@@ -171,12 +171,15 @@ fn query_memory(handle: HANDLE) -> Option<MemoryUsage> {
 
 #[allow(unsafe_code, reason = "QueryFullProcessImageNameW reads image path")]
 fn query_image_path(handle: HANDLE) -> Option<String> {
-    let mut buf = vec![0_u16; 1024];
-    let mut len = u32::try_from(buf.len()).unwrap_or(0);
-    // SAFETY: `buf` holds `len` writable UTF-16 code units; `len` receives count.
-    let ok = unsafe { QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &raw mut len) };
-    let written = usize::try_from(len).ok()?;
-    (ok != 0 && written > 0).then(|| String::from_utf16_lossy(buf.get(..written).unwrap_or(&[])))
+    read_growing_utf16(1024, 32_768, |buf, len| {
+        // SAFETY: `buf` holds `*len` writable UTF-16 code units; `*len` receives count.
+        let ok = unsafe { QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), len) != 0 };
+        if ok {
+            return (true, 0);
+        }
+        // SAFETY: Reads thread-local Win32 last-error code.
+        (false, unsafe { GetLastError() })
+    })
 }
 
 #[allow(unsafe_code, reason = "GetPriorityClass reads priority class")]

@@ -99,4 +99,69 @@ fn mkdir_rmdir_rename_replace_and_chmod_behave_for_s3() {
         .is_ok());
 }
 
+#[test]
+fn validate_remove_blocks_root_and_buckets_and_default_allows() {
+    let mut fs = S3RemoteFs::from_client(build_test_client(vec![]));
+    assert!(matches!(
+        fs.validate_remove(&RemotePath::root()),
+        Err(RemoteError::Unsupported(_))
+    ));
+    assert!(matches!(
+        fs.validate_remove(&rp("/alpha")),
+        Err(RemoteError::Unsupported(_))
+    ));
+    fs.validate_remove(&rp("/alpha/note.txt"))
+        .expect("object delete validated");
+    crate::remote::fake::FakeRemoteFs::default()
+        .validate_remove(&rp("/dir"))
+        .expect("default validate_remove");
+}
+
+#[test]
+fn rename_moves_folder_marker_and_nested_objects() {
+    let tree_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <IsTruncated>false</IsTruncated>
+  <Contents><Key>docs/</Key><Size>0</Size></Contents>
+  <Contents><Key>docs/sub/f.txt</Key><Size>5</Size></Contents>
+</ListBucketResult>"#;
+    let client = build_test_client(vec![
+        error_event(404),
+        error_event(404),
+        error_event(404),
+        replay_event(tree_xml),
+        replay_event(EMPTY_OBJECTS_XML),
+        ok_event(),
+        ok_event(),
+        ok_event(),
+        ok_event(),
+    ]);
+    let mut fs = S3RemoteFs::from_client(client);
+    fs.rename(&rp("/alpha/docs"), &rp("/alpha/archive"))
+        .expect("folder rename");
+}
+
+#[test]
+fn rename_folder_rejects_missing_and_self_nested_targets() {
+    let client = build_test_client(vec![
+        error_event(404),
+        error_event(404),
+        error_event(404),
+        error_event(404),
+        error_event(404),
+        error_event(404),
+        replay_event(EMPTY_OBJECTS_XML),
+    ]);
+    let mut fs = S3RemoteFs::from_client(client);
+    assert!(matches!(
+        fs.rename(&rp("/alpha/docs"), &rp("/alpha/docs/sub")),
+        Err(RemoteError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        fs.rename(&rp("/alpha/missing"), &rp("/alpha/archive")),
+        Err(RemoteError::NotFound(_))
+    ));
+}
+
 mod errors;
+mod folder_rename;

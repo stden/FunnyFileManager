@@ -10,7 +10,9 @@ use super::mcp_remote::{McpFocus, McpRemoteDialog};
 use crate::models::RowMotion;
 use crate::values::ai::{AiError, AiProvider, AiResponse, AiSettings, WorkspaceContext};
 use crate::values::jira::{ExportReport, JiraError, JiraIssue, JiraListing, JiraReply, JiraUser};
-use crate::values::mcp_remote::{HttpMcpServer, McpCallResult, McpRemoteError, McpReply, McpTool};
+use crate::values::mcp_remote::{
+    HttpMcpServer, McpCallOutcome, McpCallResult, McpRemoteError, McpReply, McpTool,
+};
 
 fn sample_issue(key: &str, summary: &str) -> JiraIssue {
     JiraIssue {
@@ -92,8 +94,11 @@ fn mcp_remote_dialog_lists_tools_and_moves_cursors() {
         ..HttpMcpServer::default()
     };
     let mut d = McpRemoteDialog::new(vec![srv]);
+    assert!(d.take_queued().is_none());
+    d.queue_list_tools();
     let (id, _) = d.take_queued().expect("queued list");
     assert!(d.awaits(id));
+    assert!(d.take_queued().is_none() && d.is_busy());
     d.move_cursor(RowMotion::Next);
     let tools = vec![McpTool {
         name: "search".into(),
@@ -114,7 +119,7 @@ fn mcp_remote_dialog_applies_call_and_error_replies() {
     let call = McpCallResult {
         server: "svc".into(),
         tool: "search".into(),
-        is_error: true,
+        outcome: McpCallOutcome::Error,
         text: "line1\nline2".into(),
     };
     assert!(d.apply_reply(McpReply::Called(Ok(call))).is_ok());
@@ -147,4 +152,12 @@ fn ai_dialog_cycles_providers_queues_prompts_and_handles_replies() {
     d.apply_reply(Err(AiError::Disabled));
     d.clear();
     assert_eq!(d.messages.len(), 0);
+}
+
+#[test]
+fn mcp_remote_dialog_without_servers_queues_no_tool_listing() {
+    let mut d = McpRemoteDialog::new(Vec::new());
+    d.queue_list_tools();
+    assert!(!d.is_busy());
+    assert!(d.take_queued().is_none());
 }

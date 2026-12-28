@@ -11,7 +11,7 @@ from unittest.mock import patch
 from sandbox import REPO
 
 sys.path.insert(0, str(REPO / "scripts"))
-import test_readability  # noqa: E402
+import test_readability
 
 
 @unittest.skipIf(os.name == "nt", "the fake programs are POSIX shell scripts")

@@ -84,6 +84,9 @@ fn copy_directory(
 
 pub(super) fn remove(location: &FileLocation) -> Result<(), RemoteError> {
     location.name()?; // Refuse filesystem roots before any recursive work.
+    if let FileLocation::Remote { link, path } = location {
+        link.lock().validate_remove(path)?;
+    }
     remove_with_facts(location, &metadata(location)?)
 }
 

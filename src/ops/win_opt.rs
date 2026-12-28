@@ -9,12 +9,19 @@ use crate::models::{App, Confirm, Overlay};
 use crate::status::Status;
 
 mod apply;
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 mod backend;
 #[cfg(any(windows, test))]
 mod parse;
 
+#[cfg(test)]
+pub(crate) use apply::confirm_windows as bdd_confirm_windows;
 pub use apply::{confirm_selected, confirm_with};
+#[cfg(test)]
+pub(crate) use backend::{
+    apply as bdd_apply_with_runner, probe as bdd_probe_with_runner,
+    revert as bdd_revert_with_runner,
+};
 
 /// Opens the Windows Optimizations panel (probing live settings on Windows).
 pub fn open(app: &mut App) -> io::Result<()> {

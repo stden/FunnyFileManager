@@ -91,7 +91,11 @@ fn enter_runs_an_associated_command() {
     let dir = tempfile::TempDir::new().expect("dir");
     let ran = dir.path().join("ran");
     std::fs::write(dir.path().join("note.txt"), "x").expect("file");
-    let association = format!("txt\ttouch {}\n", ran.display());
+    let association = if cfg!(windows) {
+        format!("txt\ttype nul > \"{}\"\n", ran.display())
+    } else {
+        format!("txt\ttouch {}\n", ran.display())
+    };
     std::fs::write(dir.path().join("associations.txt"), association).expect("assoc");
     let mut app = app_on(dir.path(), Some(dir.path()));
     assert!(app.get_active_panel().select_named("note.txt"));

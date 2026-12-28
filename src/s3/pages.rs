@@ -68,7 +68,7 @@ fn rows_of(
     folders.chain(files).collect()
 }
 
-fn continuation(
+pub(super) fn continuation(
     page: &aws_sdk_s3::operation::list_objects_v2::ListObjectsV2Output,
     previous: Option<&str>,
 ) -> Option<String> {

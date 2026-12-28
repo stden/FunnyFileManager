@@ -67,3 +67,20 @@ fn move_replace_over_windows_dir_symlink_stages_across_denial() {
     assert!(!src.exists());
     assert!(target.is_dir());
 }
+
+#[test]
+fn recreating_symlink_into_target_subtree_skips_self_nesting_guard() {
+    use super::reject_transfer_into_itself;
+    use crate::utils::LinkPolicy;
+
+    let temp = tempfile::TempDir::new().unwrap();
+    let target = temp.path().join("target_dir");
+    let nested = target.join("sub");
+    std::fs::create_dir_all(&nested).unwrap();
+    let link = temp.path().join("dir_link");
+    crate::test_support::make_dir_link(&target, &link).unwrap();
+
+    reject_transfer_into_itself(&link, &nested, LinkPolicy::Recreate)
+        .expect("recreate allows link");
+    assert!(reject_transfer_into_itself(&link, &nested, LinkPolicy::Follow).is_err());
+}

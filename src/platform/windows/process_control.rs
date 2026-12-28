@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 
-use windows_sys::Win32::Foundation::{HANDLE, STILL_ACTIVE};
+use windows_sys::Win32::Foundation::{GetLastError, HANDLE, STILL_ACTIVE};
 use windows_sys::Win32::Security::{
     GetLengthSid, GetTokenInformation, IsValidSid, LookupAccountSidW, TokenUser, SID_NAME_USE,
     TOKEN_QUERY, TOKEN_USER,
@@ -16,7 +16,9 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_TERMINATE,
 };
 
-use super::process_build::{map_win32_error, validate_priority, validate_terminate};
+use super::process_build::{
+    lookup_sid_with, map_win32_error, resolve_owner_sid, validate_priority, validate_terminate,
+};
 use super::processes::{open_limited, query_times};
 use crate::models::{
     ControlError, Owner, Pid, PriorityChange, ProcessKey, Signal, Start, StartTime,
@@ -29,23 +31,6 @@ pub(super) fn read_process_owner(process: HANDLE, cache: &mut HashMap<Vec<u8>, S
     };
     let sid = token_user_sid(token.as_raw_handle());
     resolve_owner_sid(sid, cache, lookup_sid_name)
-}
-
-fn resolve_owner_sid(
-    sid_bytes: Option<Vec<u8>>,
-    cache: &mut HashMap<Vec<u8>, String>,
-    lookup: fn(&[u8]) -> Option<String>,
-) -> Owner {
-    let Some(sid_bytes) = sid_bytes else {
-        return Owner::Unknown;
-    };
-    if let Some(cached) = cache.get(&sid_bytes) {
-        return Owner::Named(cached.clone());
-    }
-    lookup(&sid_bytes).map_or(Owner::Unknown, |name| {
-        cache.insert(sid_bytes, name.clone());
-        Owner::Named(name)
-    })
 }
 
 #[allow(unsafe_code, reason = "Win32 OpenProcessToken query")]
@@ -91,24 +76,27 @@ fn decode_token_user_sid(buf: &[u8; 128]) -> Option<Vec<u8>> {
 
 #[allow(unsafe_code, reason = "Win32 LookupAccountSidW account lookup")]
 fn lookup_sid_name(sid: &[u8]) -> Option<String> {
-    let (mut name, mut domain) = (vec![0_u16; 128], vec![0_u16; 128]);
-    let (mut name_len, mut dom_len) = (128_u32, 128_u32);
     let mut kind: SID_NAME_USE = 0;
     let psid = sid.as_ptr().cast_mut().cast();
-    // SAFETY: `psid` is a validated SID copy; `name` and `domain` are 128-u16 writable buffers.
-    let ok = unsafe {
-        LookupAccountSidW(
-            std::ptr::null(),
-            psid,
-            name.as_mut_ptr(),
-            &raw mut name_len,
-            domain.as_mut_ptr(),
-            &raw mut dom_len,
-            &raw mut kind,
-        )
-    };
-    let n = usize::try_from(name_len).ok()?;
-    (ok != 0 && n > 0).then(|| String::from_utf16_lossy(name.get(..n).unwrap_or(&[])))
+    lookup_sid_with(|name, name_len, domain, dom_len| {
+        // SAFETY: `psid` is a validated SID copy; `name` and `domain` hold `name_len`/`dom_len` writable `u16`s.
+        let ok = unsafe {
+            LookupAccountSidW(
+                std::ptr::null(),
+                psid,
+                name.as_mut_ptr(),
+                name_len,
+                domain.as_mut_ptr(),
+                dom_len,
+                &raw mut kind,
+            ) != 0
+        };
+        if ok {
+            return (true, 0);
+        }
+        // SAFETY: Reads thread-local Win32 last-error code.
+        (false, unsafe { GetLastError() })
+    })
 }
 
 /// Terminates `key` only after pinning a handle and confirming its `StartTime`.

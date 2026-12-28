@@ -4,56 +4,25 @@ use std::path::{Path, PathBuf};
 
 use crate::models::{BookmarkSlot, SortMode};
 
+mod holiday;
 pub mod language;
 mod network;
 mod parse;
 mod services;
+mod tools;
+pub use tools::Tool;
 
+pub use holiday::HolidayCommand;
 pub use network::NetDrivesCommand;
 pub use services::{AiCommand, JiraCommand, McpServicesCommand};
 
-/// Every verb [`Command::parse`] accepts. Single source of truth: the
-/// tab-completer in [`crate::complete`] reads this table instead of keeping
-/// its own, so a verb can never be accepted but not offered.
-pub const VERBS: &[&str] = &[
-    "cd",
-    "pwd",
-    "sort",
-    "bookmark",
-    "mark",
-    "unmark",
-    "help",
-    "stats",
-    "winmsg",
-    "winmsgs",
-    "winerr",
-    "winerrors",
-    "winperf",
-    "wincheck",
-    "winopt",
-    "winbottlenecks",
-    "bottlenecks",
-    "start-spooler",
-    "wsl",
-    "mcp",
-    "lsp",
-    "cleanup",
-    "ftp",
-    "netdrives",
-    "jira",
-    "mcps",
-    "ai",
-    "ask",
-    "sessions",
-    "quit",
-    "exit",
-];
+mod verbs;
+pub use verbs::VERBS;
 
 /// Type-safe representation of all supported command-line commands.
-/// Using an enum instead of raw strings gives us exhaustiveness checking,
-/// easier testing, and prevents typos in command dispatch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
+    Tool(Tool),
     /// cd `<path>`
     Cd(PathBuf),
     /// pwd
@@ -76,6 +45,8 @@ pub enum Command {
     WinPerf,
     WinOpt,
     WinBottlenecks,
+    /// Open Windows Installed Software & Open-Source Alternatives advisor (`:winfoss` / `:opensource`).
+    WinFoss,
     /// Request a start of the local Windows Print Spooler service.
     StartSpooler,
     /// Open the WSL manager. Arguments still select the platform shell command.
@@ -96,6 +67,8 @@ pub enum Command {
     McpServices(McpServicesCommand),
     /// `ai [...]` / `ask [...]`: open the AI assistant (`Anthropic` / `OpenAI` / `Codex`).
     Ai(AiCommand),
+    /// Christmas & New Year effects (`holiday` / `christmas` / `newyear` / `snow`).
+    Holiday(HolidayCommand),
     /// `sessions …`: `NetBox`'s stored sessions.
     Sessions(SessionsCommand),
     /// quit / exit
@@ -169,9 +142,6 @@ const SESSIONS_USAGE: &str = "sessions expects nothing, or import netbox [path]"
 
 /// Expand a leading `~` (`~` alone or `~/…`) against the user's home directory.
 ///
-/// Both `cd` (see `handlers::dispatch`) and path completion (see
-/// [`crate::complete`]) resolve through here, so the directory the completer
-/// offers is the directory `cd` then opens.
 pub fn expand_tilde(path: &Path) -> PathBuf {
     let Ok(rest) = path.strip_prefix("~") else {
         return path.to_path_buf();

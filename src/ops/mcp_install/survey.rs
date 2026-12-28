@@ -15,6 +15,7 @@ mod programs;
 
 pub use config_paths::{client_home, config_path, shared_with_all_projects, user_config};
 pub use config_read::{load, read_state};
+pub(in crate::ops) use programs::find_program;
 pub use programs::{client_program, locate_server};
 
 /// Where a registration goes: a scope, with the folder it needs.

@@ -39,7 +39,12 @@ fn far_panel_prefixes_can_copy_from_the_passive_panel() {
     fs::write(passive.path().join("other file.txt"), "passive contents").expect("other");
     app.right_panel = Panel::new(passive.path().to_owned()).expect("passive panel");
     assert!(app.right_panel.select_named("other file.txt"));
-    run(&mut app, "cp \"!#!\\!.!\" \"!^!.bak\"");
+    let cmd = if cfg!(windows) {
+        "copy /Y /B \"!#!\\!.!\" \"!^!.bak\""
+    } else {
+        "cp \"!#!\\!.!\" \"!^!.bak\""
+    };
+    run(&mut app, cmd);
     assert_eq!(
         status_text(&app),
         "Apply command: 1 run",
@@ -56,7 +61,12 @@ fn far_panel_prefixes_can_copy_from_the_passive_panel() {
 fn far_list_modifiers_write_full_quoted_utf8_paths() {
     let dir = TempDir::new().expect("tempdir");
     let mut app = app_at(&dir);
-    run(&mut app, "cp \"!@UFQS!\" listing.txt");
+    let cmd = if cfg!(windows) {
+        "copy /Y /B \"!@UFQS!\" listing.txt"
+    } else {
+        "cp \"!@UFQS!\" listing.txt"
+    };
+    run(&mut app, cmd);
     assert_eq!(
         status_text(&app),
         "Apply command: 1 run",
@@ -83,7 +93,12 @@ fn far_utf16_lists_have_no_bom_and_are_cleaned_up() {
     let dir = TempDir::new().expect("tempdir");
     let lists = TempDir::new().expect("lists");
     let mut app = app_at(&dir);
-    run_with_list_dir(&mut app, "cp \"!@W!\" listing.txt", lists.path());
+    let cmd = if cfg!(windows) {
+        "copy /Y /B \"!@W!\" listing.txt"
+    } else {
+        "cp \"!@W!\" listing.txt"
+    };
+    run_with_list_dir(&mut app, cmd, lists.path());
     assert_eq!(
         status_text(&app),
         "Apply command: 1 run",

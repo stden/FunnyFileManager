@@ -65,6 +65,8 @@ impl Drop for PauseGuard {
 #[derive(Debug, Clone, Default)]
 pub struct Performance {
     actions: BTreeMap<String, Totals>,
+    recent: std::collections::VecDeque<String>,
+    errors: std::collections::VecDeque<&'static str>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -95,6 +97,9 @@ impl Performance {
         entry.total = entry.total.saturating_add(total);
         entry.render = entry.render.saturating_add(render);
         entry.maximum = entry.maximum.max(total);
+        if total >= Duration::from_millis(100) {
+            self.slow(action, work, render);
+        }
     }
 
     fn rows(&self) -> Vec<Row<'_>> {
@@ -177,5 +182,6 @@ fn millis(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
+mod diagnostics;
 #[cfg(test)]
 mod tests;

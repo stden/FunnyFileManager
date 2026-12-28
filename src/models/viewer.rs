@@ -1,17 +1,16 @@
 //! Purpose: Built-in file viewer state (F3): text, hex dump, encodings, images, and >10 MB windows.
-
-use std::cell::RefCell;
-use std::path::PathBuf;
-use std::sync::Arc;
-
 use super::{FileSize, Viewport};
 use crate::encoding::{is_binary, TextEncoding};
 use crate::scroll::{ScrollLeft, ScrollTop, Scrolled};
-
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::sync::Arc;
 mod backing;
 mod hex;
 mod modes;
+mod types;
 mod window;
+use types::{LineNumber, LineWindow, TabExpansion, TabWidth};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ViewerMode {
@@ -44,6 +43,8 @@ pub struct Viewer {
     pub image: Option<super::ImageState>,
     pub image_zoom: u8,
     pub image_pan: (u32, u32),
+    pub(crate) chat_controls: bool,
+    pub gallery: Option<super::Gallery>,
     backing: backing::Backing,
 }
 
@@ -62,11 +63,12 @@ impl Viewer {
 
     #[must_use]
     pub fn file(path: PathBuf, bytes: &[u8]) -> Self {
-        let (encoding, lines) = hex::detect_and_decode_lines(bytes, None);
+        let (encoding, lines) = hex::detect_and_decode_lines(bytes, TabExpansion::Preserve);
         let size = FileSize::from_bytes(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
         let back = backing::Backing::Memory {
             bytes: Arc::from(bytes),
-            tab_size: None,
+            tab_expansion: TabExpansion::Preserve,
+            hex_window_start: LineNumber::ZERO,
         };
         Self::new(
             ViewSource::File(ViewedFile {
@@ -82,18 +84,24 @@ impl Viewer {
 
     #[must_use]
     pub fn file_with_options(path: PathBuf, bytes: &[u8], tab_size: usize) -> Self {
-        let tab = Some(tab_size.max(1));
+        let tab_expansion = TabExpansion::Expand(TabWidth::from_raw(tab_size));
         let (encoding, mode, lines) = if is_binary(bytes) {
             let enc = TextEncoding::detect(bytes);
-            (enc, ViewerMode::Hex, hex::format_hex_lines(bytes, 0, enc))
+            let initial = hex::format_hex_window(
+                bytes,
+                LineWindow::new(LineNumber::ZERO, backing::INITIAL_HEX_WINDOW),
+                enc,
+            );
+            (enc, ViewerMode::Hex, initial)
         } else {
-            let (enc, decoded) = hex::detect_and_decode_lines(bytes, tab);
+            let (enc, decoded) = hex::detect_and_decode_lines(bytes, tab_expansion);
             (enc, ViewerMode::Text, decoded)
         };
         let size = FileSize::from_bytes(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
         let back = backing::Backing::Memory {
             bytes: Arc::from(bytes),
-            tab_size: tab,
+            tab_expansion,
+            hex_window_start: LineNumber::ZERO,
         };
         Self::new(
             ViewSource::File(ViewedFile {
@@ -130,6 +138,8 @@ impl Viewer {
             image: None,
             image_zoom: 1,
             image_pan: (0, 0),
+            gallery: None,
+            chat_controls: false,
             backing,
         }
     }
@@ -141,12 +151,12 @@ impl Viewer {
 
     #[must_use]
     pub const fn window_start(&self) -> usize {
-        self.backing.window_start()
+        self.backing.window_start(self.mode).get()
     }
 
     #[must_use]
     pub fn total_lines(&self) -> usize {
-        self.backing.total_lines(self.lines.len())
+        self.backing.total_lines(self.mode, self.lines.len())
     }
 
     #[must_use]

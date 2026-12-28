@@ -11,13 +11,6 @@ const ELEVATED_UPGRADE_SCRIPT: &str = include_str!("elevated_upgrade.py");
 #[cfg(any(windows, test))]
 const WINDOWS_UPDATE_SCRIPT: &str = include_str!("windows_update.ps1");
 
-#[cfg_attr(
-    windows,
-    allow(
-        clippy::unnecessary_wraps,
-        reason = "non-Windows builds return Unsupported for WindowsUpdate"
-    )
-)]
 pub(super) fn step_command(step: PackageStep<'_>) -> io::Result<(Command, String)> {
     match step {
         PackageStep::Manager { plan, args } => Ok((
@@ -28,7 +21,7 @@ pub(super) fn step_command(step: PackageStep<'_>) -> io::Result<(Command, String
             #[cfg(windows)]
             {
                 Ok((
-                    windows_update_command(),
+                    windows_update_command()?,
                     "Windows Update (scan, download, install)".to_owned(),
                 ))
             }
@@ -66,8 +59,13 @@ pub(super) fn elevated_command(path: &Path, args: &[&str]) -> Command {
 }
 
 #[cfg(any(windows, test))]
-pub(super) fn windows_update_command() -> Command {
-    let mut command = Command::new("powershell.exe");
+pub(super) fn windows_update_command() -> io::Result<Command> {
+    #[cfg(windows)]
+    let program =
+        crate::platform::system_directory()?.join(r"WindowsPowerShell\v1.0\powershell.exe");
+    #[cfg(not(windows))]
+    let program = "powershell.exe";
+    let mut command = Command::new(program);
     command.args([
         "-NoProfile",
         "-NonInteractive",
@@ -76,7 +74,7 @@ pub(super) fn windows_update_command() -> Command {
         "-Command",
         WINDOWS_UPDATE_SCRIPT,
     ]);
-    command
+    Ok(command)
 }
 
 #[cfg(windows)]

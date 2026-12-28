@@ -13,11 +13,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(unix)]
+mod agent;
 mod filesystem;
 mod metadata;
 mod ops;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[cfg(unix)]
+mod tests_docker;
 #[cfg(test)]
 #[cfg(target_os = "linux")]
 mod tests_integration;
@@ -77,7 +82,10 @@ fn authenticate<S: 'static, K, B: 'static, F: 'static>(
             Path::new(&key.to_string()),
             (!credentials.password.is_empty()).then_some(credentials.password.as_str()),
         ),
-        Auth::Agent => (ops.auth_agent)(ssh, user),
+        Auth::Agent => {
+            (ops.check_agent)()?;
+            (ops.auth_agent)(ssh, user)
+        }
     };
     authentication_result(result, (ops.authenticated)(ssh))
 }

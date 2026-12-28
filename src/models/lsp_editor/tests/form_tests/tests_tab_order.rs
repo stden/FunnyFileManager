@@ -11,12 +11,12 @@ fn an_existing_servers_form_skips_its_language_in_tab_order() {
         .expect("opens");
     let form = form(&mut editor);
     assert_eq!(form.focus(), FormField::Command);
-    let visited: Vec<FormField> = (0..6)
-        .map(|_| {
-            form.step_focus(Direction::Next);
-            form.focus()
-        })
-        .collect();
+    let visited: Vec<FormField> = std::iter::repeat_with(|| {
+        form.step_focus(Direction::Next);
+        form.focus()
+    })
+    .take(6)
+    .collect();
     assert_eq!(
         visited,
         [

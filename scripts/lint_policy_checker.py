@@ -51,7 +51,7 @@ def policy_violations(crate, text):
     lints = tomllib.loads(text).get("lints", {})
     declared = {
         (table, lint): value
-        for table in ("rust", "clippy")
+        for table in ("rust", "clippy", "rustdoc")
         for lint, value in lints.get(table, {}).items()
     }
     required = {**COMMON, **UNSAFE[crate]}

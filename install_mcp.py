@@ -49,7 +49,7 @@ def run_step(command, *, check=True, **options):
         # ignored Ctrl-C is left alone and stays ignored in the step too.
         signal.signal(signal.SIGINT, lambda signal_number, frame: None)
     try:
-        result = subprocess.run(command, **options)
+        result = subprocess.run(command, check=False, **options)
     except OSError as error:
         if options.get("stderr") is None:
             print(f"{error.filename}: {error.strerror}", file=sys.stderr)

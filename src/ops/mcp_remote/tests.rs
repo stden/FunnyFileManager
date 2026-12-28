@@ -2,12 +2,14 @@
 
 use serde_json::json;
 
-use super::discover::{discover_for, live_overrides, unique_paths};
+use super::discover::{discover_for, live_overrides, unique_paths, LiveOverrides};
 use super::*;
 use crate::mcp_clients::Host;
 use crate::models::services::mcp_remote::McpFocus;
 use crate::models::Panel;
-use crate::values::mcp_remote::{McpAccess, McpCallResult, McpRemoteError, McpTool};
+use crate::values::mcp_remote::{
+    McpAccess, McpCallOutcome, McpCallResult, McpRemoteError, McpTool,
+};
 
 #[test]
 fn discovery_finds_active_folder_configs_and_respects_offline_access() {
@@ -24,12 +26,11 @@ fn discovery_finds_active_folder_configs_and_respects_offline_access() {
         McpAccess::Offline,
         temp.path(),
         None,
-        None,
-        None,
+        &LiveOverrides::default(),
     );
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].name, "svc");
-    assert_eq!(live_overrides(McpAccess::Offline), (None, None));
+    assert_eq!(live_overrides(McpAccess::Offline), LiveOverrides::default());
     assert_eq!(
         unique_paths(vec![temp.path().to_path_buf(), temp.path().to_path_buf()]).len(),
         1
@@ -47,13 +48,11 @@ fn open_publish_call_and_save_output_work_through_app() {
     let panel = Panel::new(temp.path().to_path_buf()).expect("panel");
     let mut app = App::with_panels(panel.clone(), panel);
     command(&mut app, McpServicesCommand::Browse).expect("open");
-    let (generation, id) = match &mut app.overlay {
-        Overlay::McpServices(d) => (
-            Arc::clone(&d.generation),
-            d.take_queued().expect("queued").0,
-        ),
-        _ => panic!("expected McpServices"),
-    };
+    if let Overlay::McpServices(d) = &mut app.overlay {
+        assert!(d.take_queued().is_none());
+    }
+    queue_list_tools(&mut app);
+    let (generation, id) = take_queued_tool_request(&mut app);
     let tool = McpTool {
         name: "search".into(),
         description: "Search".into(),
@@ -70,6 +69,16 @@ fn open_publish_call_and_save_output_work_through_app() {
     verify_call_output_and_reload(&mut app, temp.path());
 }
 
+fn take_queued_tool_request(app: &mut App) -> (Arc<()>, McpRequestId) {
+    match &mut app.overlay {
+        Overlay::McpServices(d) => (
+            Arc::clone(&d.generation),
+            d.take_queued().expect("queued").0,
+        ),
+        _ => panic!("expected McpServices"),
+    }
+}
+
 fn verify_call_output_and_reload(app: &mut App, dir: &std::path::Path) {
     let (g2, id2) = match &mut app.overlay {
         Overlay::McpServices(d) => (Arc::clone(&d.generation), d.take_queued().expect("call").0),
@@ -78,7 +87,7 @@ fn verify_call_output_and_reload(app: &mut App, dir: &std::path::Path) {
     let out = McpCallResult {
         server: "svc".into(),
         tool: "search".into(),
-        is_error: false,
+        outcome: McpCallOutcome::Ok,
         text: "result body".into(),
     };
     publish(app, &g2, id2, McpReply::Called(Ok(out)));

@@ -107,3 +107,15 @@ fn s3_connect_listed_opens_remote_panel_with_s3_prefix() {
     assert!(matches!(app.left_panel.kind, PanelKind::Remote(_)));
     assert!(app.status_text().contains("S3: s3:prod:/"));
 }
+
+#[test]
+fn refreshing_while_an_operation_is_pending_reports_that_it_is_busy() {
+    let (_dir, mut app, _link, _path) = host();
+    completion::refresh(&mut app);
+    assert!(!app.remote_requests.is_idle());
+    completion::refresh(&mut app);
+    assert_eq!(
+        app.status,
+        Status::Error("NetBox: a remote operation is already running".to_owned())
+    );
+}

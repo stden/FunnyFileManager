@@ -58,7 +58,7 @@ impl Root {
     }
 
     fn belongs(&self, m: &Metadata) -> bool {
-        m.dev() == self.device && m.uid() == self.owner && m.mode() & 0o022 == 0
+        m.dev() == self.device && m.uid() == self.owner && m.mode() & 0o002 == 0
     }
 
     fn directory(&self, path: &Path) -> bool {

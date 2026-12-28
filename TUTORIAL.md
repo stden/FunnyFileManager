@@ -8,6 +8,11 @@ Welcome to **FunnyFileManager (FFM)** — a dual-panel terminal file manager tha
 
 Whether you're a grizzled sysadmin who misses Norton Commander or a curious developer who thinks "TUI" sounds like a tropical drink, this guide is for you! 🍹
 
+> **Choose your track:**
+> - **Users & power users:** read this walkthrough and [the feature tutorials index](docs/tutorials/README.md).
+> - **Rust contributors (EN):** [Rust best practices tutorial](docs/tutorials/rust-best-practices.md) and [AGENTS_FULL.md](AGENTS_FULL.md).
+> - **Rust contributors (RU):** [Практический учебник по Rust на примере TokenUsagePanel](docs/tutorials/rust/README.md).
+
 ---
 
 ## 📖 Table of Contents
@@ -60,7 +65,7 @@ graph LR
 
 ### 📦 Prerequisites
 
-- **Rust** 1.95+ (install via [rustup.rs](https://rustup.rs))
+- **Rust** 1.100.1 (pinned in [rust-toolchain.toml](rust-toolchain.toml); install via [rustup.rs](https://rustup.rs))
 - A terminal that supports colors (basically any terminal made after 1995)
 
 ### 🏗️ Build from Source
@@ -298,32 +303,11 @@ Mark multiple files, then press F5/F6/F8 to operate on all of them at once. It's
 ### 📝 The Complete Reference
 
 ```mermaid
-mindmap
-  root((⌨️ FFM Keys))
-    Navigation
-      ↑↓ Move
-      Home/End Jump
-      Enter Open
-      Tab Switch Panel
-      Ctrl+\\ Root
-      Alt+Letter Search
-    File Ops
-      F1 Help
-      F3 View
-      F4 Edit
-      Shift+F4 New File
-      F5 Copy
-      F6 Move
-      F7 Mkdir
-      F8 Delete
-    Panels
-      Ctrl+U Swap
-      Ctrl+O Console
-      Alt+F1 Left Drives
-      Alt+F2 Right Drives
-    Quit
-      F10 Quit
-      Ctrl+C Quit
+flowchart LR
+    K["⌨️ FFM Keys"] --> NAV["Navigation: Up/Down, Home/End, Enter, Tab, Root, Alt+Letter"]
+    K --> OPS["File Ops: F1 Help, F3 View, F4 Edit, Shift+F4 New, F5 Copy, F6 Move, F7 Mkdir, F8 Delete"]
+    K --> PAN["Panels: Ctrl+U Swap, Ctrl+O Console, Alt+F1 Left Drives, Alt+F2 Right Drives"]
+    K --> QUIT["Quit: F10 Quit, Ctrl+C Quit"]
 ```
 
 ### 🧑‍💻 Far Manager Compatibility
@@ -351,6 +335,15 @@ FFM supports these built-in commands:
 | `bookmark go <N>`  | `bookmark go 3`          | Jump to saved path                                                                          |
 | `mark all`         | `mark all`               | Mark all files                                                                              |
 | `unmark`           | `unmark`                 | Clear all marks                                                                             |
+| `stats`            | `stats`                  | Inspect provider usage and diagnostics report                                               |
+| `mcp`              | `mcp`                    | Inspect built-in `ffm-mcp` server status and endpoints                                      |
+| `mcps`             | `mcps`                   | Browse configured external MCP client integrations                                          |
+| `cleanup`          | `cleanup`                | Preview and clean temporary files older than seven days                                     |
+| `netdrives`        | `netdrives`              | Manage private `ffm.yml` network drive mappings                                             |
+| `ftp`              | `ftp`                    | Manage FTP remote connections                                                               |
+| `jira`             | `jira`                   | Open Jira issue browser                                                                     |
+| `ai <prompt>`      | `ai summarize logs`      | Query configured AI assistant (`ask` alias supported)                                       |
+| `sessions`         | `sessions`               | Manage FFM sessions                                                                         |
 | `help`             | `help`                   | Show help overlay                                                                           |
 | `quit`             | `quit`                   | Exit FFM                                                                                    |
 
@@ -433,8 +426,8 @@ cargo test --test bdd --features test-helpers,s3
 # BDD tests in Russian 🇷🇺
 cargo test --test bdd_ru --features test-helpers,s3
 
-# CI's coverage gate: every root test under llvm-cov, failing under
-# 98% of the measured lines. scripts/coverage.py defines it.
+# CI's coverage gate: 100% line coverage across all measured production
+# Rust and Python code (scripts/coverage.py).
 ./ffm.py coverage
 ```
 
@@ -481,22 +474,24 @@ stateDiagram-v2
 
 ## 🔄 CI/CD Pipeline
 
-FFM uses **GitHub Actions** (`.github/workflows/tests.yml`) on every push to `main`, on pull requests, once a week and on demand. One job resolves `Cargo.lock` for the run; the others use that file and run in parallel. The Rust release, the tools, the actions and Colorer are all pinned, so a red run means the code or a crate changed. Details: [the build guide](docs/knowledge-base/04-development-workflow/build-run-test.md#-continuous-integration).
+FFM uses **GitHub Actions** (`.github/workflows/tests.yml` and `.github/workflows/lint.yml`) on every push to `main`, on pull requests, once a week and on demand. One job resolves `Cargo.lock` for the run; the others use that file and run in parallel. The Rust release (`1.100.1`), the tools, the actions and Colorer are all pinned, so a red run means the code or a crate changed. Details: [the build guide](docs/knowledge-base/04-development-workflow/build-run-test.md#-continuous-integration).
 
 ```mermaid
 graph TB
     PUSH["🔀 Push / PR / weekly"] --> LOCK["🔒 Resolve Cargo.lock"]
-    PUSH --> MCP["🔌 MCP<br/>75% line gate"]
-    LOCK --> LINT["✅ Lint<br/>fmt + typos + clippy"]
-    LOCK --> COVERAGE["📊 Tests and coverage<br/>98% of measured lines"]
-    LOCK --> BDD["🥒 BDD<br/>Linux and Windows"]
-    LOCK --> WINDOWS["🪟 Windows<br/>suite + TUI BDD + clippy"]
+    PUSH --> MCP["🔌 MCP: unit, integration and BDD"]
+    PUSH --> STATIC["🔍 Static linters: ruff, mypy, taplo, secrets"]
+    LOCK --> LINT["✅ Lint: fmt, spelling, clippy, architecture"]
+    LOCK --> COVERAGE["📊 Tests & coverage: 100% Rust & Python"]
+    LOCK --> BDD["🥒 BDD: Linux and Windows"]
+    LOCK --> WINDOWS["🪟 Windows: suite + TUI BDD + clippy"]
     LOCK --> COLORER["🎨 Colorer feature"]
     LOCK --> DENY["📜 cargo-deny"]
-    LOCK --> MUTANTS["🧬 Mutation testing<br/>pull requests"]
+    LOCK --> MUTANTS["🧬 Mutation testing: pull requests"]
 
     style PUSH fill:#333,color:#fff
     style LOCK fill:#795548,color:#fff
+    style STATIC fill:#455a64,color:#fff
     style LINT fill:#4caf50,color:#fff
     style COVERAGE fill:#9c27b0,color:#fff
     style BDD fill:#2196f3,color:#fff
@@ -507,23 +502,25 @@ graph TB
     style MUTANTS fill:#3f51b5,color:#fff
 ```
 
-Text version: a push, pull request or weekly run starts the lockfile job and
-the MCP job; the lockfile job then starts Lint, Tests and coverage, BDD,
-Windows, Colorer, cargo-deny and (on pull requests) mutation testing.
+Text version: a push, pull request or weekly run starts the lockfile job, the
+MCP job and the static lint workflow; the lockfile job then starts Lint, Tests
+and coverage, BDD, Windows, Colorer, cargo-deny and (on pull requests) mutation
+testing.
 
 ### 🚦 Pipeline Jobs
 
-| Job                    | What it does                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Resolve Cargo.lock** | `cargo generate-lockfile` once, for every other job but MCP                                                  |
-| **Lint**               | `./ffm.py lint` (fmt, spelling, Clippy for all crates, architecture contracts) and `./ffm.py lint self-test` |
-| **Tests & Coverage**   | `./ffm.py coverage`: every root test, TUI BDD included, failing under 98% of the measured root lines         |
-| **BDD**                | S3 unit tests plus `bdd` and `bdd_ru`, on Linux and Windows                                                  |
-| **Windows**            | The whole root suite, keyboard scenarios through the real event loop included, then Clippy                   |
-| **MCP**                | MCP tests and a 75% line gate                                                                                |
-| **Colorer**            | Builds the optional C++ highlighter and runs that feature                                                    |
-| **cargo-deny**         | Licences, advisories, bans and sources for all three manifests                                               |
-| **Mutation testing**   | Pull requests only: mutants of the changed lines, in four shards; a surviving mutant fails                   |
+| Job                          | What it does                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Resolve Cargo.lock**       | `cargo generate-lockfile` once, for every other job but MCP                                                                                            |
+| **Lint**                     | `./ffm.py lint` (fmt, spelling, Markdown, complexity, duplication, config, Clippy, docs, architecture) and `self-test`                                 |
+| **Static & PowerShell Lint** | `.github/workflows/lint.yml`: `ruff`, `mypy`, `taplo`, ShellCheck, `yamllint`, `actionlint`, `zizmor`, `cargo-machete`, `gitleaks`, `PSScriptAnalyzer` |
+| **Tests & Coverage**         | `./ffm.py coverage`: requires 100% line coverage across all measured production Rust and Python code                                                   |
+| **BDD**                      | S3 unit tests plus `bdd` and `bdd_ru`, on Linux and Windows                                                                                            |
+| **Windows**                  | The whole root suite, keyboard scenarios through the real event loop included, then Clippy                                                             |
+| **MCP**                      | `cargo test --locked --all-features --no-fail-fast` in `mcp/` (coverage measured in the shared gate)                                                   |
+| **Colorer**                  | Builds the optional C++ highlighter and runs that feature                                                                                              |
+| **cargo-deny**               | Licences, advisories, bans and sources for all three manifests                                                                                         |
+| **Mutation testing**         | Pull requests only: mutants of the changed lines, in four shards; a surviving mutant fails                                                             |
 
 ---
 
@@ -578,7 +575,7 @@ A: Memory safety, zero-cost abstractions, and bragging rights at meetups. Also, 
 A: Fork it, branch it, code it, test it, PR it! Just make sure `cargo clippy` and `cargo test` are happy before submitting. A grumpy clippy is nobody's friend. 📎😠
 
 **Q: What's with the coverage threshold?**
-A: CI fails the root crate under 98% of the lines it measures, and the MCP crate under 75%. Host glue such as the real TTY startup is excluded from that measurement on purpose. The list, with the reason for each file, is in `scripts/coverage.py`. 👿
+A: CI requires **100% line coverage** across all measured production Rust and Python code via `./ffm.py coverage` (including the MCP crate, `colorer-sys`, and Python scripts — see `scripts/coverage.py`). Host glue such as raw TTY startup stays cleanly isolated so tests run deterministically without brittle mocks. 👿
 
 ---
 

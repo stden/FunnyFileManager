@@ -8,6 +8,8 @@ const REBOOT_REQUIRED: i32 = 3010;
 const WINGET_NO_UPGRADE_FOUND: i32 = -1_978_335_189;
 const WINGET_NO_APPLICABLE_INSTALLER: i32 = -1_978_335_216;
 const WINGET_REBOOT_REQUIRED: i32 = -1_978_335_167;
+const WINGET_REBOOT_TO_FINISH: i32 = -1_978_334_967;
+const WINGET_REBOOT_INITIATED: i32 = -1_978_334_965;
 
 #[derive(Debug, Clone, Copy)]
 pub enum PackageStep<'a> {
@@ -143,15 +145,26 @@ fn handle_step_outcome(
             *restart_required = true;
             Ok(())
         }
-        (
-            PackageStep::Manager { plan, .. },
-            StepExit::Code(REBOOT_REQUIRED | REBOOT_INITIATED | WINGET_REBOOT_REQUIRED),
-        ) if matches!(plan.manager, Manager::Chocolatey | Manager::Winget) => {
+        (PackageStep::Manager { plan, .. }, StepExit::Code(code))
+            if is_manager_reboot(plan.manager, code) =>
+        {
             *restart_required = true;
             Ok(())
         }
         _ => Err(io::Error::other(step_failure(step, outcome))),
     }
+}
+
+const fn is_manager_reboot(manager: Manager, code: i32) -> bool {
+    matches!(manager, Manager::Chocolatey | Manager::Winget)
+        && matches!(
+            code,
+            REBOOT_REQUIRED
+                | REBOOT_INITIATED
+                | WINGET_REBOOT_REQUIRED
+                | WINGET_REBOOT_TO_FINISH
+                | WINGET_REBOOT_INITIATED
+        )
 }
 
 fn step_failure(step: PackageStep<'_>, outcome: &StepOutcome) -> String {

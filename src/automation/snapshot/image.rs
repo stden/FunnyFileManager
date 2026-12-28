@@ -14,6 +14,14 @@ pub(super) fn viewer(overlay: &Overlay) -> Value {
             "pan".to_owned(),
             json!({"x":viewer.image_pan.0,"y":viewer.image_pan.1}),
         ));
+        if let Some(gallery) = &viewer.gallery {
+            let (path, number, count) = gallery.current();
+            let name = path.file_name().map(|name| name.to_string_lossy());
+            drop(fields.insert(
+                "gallery".to_owned(),
+                json!({"selected":name,"number":number,"count":count}),
+            ));
+        }
     }
     value
 }

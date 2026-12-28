@@ -32,11 +32,13 @@ class NativeApiTests(unittest.TestCase):
         kernel.CloseHandle.assert_called_once_with(42)
         kernel.GetExitCodeProcess.side_effect = None
         kernel.GetExitCodeProcess.return_value = 0
-        with patch.object(ctypes, "WinDLL", side_effect=[shell, kernel], create=True), \
-             patch.object(ctypes, "get_last_error", return_value=5, create=True), \
-             patch.object(ctypes, "WinError", side_effect=lambda error: OSError(str(error)), create=True):
-            with self.assertRaises(OSError):
-                module.elevate("C:/with spaces/choco.exe", module.UPGRADE_ARGUMENTS)
+        with (
+            patch.object(ctypes, "WinDLL", side_effect=[shell, kernel], create=True),
+            patch.object(ctypes, "get_last_error", return_value=5, create=True),
+            patch.object(ctypes, "WinError", side_effect=lambda error: OSError(str(error)), create=True),
+            self.assertRaises(OSError),
+        ):
+            module.elevate("C:/with spaces/choco.exe", module.UPGRADE_ARGUMENTS)
         self.assertEqual(kernel.CloseHandle.call_count, 2)
 
 

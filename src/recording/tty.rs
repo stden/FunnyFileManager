@@ -10,6 +10,7 @@
 //! descriptor.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 #[cfg(unix)]
@@ -88,6 +89,24 @@ pub(super) fn crossterm_reads_stdin() -> bool {
     *READS_STDIN.get_or_init(|| io::stdin().is_terminal())
 }
 
+/// Whether an event loop waits on the live terminal, and so can be woken.
+static LIVE: AtomicBool = AtomicBool::new(false);
+
+/// Let [`wake`] end the waits of this process's event loop.
+pub fn listen() {
+    LIVE.store(true, Ordering::Release);
+}
+
+/// Tell the event loop that background work finished, from any thread. On
+/// Windows crossterm owns the wait and has no way to end it early: the loop
+/// collects the work at its next turn, at most one poll later.
+pub fn wake() {
+    #[cfg(unix)]
+    if LIVE.load(Ordering::Acquire) {
+        resize::wake();
+    }
+}
+
 /// Windows tears its console's processes down with it and the console API has
 /// no equivalent spin, so nothing is owed: crossterm keeps the whole wait.
 #[cfg(not(unix))]
@@ -122,7 +141,14 @@ pub(super) const fn crossterm_wait(timeout: Duration) -> Duration {
 )]
 fn wait_for_fd(fd: std::os::fd::RawFd, timeout: Duration) -> io::Result<Duration> {
     let mut watched = [watch_input(fd), watch_input(resize::descriptor()?)];
-    let millis = i32::try_from(timeout.as_millis()).unwrap_or(i32::MAX);
+    // A look without a wait leaves the news for the wait that follows it.
+    let waits = !timeout.is_zero();
+    let mut woken = waits && resize::woken();
+    let millis = if woken {
+        0
+    } else {
+        i32::try_from(timeout.as_millis()).unwrap_or(i32::MAX)
+    };
     let started = std::time::Instant::now();
     // SAFETY: `watched` holds two initialized `pollfd`s and the count passed
     // is two; poll writes only their `revents` fields and reads no other user
@@ -132,6 +158,7 @@ fn wait_for_fd(fd: std::os::fd::RawFd, timeout: Duration) -> io::Result<Duration
     // Emptied even when the signal itself interrupted the poll, or the next
     // wait would wake for the same resize again.
     resize::drain()?;
+    woken |= waits && resize::woken();
     let [terminal, _resize] = watched;
     if ready < 0 {
         // Interrupted, or the kernel is out of resources. Nothing is known
@@ -141,7 +168,8 @@ fn wait_for_fd(fd: std::os::fd::RawFd, timeout: Duration) -> io::Result<Duration
     if lost(terminal.revents) {
         return Err(TerminalLost::error());
     }
-    Ok(unspent)
+    // Finished work is to be collected now; no time is owed for it.
+    Ok(if woken { Duration::ZERO } else { unspent })
 }
 
 /// A `poll(2)` request for input on `fd`.

@@ -11,6 +11,7 @@ use ratatui::layout::Size;
 use ratatui_image::protocol::Protocol;
 
 mod build;
+pub mod sheet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -147,6 +148,7 @@ fn work(shared: &Shared, results: &ResultSlot) {
         if publish_frame(shared, results, generation, key, protocol).is_break() {
             return;
         }
+        crate::recording::wake();
     }
 }
 

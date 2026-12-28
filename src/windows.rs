@@ -9,7 +9,7 @@ use std::io;
 #[cfg(windows)]
 mod console;
 #[cfg(any(test, windows))]
-mod event_xml;
+pub(crate) mod event_xml;
 #[cfg(any(test, windows))]
 mod perf_report;
 #[cfg(windows)]

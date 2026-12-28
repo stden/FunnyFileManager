@@ -15,6 +15,16 @@ from lint_steps import NOT_FOUND, ROOT, run, run_step
 # Crates besides the root one that the gate covers when their manifest exists.
 EXTRA_CRATES = ("mcp", "colorer-sys")
 TYPOS_MISSING = "typos is not installed — run: cargo install typos-cli --locked"
+RUFF_MISSING = "ruff is not installed — run: python -m pip install ruff"
+MYPY_MISSING = "mypy is not installed — run: python -m pip install mypy"
+MYPY_TARGETS = (
+    "ffm.py",
+    "install_mcp.py",
+    "create_desktop_shortcut.py",
+    "scripts/",
+    "src/ops/packages/elevated_upgrade.py",
+)
+RUSTDOC_ENV = {"RUSTDOCFLAGS": "-D warnings"}
 
 
 def python():
@@ -43,12 +53,27 @@ def format_markdown_files(check):
     run([python(), "scripts/format_markdown.py", *(["--check"] if check else [])])
 
 
+def require_tool(tool, message):
+    """Stop with 127 unless `tool` is on PATH."""
+    if not shell_path.find(tool, cwd=ROOT):
+        print(message, file=sys.stderr)
+        sys.exit(NOT_FOUND)
+
+
 def require_typos():
     """Stop with 127 unless typos is on PATH: a missing checker fails the gate
     instead of skipping it."""
-    if not shell_path.find("typos", cwd=ROOT):
-        print(TYPOS_MISSING, file=sys.stderr)
-        sys.exit(NOT_FOUND)
+    require_tool("typos", TYPOS_MISSING)
+
+
+def run_python():
+    """Run ruff and mypy over the repository Python scripts and modules."""
+    require_tool("ruff", RUFF_MISSING)
+    require_tool("mypy", MYPY_MISSING)
+    print("→ ruff check .")
+    run(["ruff", "check", "."])
+    print("→ mypy", *MYPY_TARGETS)
+    run(["mypy", *MYPY_TARGETS])
 
 
 # Misspellings in docs, comments, strings and identifiers; typos.toml holds the
@@ -89,6 +114,16 @@ def run_clippy_matrix():
             print(f"→ cargo clippy --all-targets -- -D warnings ({crate}/)")
             run(["cargo", "clippy", "--all-targets", "--", "-D", "warnings"], ROOT / crate)
     run_architecture()
+
+
+def run_doc():
+    """Check rustdoc across the root crate (all features) and every extra crate."""
+    print("→ cargo doc --no-deps --all-features")
+    run(["cargo", "doc", "--no-deps", "--all-features"], env=RUSTDOC_ENV)
+    for crate in EXTRA_CRATES:
+        if has_crate(crate):
+            print(f"→ cargo doc --no-deps ({crate}/)")
+            run(["cargo", "doc", "--no-deps"], ROOT / crate, env=RUSTDOC_ENV)
 
 
 def run_coverage():

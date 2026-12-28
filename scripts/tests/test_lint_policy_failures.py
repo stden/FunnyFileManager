@@ -50,31 +50,40 @@ class LintPolicyFailureTests(unittest.TestCase):
         expected = {"unsafe_block": {"unsafe_code"}}
         extra = diagnostic("unsafe_block", "unsafe_code") + "\n" + diagnostic("other", "clippy::unexpected")
         for result in (compiler_result(), compiler_result(1, extra)):
-            with self.subTest(status=result.returncode), patch.object(clippy.subprocess, "run", return_value=result):
-                with self.assertRaisesRegex(RuntimeError, "negative fixtures must fail with exactly their lints") as failed:
-                    clippy.check_negatives("tui", f"negative-{result.returncode}", expected, self.manifest)
-                self.assertIn("got []" if result.returncode == 0 else "other: unexpected", str(failed.exception))
+            with (
+                self.subTest(status=result.returncode),
+                patch.object(clippy.subprocess, "run", return_value=result),
+                self.assertRaisesRegex(RuntimeError, "negative fixtures must fail with exactly their lints") as failed,
+            ):
+                clippy.check_negatives("tui", f"negative-{result.returncode}", expected, self.manifest)
+            self.assertIn("got []" if result.returncode == 0 else "other: unexpected", str(failed.exception))
 
     def test_rejected_positive_fixture_reports_its_lints_and_compiler_error(self):
         result = compiler_result(1, diagnostic("checked_conversions", "clippy::unexpected"), "compiler failure")
-        with patch.object(clippy.subprocess, "run", return_value=result):
-            with self.assertRaisesRegex(RuntimeError, "positive fixtures must pass") as failed:
-                clippy.check_positives("tui", self.manifest)
+        with (
+            patch.object(clippy.subprocess, "run", return_value=result),
+            self.assertRaisesRegex(RuntimeError, "positive fixtures must pass") as failed,
+        ):
+            clippy.check_positives("tui", self.manifest)
         self.assertIn("checked_conversions", str(failed.exception))
         self.assertIn("clippy::unexpected", str(failed.exception))
         self.assertIn("compiler failure", str(failed.exception))
 
     def test_missing_mutation_anchor_is_reported_before_claiming_the_checker_passes(self):
         mutation = ("tui", "absent mutation anchor", "replacement", "expected violation")
-        with patch.object(policy, "MUTATIONS", [mutation]):
-            with self.assertRaisesRegex(RuntimeError, "fixture lacks the mutation anchor 'absent mutation anchor'"):
-                policy.check_checker()
+        with (
+            patch.object(policy, "MUTATIONS", [mutation]),
+            self.assertRaisesRegex(RuntimeError, "fixture lacks the mutation anchor 'absent mutation anchor'"),
+        ):
+            policy.check_checker()
 
     def test_mutation_expected_diagnostics_must_match_the_checker_exactly(self):
         crate, old, new, _expected = policy.MUTATIONS[0]
-        with patch.object(policy, "MUTATIONS", [(crate, old, new, "wrong expected message")]):
-            with self.assertRaisesRegex(RuntimeError, "expected wrong expected message") as failed:
-                policy.check_checker()
+        with (
+            patch.object(policy, "MUTATIONS", [(crate, old, new, "wrong expected message")]),
+            self.assertRaisesRegex(RuntimeError, "expected wrong expected message") as failed,
+        ):
+            policy.check_checker()
         self.assertIn("got", str(failed.exception))
 
     def test_manifest_drift_names_the_changed_required_lint(self):
@@ -96,8 +105,25 @@ class LintPolicyFailureTests(unittest.TestCase):
         ]
         self.assertEqual(dict(clippy.codes_by_fixture("\n".join(messages))), {"unsafe_block": {"unsafe_code"}})
 
+    def test_rejected_positive_rustdoc_fixture_reports_its_lints_and_error(self):
+        results = [
+            compiler_result(),
+            compiler_result(1, diagnostic("checked_conversions", "rustdoc::bare_urls"), "rustdoc failure"),
+        ]
+        with (
+            patch.object(clippy.subprocess, "run", side_effect=results),
+            self.assertRaisesRegex(RuntimeError, "positive fixtures must pass") as failed,
+        ):
+            clippy.check_positives("tui", self.manifest)
+        self.assertIn("checked_conversions", str(failed.exception))
+        self.assertIn("rustdoc::bare_urls", str(failed.exception))
+        self.assertIn("rustdoc failure", str(failed.exception))
+
     def test_main_validates_each_manifest_and_checks_generated_compiler_fixtures(self):
-        def compile_fixtures(_command, **options):
+        commands = []
+
+        def compile_fixtures(command, **options):
+            commands.append((command, options["env"]))
             directory = Path(options["cwd"])
             if directory.name == "positive":
                 return compiler_result()
@@ -108,16 +134,25 @@ class LintPolicyFailureTests(unittest.TestCase):
         output = io.StringIO()
         with patch.object(clippy.subprocess, "run", side_effect=compile_fixtures) as execute, redirect_stdout(output):
             policy.main()
-        self.assertEqual(execute.call_count, sum(len(kinds) + 1 for kinds in policy.NEGATIVES.values()))
+        self.assertEqual(execute.call_count, sum(len(kinds) + 2 for kinds in policy.NEGATIVES.values()))
         self.assertIn("judges", output.getvalue())
         self.assertIn("manifests match the lint policy", output.getvalue())
-        self.assertTrue((self.output / "tui/negative/clippy.jsonl").is_file())
+        self.assertTrue((self.output / "tui/rustdoc/rustdoc.jsonl").is_file())
+        self.assertTrue((self.output / "tui/positive/rustdoc.jsonl").is_file())
+        for command, env in commands:
+            if command[:2] == ["cargo", "doc"]:
+                self.assertEqual(env.get("RUSTDOCFLAGS"), "-D warnings")
+            else:
+                self.assertNotIn("RUSTDOCFLAGS", env)
 
     def test_cli_manifest_read_failure_exits_one_without_a_traceback(self):
         output = io.StringIO()
-        with patch.object(Path, "read_text", side_effect=OSError("unreadable manifest")), redirect_stderr(output):
-            with self.assertRaises(SystemExit) as stopped:
-                runpy.run_path(str(ROOT / "scripts/test_lint_policy.py"), run_name="__main__")
+        with (
+            patch.object(Path, "read_text", side_effect=OSError("unreadable manifest")),
+            redirect_stderr(output),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            runpy.run_path(str(ROOT / "scripts/test_lint_policy.py"), run_name="__main__")
         self.assertEqual(stopped.exception.code, 1)
         self.assertEqual(output.getvalue(), "Lint policy self-test failed: unreadable manifest\n")
 

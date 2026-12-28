@@ -90,70 +90,84 @@ fn local_chmod_succeeds_on_regular_files_across_platforms() {
     .expect("chmod");
 }
 
-struct FailingRemoteOps {
-    is_dir: bool,
-}
+struct RejectBucketRemove;
 
-impl crate::remote::RemoteFs for FailingRemoteOps {
+impl crate::remote::RemoteFs for RejectBucketRemove {
     fn list(&mut self, _dir: &RemotePath) -> Result<Vec<crate::models::DirEntry>, RemoteError> {
-        Err(RemoteError::Failed("list failed"))
-    }
-
-    fn stat(&mut self, _path: &RemotePath) -> Result<RemoteMetadata, RemoteError> {
-        Ok(RemoteMetadata {
-            kind: if self.is_dir {
-                crate::models::EntryKind::Directory
-            } else {
-                crate::models::EntryKind::File
-            },
-            size: crate::models::FileSize::from_bytes(0),
-            modified: crate::models::Modified::new(std::time::UNIX_EPOCH),
-            mode: None,
-        })
-    }
-
-    fn mkdir(&mut self, _path: &RemotePath) -> Result<(), RemoteError> {
-        Err(RemoteError::Failed("mkdir failed"))
+        panic!("list must not run before validate_remove rejects a bucket");
     }
 
     fn remove_file(&mut self, _path: &RemotePath) -> Result<(), RemoteError> {
-        Err(RemoteError::Failed("remove_file failed"))
+        panic!("remove_file must not run when validate_remove rejects");
     }
 
-    fn rmdir(&mut self, _path: &RemotePath) -> Result<(), RemoteError> {
-        Err(RemoteError::Failed("rmdir failed"))
+    fn validate_remove(&mut self, path: &RemotePath) -> Result<(), RemoteError> {
+        if path.as_str() == "/alpha" {
+            return Err(RemoteError::Unsupported("removing an S3 bucket"));
+        }
+        Ok(())
     }
 }
 
 #[test]
-fn remove_and_transfer_reject_root_and_missing_local_paths() {
-    let temp = tempfile::TempDir::new().expect("temp");
+fn remove_calls_validate_remove_before_walking_children() {
+    let link = RemoteLink::new(Box::new(RejectBucketRemove));
+    let bucket = FileLocation::Remote {
+        link,
+        path: RemotePath::parse("/alpha").expect("bucket path"),
+    };
     assert!(matches!(
-        remove(&remote()),
-        Err(RemoteError::InvalidInput(_))
+        remove(&bucket),
+        Err(RemoteError::Unsupported("removing an S3 bucket"))
     ));
-    let missing = FileLocation::Local(temp.path().join("missing"));
-    assert!(remove(&missing).is_err());
-    assert!(transfer(&missing, &remote(), false).is_err());
+}
+
+struct FailingChmodTarget;
+
+impl crate::remote::RemoteFs for FailingChmodTarget {
+    fn list(&mut self, _dir: &RemotePath) -> Result<Vec<crate::models::DirEntry>, RemoteError> {
+        Ok(Vec::new())
+    }
+
+    fn upload(
+        &mut self,
+        _path: &RemotePath,
+        input: &mut dyn std::io::Read,
+        _mode: crate::remote::WriteMode,
+    ) -> Result<u64, RemoteError> {
+        let mut sink = Vec::new();
+        input.read_to_end(&mut sink)?;
+        Ok(u64::try_from(sink.len()).unwrap_or(u64::MAX))
+    }
+
+    fn chmod(
+        &mut self,
+        _path: &RemotePath,
+        _mode: crate::remote::UnixMode,
+    ) -> Result<(), RemoteError> {
+        Err(RemoteError::Failed("chmod denied"))
+    }
 }
 
 #[test]
-fn transfer_and_remove_propagate_remote_fs_errors() {
-    let temp = tempfile::TempDir::new().expect("temp");
-    let local_dir = temp.path().join("dir");
-    fs::create_dir(&local_dir).expect("mkdir");
-    let fail_dir_loc = FileLocation::Remote {
-        link: RemoteLink::new(Box::new(FailingRemoteOps { is_dir: true })),
-        path: RemotePath::root().join("x").expect("path"),
-    };
-    assert!(transfer(&FileLocation::Local(local_dir), &fail_dir_loc, false).is_err());
-    let out = FileLocation::Local(temp.path().join("out"));
-    assert!(transfer(&fail_dir_loc, &out, false).is_err());
-    assert!(remove(&fail_dir_loc).is_err());
-
-    let fail_file_loc = FileLocation::Remote {
-        link: RemoteLink::new(Box::new(FailingRemoteOps { is_dir: false })),
-        path: RemotePath::root().join("f").expect("path"),
-    };
-    assert!(remove(&fail_file_loc).is_err());
+fn real_remote_chmod_errors_still_propagate_during_transfer() {
+    let temp = tempfile::TempDir::new().expect("tempdir");
+    let local_src = temp.path().join("seed.txt");
+    fs::write(&local_src, b"ok").expect("seed");
+    let src_host = remote();
+    let src_file = src_host.child("mode.txt").expect("src child");
+    transfer(&FileLocation::Local(local_src), &src_file, false).expect("seed");
+    chmod(&src_file, crate::remote::UnixMode::from_mode(0o644)).expect("mode");
+    let dst_file = FileLocation::Remote {
+        link: RemoteLink::new(Box::new(FailingChmodTarget)),
+        path: RemotePath::root(),
+    }
+    .child("mode.txt")
+    .expect("dst");
+    assert_eq!(
+        transfer(&src_file, &dst_file, false),
+        Err(RemoteError::Failed("chmod denied"))
+    );
 }
+
+mod edge_cases;

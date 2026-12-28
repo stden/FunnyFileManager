@@ -105,6 +105,8 @@ const EXTRA_OPENS: &[(MenuCommand, MenuOpener)] = &[
     (MenuCommand::JiraIssues, super::jira::open),
     (MenuCommand::McpServices, super::mcp_remote::open),
     (MenuCommand::AiAssistant, super::ai::open),
+    (MenuCommand::HolidayEffects, super::holiday::open),
+    (MenuCommand::WindowsFoss, super::win_foss::open),
 ];
 
 fn execute_extra(app: &mut App, command: MenuCommand) -> io::Result<()> {

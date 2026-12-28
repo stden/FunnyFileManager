@@ -134,4 +134,16 @@ MUTATIONS = (
         "",
         None,
     ),
+    (
+        "tui",
+        '[lints.rustdoc]\nall = { level = "warn", priority = -1 }\n',
+        "[lints.rustdoc]\n",
+        'tui: [lints.rustdoc] all is missing; the policy requires { level = "warn", priority = -1 }',
+    ),
+    (
+        "mcp",
+        "[lints.rustdoc]\n",
+        '[lints.rustdoc]\nbare_urls = "allow"\n',
+        "mcp: [lints.rustdoc] bare_urls is not part of the lint policy",
+    ),
 )

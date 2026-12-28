@@ -138,10 +138,14 @@ fn a_readonly_file_in_moved_source_is_removed() {
     fs::create_dir_all(&source).expect("test setup");
     let ro = source.join("ro.txt");
     fs::write(&ro, b"ro").expect("test setup");
+    let ro_dir = source.join("ro_dir");
+    fs::create_dir(&ro_dir).expect("ro_dir");
     crate::utils::copy_dir_all(&source, &copy).expect("test setup");
-    let mut perms = fs::metadata(&ro).expect("meta").permissions();
-    perms.set_readonly(true);
-    fs::set_permissions(&ro, perms).expect("set readonly");
+    for p in [&ro, &ro_dir] {
+        let mut perms = fs::metadata(p).expect("meta").permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(p, perms).expect("set readonly");
+    }
 
     remove_moved(&source, &copy).expect("read-only moved source removed");
     assert!(!source.exists());

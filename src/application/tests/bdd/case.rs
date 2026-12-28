@@ -135,18 +135,18 @@ impl Case {
     }
 
     pub fn batch(&mut self) {
+        self.batch_with_wsl(Arc::new(crate::wsl::SystemWslBackend));
+    }
+
+    pub fn batch_with_wsl(&mut self, backend: Arc<dyn crate::wsl::WslBackend>) {
         let before = self.screen.draws();
         self.batch_events = self.queued.len();
         let input = Queue {
             events: std::mem::take(&mut self.queued),
             screen: self.screen.clone(),
         };
-        let result = crate::application::run_loop(
-            &mut self.terminal,
-            &mut self.app,
-            input,
-            Arc::new(crate::wsl::SystemWslBackend),
-        );
+        let result =
+            crate::application::run_loop(&mut self.terminal, &mut self.app, input, backend);
         assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
         self.batch_frames = self.screen.draws() - before;
     }

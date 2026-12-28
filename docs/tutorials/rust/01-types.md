@@ -1,106 +1,395 @@
-<!-- Purpose: Обучает моделированию состояний через enum и проверяемые newtypes. -->
-# 1. Типы, которые предотвращают ошибки
+<!-- Purpose: Глава 1 — моделирование состояний, newtypes, секреты и видимость в TokenUsagePanel. -->
 
-У файлового менеджера много состояний: открыта панель, запрашивается пароль,
-выполняется загрузка, показана ошибка. Если каждое состояние обозначить отдельным
-флагом, код сможет одновременно объявить загрузку завершённой и продолжающейся.
-Компилятор не увидит противоречия: оба флага имеют допустимый тип `bool`.
+[← К оглавлению](README.md) | [Глава 2 →](02-ownership-errors.md)
 
-## Enum хранит только допустимую форму состояния
+# Глава 1. Типы, инварианты и видимость
 
-```rust
-enum TransferState {
-    Queued,
-    Running { copied: Bytes },
-    Finished { copied: Bytes },
-    Failed(TransferError),
-}
+## 1. Симптом
 
-#[derive(Clone, Copy)]
-struct Bytes(u64);
+Типичная первая версия панели статистики в терминале выглядит примерно так:
 
-enum TransferError {
-    PermissionDenied,
-    ConnectionLost,
+```rust,ignore
+struct TokenUsagePanel {
+    is_loading: bool,
+    error_message: Option<String>,
+    prompt_tokens: Option<u64>,
+    provider: String,
+    api_key: String,
 }
 ```
 
-У завершённой передачи есть количество скопированных байтов, а у ошибки — причина.
-Состояние `Failed` без ошибки создать нельзя. Для показа результата используйте
-исчерпывающий `match`:
+У этой структуры сразу четыре скрытых дефекта:
 
-```rust
-fn label(state: &TransferState) -> &'static str {
-    match state {
-        TransferState::Queued => "Queued",
-        TransferState::Running { .. } => "Running",
-        TransferState::Finished { .. } => "Finished",
-        TransferState::Failed(_) => "Failed",
-    }
-}
+1. **Невозможные комбинации.** Три булевых/опциональных поля допускают состояние,
+   где панель одновременно «загружается», «упала с ошибкой» и «показывает ответ».
+   Каждому обработчику приходится гадать, какое поле главнее.
+2. **Примитивная одержимость.** `provider: String` спокойно хранит пустую строку,
+   а `u64` для токенов легко сложить с `u64` для таймаута в секундах.
+3. **Тихая потеря при приведении `as`.** Перевод `usize as u16` отбрасывает старшие
+   биты без ошибки, а переполнение `+` в release-сборке тихо заворачивается.
+4. **Автоматический `#[derive(Debug)]` печатает секрет.** Любой `{:?}` при отладке
+   выльет `api_key` в лог или терминал.
+
+## 2. Наглядно: Было → Стало
+
+Вместо набора флагов панель `TokenUsagePanel` имеет ровно четыре взаимоисключающих
+состояния:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Hidden
+    Hidden --> Loading: RequestStarted
+    Loading --> Ready: UsageLoaded
+    Loading --> Failed: RequestFailed
+    Ready --> Loading: RefreshRequested
+    Failed --> Loading: RefreshRequested
+    Loading --> Hidden: Dismissed
+    Ready --> Hidden: Dismissed
+    Failed --> Hidden: Dismissed
 ```
 
-После добавления варианта компилятор укажет места, которые требуют решения.
-Общий `_ =>` скроет часть этой помощи. В FFM примером служит
-[Overlay](../../../src/models/overlay.rs): один вариант определяет активное окно.
+| Проблема               | ❌ Было                                                            | ✅ Стало                                                             | Что выигрываем                                        |
+| ---------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------- |
+| Состояния панели       | `is_loading: bool`, `error: Option<String>`, `data: Option<Usage>` | `enum UsageState` с ветками `Hidden`, `Loading`, `Ready`, `Failed`   | Невозможные комбинации не компилируются               |
+| Независимые настройки  | Один `enum` на все сочетания сортировки и фильтра                  | Отдельные поля `sort` и `filter` в структуре                         | Нет комбинаторного взрыва вариантов                   |
+| Числа разного смысла   | Обычный `u64` для токенов, секунд и байт                           | Newtype `Tokens(u64)` с `checked_add`                                | Нельзя перепутать единицы и тихо переполнить счётчик  |
+| Строки и секреты       | Публичные `String` + `#[derive(Debug)]`                            | Приватное поле + `TryFrom<&str>`, ручной `fmt::Debug` с `[REDACTED]` | Невалидный идентификатор не создать, секрет не утечёт |
+| Сужение типов          | `len as u16`                                                       | `u16::try_from(len)`                                                 | Переполнение обрабатывается явно как `Result`         |
+| Отсутствие против сбоя | `Option` или `Result` наугад                                       | `Option<T>` — штатно нет; `Result<T, E>` — операция сломалась        | Вызывающий код видит разницу в типе возврата          |
 
-Enum не обязан объединять независимые измерения. Вид панелей и наличие диалога
-могут меняться независимо; их разумно хранить раздельно.
+## 3. Шаг проекта: доменная модель `TokenUsagePanel`
 
-## Newtype отделяет смысл от представления
+Соберём модуль `domain` для `TokenUsagePanel`. Обратите внимание на две границы:
 
-Параметры `from: u64, to: u64` легко перепутать с размерами или идентификаторами.
-Обёртка `struct Bytes(u64)` создаёт отдельный тип без отдельного выделения памяти.
-В отличие от `type Bytes = u64`, она запрещает неявную подстановку другого числа.
-
-Для ограниченного значения закройте поле и проверяйте его в конструкторе:
+- `ProviderId` и `ApiKey` прячут внутреннюю строку в приватном поле. Создать
+  их в обход проверки `TryFrom` извне модуля не получится.
+- `ApiKey` намеренно **не реализует `Display`**, а его `fmt::Debug` всегда печатает
+  `ApiKey([REDACTED])`.
 
 ```rust
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ServerPort(u16);
+mod domain {
+    use std::fmt;
 
-#[derive(Debug, PartialEq, Eq)]
-enum PortError {
-    Zero,
-}
+    #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+    pub struct Tokens(u64);
 
-impl TryFrom<u16> for ServerPort {
-    type Error = PortError;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        if value == 0 {
-            return Err(PortError::Zero);
+    impl Tokens {
+        pub const fn new(raw: u64) -> Self {
+            Self(raw)
         }
-        Ok(Self(value))
+
+        pub const fn get(self) -> u64 {
+            self.0
+        }
+
+        pub fn checked_add(self, rhs: Self) -> Option<Self> {
+            self.0.checked_add(rhs.0).map(Self)
+        }
+
+        pub fn checked_sub(self, rhs: Self) -> Option<Self> {
+            self.0.checked_sub(rhs.0).map(Self)
+        }
     }
+
+    #[derive(Clone, PartialEq, Eq, Debug)]
+    pub struct ProviderId(String);
+
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum DomainError {
+        EmptyValue,
+        TooLong,
+    }
+
+    impl TryFrom<&str> for ProviderId {
+        type Error = DomainError;
+
+        fn try_from(raw: &str) -> Result<Self, Self::Error> {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(DomainError::EmptyValue);
+            }
+            if trimmed.len() > 32 {
+                return Err(DomainError::TooLong);
+            }
+            Ok(Self(trimmed.to_owned()))
+        }
+    }
+
+    impl ProviderId {
+        pub fn as_str(&self) -> &str {
+            &self.0
+        }
+    }
+
+    #[derive(Clone, PartialEq, Eq)]
+    pub struct ApiKey(String);
+
+    impl TryFrom<&str> for ApiKey {
+        type Error = DomainError;
+
+        fn try_from(raw: &str) -> Result<Self, Self::Error> {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(DomainError::EmptyValue);
+            }
+            Ok(Self(trimmed.to_owned()))
+        }
+    }
+
+    impl fmt::Debug for ApiKey {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("ApiKey([REDACTED])")
+        }
+    }
+
+    #[derive(Clone, PartialEq, Eq, Debug)]
+    pub struct UsageSummary {
+        pub provider: ProviderId,
+        pub prompt: Tokens,
+        pub completion: Tokens,
+    }
+
+    impl UsageSummary {
+        pub fn total(&self) -> Option<Tokens> {
+            self.prompt.checked_add(self.completion)
+        }
+    }
+
+    #[derive(Clone, PartialEq, Eq, Debug)]
+    pub enum UsageState {
+        Hidden,
+        Loading(ProviderId),
+        Ready(UsageSummary),
+        Failed {
+            provider: ProviderId,
+            message: String,
+        },
+    }
+
+    impl UsageState {
+        pub fn status_line(&self) -> String {
+            match self {
+                Self::Hidden => String::from("Панель скрыта"),
+                Self::Loading(provider) => {
+                    format!("Загрузка: {}", provider.as_str())
+                }
+                Self::Ready(summary) => match summary.total() {
+                    Some(total) => format!(
+                        "{}: {} токенов",
+                        summary.provider.as_str(),
+                        total.get()
+                    ),
+                    None => format!(
+                        "{}: переполнение счётчика",
+                        summary.provider.as_str()
+                    ),
+                },
+                Self::Failed { provider, message } => {
+                    format!("{}: ошибка ({message})", provider.as_str())
+                }
+            }
+        }
+    }
+}
+
+use domain::{ApiKey, DomainError, ProviderId, Tokens, UsageState, UsageSummary};
+
+fn main() {
+    assert_eq!(ProviderId::try_from("   "), Err(DomainError::EmptyValue));
+    let provider = ProviderId::try_from("openai").expect("valid provider");
+    let key = ApiKey::try_from("sk-live-secret-123").expect("non-empty key");
+
+    let debug_line = format!("{key:?}");
+    assert_eq!(debug_line, "ApiKey([REDACTED])");
+    assert!(!debug_line.contains("sk-live"));
+
+    let loading = UsageState::Loading(provider.clone());
+    assert_eq!(loading.status_line(), "Загрузка: openai");
+
+    let ready = UsageState::Ready(UsageSummary {
+        provider,
+        prompt: Tokens::new(120),
+        completion: Tokens::new(45),
+    });
+    assert_eq!(ready.status_line(), "openai: 165 токенов");
+
+    let overflow = Tokens::new(u64::MAX).checked_add(Tokens::new(1));
+    assert_eq!(overflow, None);
 }
 ```
 
-Код внутри домена теперь принимает `ServerPort`, а не повторяет проверку нуля.
-В FFM изучите [типы сессии](../../../src/values/session.rs) и
-[UnixMode](../../../src/remote/metadata.rs). Проверка нужна и при чтении YAML:
-производный `Deserialize` с открытым внутренним полем может обойти конструктор.
-Используйте `#[serde(try_from = "String")]` или собственную десериализацию.
+Благодаря приватному полю `ProviderId(String)` компилятор запрещает обойти
+проверку за пределами модуля `domain`:
 
-## Option и Result выражают разные ситуации
+```rust,compile_fail
+mod domain {
+    pub struct ProviderId(String);
+}
 
-`Option<Session>` означает, что сохранённого подключения может не быть.
-`Result<Session, Error>` означает, что операция может завершиться ошибкой.
-Отсутствующий профиль и недоступный файл конфигурации требуют разных действий.
-Не превращайте оба случая в пустой список через `unwrap_or_default()`.
+fn main() {
+    let _broken = domain::ProviderId(String::new());
+}
+```
 
-## Не все derive безопасны
+Два важных нюанса дизайна:
 
-Для обычного идентификатора полезны `Clone`, `Debug`, `Eq` и `Hash`.
-Для пароля `Debug` может раскрыть секрет, `Serialize` — записать его на диск,
-а лишний `Clone` увеличивает число копий. Выбирайте каждый derive по смыслу.
-Секрет и ссылка на переменную окружения с секретом — разные доменные типы.
+- **Не скрещивайте независимые оси в один `enum`.** Если у окна статистики
+  независимо выбираются сортировка и фильтр по дате, держите два отдельных
+  поля `sort: SortOrder` и `window: TimeWindow`, а не `enum SortAndWindow` с
+  квадратом комбинаций.
+- **Валидация при десериализации.** В рабочем коде поверх `TryFrom<&str>`
+  удобно подключить `#[serde(try_from = "String")]`, чтобы битые конфиги
+  отсекались сразу на границе чтения:
 
-## Упражнение
+```rust,ignore
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(try_from = "String")]
+pub(crate) struct ProviderId(String);
+```
 
-Спроектируйте `ConnectionState`: отключено, подключается, подключено, ошибка.
-Только подключённое состояние должно хранить транспорт. Отдельно создайте
-проверяемый тип имени сервера. Напишите тесты на пустое имя и управляющие символы.
+## 4. Как это устроено в FFM и каких линтеров ждать
 
-Критерий: получить транспорт из отключённого состояния невозможно без явной
-обработки варианта, а недопустимое имя не проходит конструктор.
+- **Оверлеи и диалоги:** [src/models/overlay.rs](../../../src/models/overlay.rs)
+  моделирует все активные окна единым `enum Overlay`, чтобы два диалога не могли
+  открыться одновременно.
+- **Состояние расхода токенов:** [src/models/token_usage.rs](../../../src/models/token_usage.rs)
+  держит типизированные значения провайдеров и счётчики токенов.
+- **Идентификаторы и значения:** [src/models/bookmarks.rs](../../../src/models/bookmarks.rs)
+  и [src/values/session.rs](../../../src/values/session.rs) используют newtypes
+  и проверяемые преобразования.
+- **Состояния удалённых данных:** [src/remote/metadata.rs](../../../src/remote/metadata.rs)
+  явно разделяет ожидание, успех и сбой без флагов `is_loading`.
+
+Линтеры из [scripts/lint_policy.py](../../../scripts/lint_policy.py), которые
+страхуют правила этой главы:
+
+- `clippy::struct_excessive_bools` — ругается на 3+ `bool` в одной структуре;
+- `clippy::as_conversions` и `clippy::cast_possible_truncation` — не дают
+  незаметно обрезать числа через `as`;
+- `clippy::indexing_slicing` — запрещает `slice[i]`, требуя безопасного `.get(...)`;
+- `clippy::use_debug` — отлавливает случайную печать `{:?}` в продакшен-коде.
+
+## 5. Практика с самопроверкой
+
+Добавьте в доменную модель новый тип `QuotaLimit(u64)` и метод
+`UsageState::remaining_quota(&self, limit: QuotaLimit) -> Option<Tokens>`.
+
+Требования:
+
+1. Если состояние не `UsageState::Ready`, вернуть `None`.
+2. Вычислить общую сумму токенов через `checked_add`.
+3. Вычесть сумму из `limit` через `checked_sub`: при превышении квоты
+   метод должен вернуть `None`, а не запаниковать и не уйти в переполнение.
+
+Стартовый каркас (проверьте компиляцию через `rustdoc --edition 2021 --test`):
+
+```rust,no_run
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Tokens(u64);
+
+impl Tokens {
+    pub const fn new(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    pub fn checked_add(self, rhs: Self) -> Option<Self> {
+        self.0.checked_add(rhs.0).map(Self)
+    }
+
+    pub fn checked_sub(self, rhs: Self) -> Option<Self> {
+        self.0.checked_sub(rhs.0).map(Self)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct QuotaLimit(u64);
+
+impl QuotaLimit {
+    pub const fn new(raw: u64) -> Self {
+        Self(raw)
+    }
+}
+
+pub enum UsageState {
+    Hidden,
+    Ready { prompt: Tokens, completion: Tokens },
+}
+
+impl UsageState {
+    #[allow(unused_variables)]
+    pub fn remaining_quota(&self, limit: QuotaLimit) -> Option<Tokens> {
+        todo!("верните оставшуюся квоту только для Ready и без переполнения")
+    }
+}
+
+fn main() {}
+```
+
+<details>
+<summary>Показать эталонное решение (проверяется через rustdoc)</summary>
+
+```rust
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Tokens(u64);
+
+impl Tokens {
+    pub const fn new(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    pub fn checked_add(self, rhs: Self) -> Option<Self> {
+        self.0.checked_add(rhs.0).map(Self)
+    }
+
+    pub fn checked_sub(self, rhs: Self) -> Option<Self> {
+        self.0.checked_sub(rhs.0).map(Self)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct QuotaLimit(u64);
+
+impl QuotaLimit {
+    pub const fn new(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    pub const fn as_tokens(self) -> Tokens {
+        Tokens::new(self.0)
+    }
+}
+
+pub enum UsageState {
+    Hidden,
+    Ready { prompt: Tokens, completion: Tokens },
+}
+
+impl UsageState {
+    pub fn remaining_quota(&self, limit: QuotaLimit) -> Option<Tokens> {
+        let Self::Ready { prompt, completion } = *self else {
+            return None;
+        };
+        let spent = prompt.checked_add(completion)?;
+        limit.as_tokens().checked_sub(spent)
+    }
+}
+
+fn main() {
+    let limit = QuotaLimit::new(1_000);
+    assert_eq!(UsageState::Hidden.remaining_quota(limit), None);
+
+    let within = UsageState::Ready {
+        prompt: Tokens::new(600),
+        completion: Tokens::new(150),
+    };
+    assert_eq!(within.remaining_quota(limit), Some(Tokens::new(250)));
+
+    let exceeded = UsageState::Ready {
+        prompt: Tokens::new(900),
+        completion: Tokens::new(200),
+    };
+    assert_eq!(exceeded.remaining_quota(limit), None);
+}
+```
+
+</details>

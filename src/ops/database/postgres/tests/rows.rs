@@ -102,3 +102,82 @@ fn a_table_that_is_missing_is_a_driver_error() {
     };
     assert!(text.starts_with("db error"), "{text}");
 }
+
+#[test]
+fn empty_column_table_returns_empty_page_without_invalid_select() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("addr").port();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            drop(serve_zero_column(&mut stream));
+        }
+    });
+    let endpoint = crate::models::database::PostgresEndpoint {
+        host: "127.0.0.1".to_owned(),
+        port,
+        database: "postgres".to_owned(),
+        user: "postgres".to_owned(),
+        password_env: None,
+        sslmode: crate::models::database::PgSslMode::Disable,
+    };
+    let mut client = super::super::connect(&endpoint, None).expect("connect");
+    let page = rows(&mut client, &table_ref("public", "zero"), 0).expect("zero-col page");
+    assert_eq!(page.columns, Vec::<String>::new());
+    assert_eq!(page.rows, Vec::<Vec<String>>::new());
+    assert_eq!(page.end, PageEnd::Last);
+}
+
+fn serve_zero_column(stream: &mut std::net::TcpStream) -> std::io::Result<()> {
+    use std::io::Read as _;
+    let mut len_buf = [0_u8; 4];
+    stream.read_exact(&mut len_buf)?;
+    let startup_len = usize::try_from(i32::from_be_bytes(len_buf) - 4).unwrap_or(0);
+    stream.read_exact(&mut vec![0_u8; startup_len])?;
+    pg_frame(stream, b'R', &0_i32.to_be_bytes())?;
+    pg_frame(stream, b'K', &[0_u8; 8])?;
+    pg_frame(stream, b'Z', b"I")?;
+    while let Ok(tag) = {
+        let mut t = [0_u8; 1];
+        stream.read_exact(&mut t).map(|()| t)
+    } {
+        if tag[0] == b'X' {
+            break;
+        }
+        stream.read_exact(&mut len_buf)?;
+        let n = usize::try_from(i32::from_be_bytes(len_buf) - 4).unwrap_or(0);
+        let mut body = vec![0_u8; n];
+        stream.read_exact(&mut body)?;
+        reply_zero_column(stream, tag[0], &body)?;
+    }
+    Ok(())
+}
+
+fn reply_zero_column(
+    stream: &mut std::net::TcpStream,
+    tag: u8,
+    body: &[u8],
+) -> std::io::Result<()> {
+    match tag {
+        b'Q' if body.starts_with(b"SET SESSION") => {
+            pg_frame(stream, b'C', b"SET\0")?;
+            pg_frame(stream, b'Z', b"I")
+        }
+        b'Q' => pg_frame(stream, b'E', b"SERROR\0MSELECT  FROM invalid\0\0"),
+        b'P' => pg_frame(stream, b'1', &[]),
+        b'D' => {
+            pg_frame(stream, b't', &0_i16.to_be_bytes())?;
+            pg_frame(stream, b'T', &0_i16.to_be_bytes())
+        }
+        b'S' => pg_frame(stream, b'Z', b"I"),
+        _ => Ok(()),
+    }
+}
+
+fn pg_frame(stream: &mut std::net::TcpStream, tag: u8, payload: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let len = i32::try_from(payload.len() + 4).unwrap_or(4);
+    stream.write_all(&[tag])?;
+    stream.write_all(&len.to_be_bytes())?;
+    stream.write_all(payload)?;
+    stream.flush()
+}

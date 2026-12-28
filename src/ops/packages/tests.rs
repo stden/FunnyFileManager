@@ -66,7 +66,10 @@ fn dialog_defaults_to_cancel_and_only_an_explicit_choice_queues_updates() {
 fn absent_managers_and_process_failures_have_visible_outcomes() {
     let (_temp, mut app, plan) = fixture();
     open_with(&mut app, vec![]);
+    #[cfg(not(windows))]
     assert!(app.status_text().contains("No supported package manager"));
+    #[cfg(windows)]
+    app.close_overlay();
     app.package_update = Some(plan.into());
     let mut terminal = Terminal::new(WritableTestBackend::new(80, 24)).expect("terminal");
     run_with(&mut terminal, &mut app, &mut NoopTerminalOps, |_, _| {
@@ -98,7 +101,11 @@ fn native_command_construction_does_not_execute_the_manager() {
             .count()
             > 0
     );
-    let win_cmd = windows_update_command();
+    let win_cmd = windows_update_command().expect("powershell");
+    #[cfg(windows)]
+    assert!(std::path::Path::new(win_cmd.get_program())
+        .ends_with(r"WindowsPowerShell\v1.0\powershell.exe"));
+    #[cfg(not(windows))]
     assert_eq!(win_cmd.get_program(), "powershell.exe");
     assert!(win_cmd
         .get_args()
@@ -186,10 +193,4 @@ fn a_failed_step_keeps_its_reason_in_the_status_and_the_transcript() {
         transcript.iter().any(|line| line == reason),
         "{transcript:?}"
     );
-}
-
-#[test]
-fn apt_cache_cleanup_offers_no_command() {
-    let (_temp, _app, plan) = fixture();
-    assert_eq!(PackageJob::ClearCaches(vec![plan]).description(), "");
 }

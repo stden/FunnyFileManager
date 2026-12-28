@@ -22,6 +22,12 @@ RUST_GUARDS = (
     "unit_bindings",
     "keyword_idents_2024",
     "non_ascii_idents",
+    "ambiguous_negative_literals",
+    "closure_returning_async_block",
+    "impl_trait_redundant_captures",
+    "ffi_unwind_calls",
+    "missing_abi",
+    "noop_method_call",
 )
 # Rust lints for code that hides what it does:
 RUST_IDIOMS = (
@@ -82,6 +88,21 @@ GUARDS = (
     "unnecessary_self_imports",
     "redundant_type_annotations",
     "deref_by_slicing",
+    "format_push_string",
+    "mixed_read_write_in_expression",
+    "fn_to_numeric_cast_any",
+    "empty_structs_with_brackets",
+    "unneeded_field_pattern",
+    "pathbuf_init_then_push",
+    "string_lit_chars_any",
+    "non_zero_suggestions",
+    "map_with_unused_argument_over_ranges",
+    "as_underscore",
+    "as_pointer_underscore",
+    "cloned_ref_to_slice_refs",
+    "precedence_bits",
+    "doc_include_without_cfg",
+    "suspicious_operation_groupings",
 )
 CARGO = ("wildcard_dependencies", "negative_feature_names", "redundant_feature_names")
 # Judge unsafe blocks and attributes, so only where unsafe code can exist:
@@ -99,6 +120,7 @@ CLIPPY_FAMILIES = PANICS + LOST_ERRORS + TERMINAL + SAFETY_NOTES + GUARDS + CARG
 COMMON = {
     **{("clippy", group): GROUP for group in ("all", "pedantic", "nursery")},
     **{("clippy", lint): "warn" for lint in READABILITY + CLIPPY_FAMILIES},
+    ("rustdoc", "all"): GROUP,
     ("rust", "unfulfilled_lint_expectations"): "deny",
     **{("rust", lint): "warn" for lint in RUST_GUARDS + RUST_IDIOMS},
 }

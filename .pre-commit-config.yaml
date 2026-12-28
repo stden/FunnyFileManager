@@ -9,11 +9,12 @@
 # This will install a Git hook that runs automatically on `git commit`.
 #
 # Hooks:
-#   - basic file hygiene (trailing whitespace, YAML, large files)
+#   - basic file hygiene (trailing whitespace, YAML/TOML/JSON, conflicts, private keys, large files)
 #   - cargo fmt (auto-format the main crate)
 #   - cargo clippy matrix matching CI (-D warnings, key features)
 #   - mcp/ crate fmt + clippy when present
-#   - Python (ruff, mypy), Shell (shellcheck), YAML (yamllint), Actions (actionlint), spelling (typos)
+#   - Python (ruff, mypy), TOML/JSON (config, taplo), Shell (shellcheck), YAML (yamllint),
+#     Actions (actionlint, zizmor), unused deps (cargo-machete), secrets (gitleaks), spelling (typos)
 #
 # To temporarily bypass (not recommended):
 #   git commit --no-verify
@@ -29,6 +30,10 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: detect-private-key
       - id: check-added-large-files
 
   # Auto-format Rust code on commit, then deny clippy warnings.
@@ -59,9 +64,36 @@ repos:
 
       - id: mypy
         name: mypy (Python types)
-        entry: mypy scripts/ src/ops/packages/elevated_upgrade.py
+        entry: mypy ffm.py install_mcp.py create_desktop_shortcut.py scripts/ src/ops/packages/elevated_upgrade.py
         language: system
         types: [python]
+        pass_filenames: false
+
+      - id: ffm-lint-config
+        name: ffm config lint (TOML + JSON + MSRV)
+        entry: python3 scripts/lint.py config
+        language: system
+        files: \.(toml|json)$
+        pass_filenames: false
+
+      - id: lint-complexity
+        name: Python complexity budget
+        entry: python3 scripts/lint_complexity.py
+        language: system
+        types: [python]
+
+      - id: lint-duplication
+        name: Source duplication check
+        entry: python3 scripts/lint_duplication.py
+        language: system
+        types_or: [rust, python]
+        pass_filenames: false
+
+      - id: taplo
+        name: taplo lint (TOML)
+        entry: taplo lint --no-schema
+        language: system
+        types: [toml]
         pass_filenames: false
 
       - id: shellcheck
@@ -81,6 +113,26 @@ repos:
         entry: actionlint
         language: system
         files: ^\.github/workflows/.*\.ya?ml$
+        pass_filenames: false
+
+      - id: zizmor
+        name: zizmor (GitHub Actions security)
+        entry: zizmor --offline .github/workflows
+        language: system
+        files: ^\.github/workflows/.*\.ya?ml$
+        pass_filenames: false
+
+      - id: cargo-machete
+        name: cargo-machete (unused Rust deps)
+        entry: cargo-machete . mcp colorer-sys
+        language: system
+        files: Cargo\.toml$
+        pass_filenames: false
+
+      - id: gitleaks
+        name: gitleaks (staged secrets)
+        entry: gitleaks protect --staged --redact --config .gitleaks.toml
+        language: system
         pass_filenames: false
 
       - id: typos

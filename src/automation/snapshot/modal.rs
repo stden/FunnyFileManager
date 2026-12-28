@@ -58,6 +58,8 @@ overlay_names! {
     Overlay::DiskCleanup(_) => "disk_cleanup",
     Overlay::WinOpt(_) => "win_opt",
     Overlay::WinBottlenecks(_) => "win_bottlenecks",
+    Overlay::WinFoss(_) => "win_foss",
+    Overlay::Holiday(_) => "holiday",
     Overlay::Jira(_) => "jira",
     Overlay::McpServices(_) => "mcp_services",
     Overlay::Ai(_) => "ai",

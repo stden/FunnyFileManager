@@ -18,14 +18,13 @@ use crate::values::mcp_remote::{McpReply, McpRequest};
 /// Open the Streamable HTTP MCP services dialog.
 pub fn open(app: &mut App) {
     let active_dir = app.get_active_panel().path.clone();
-    let (extra_env, tls_env) = discover::live_overrides(app.live.mcp_remote);
+    let overrides = discover::live_overrides(app.live.mcp_remote);
     let servers = discover::discover_for(
         &app.live.mcp_host,
         app.live.mcp_remote,
         &active_dir,
         None,
-        extra_env.as_deref(),
-        tls_env,
+        &overrides,
     );
     app.set_overlay(Overlay::McpServices(Box::new(McpRemoteDialog::new(
         servers,

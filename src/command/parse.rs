@@ -27,6 +27,9 @@ impl Command {
         };
 
         match cmd {
+            "torrent" | "winevents" | "seo" | "llms" | "chats" | "md" | "pdf" | "debug" => {
+                super::tools::parse(cmd, input)
+            }
             "cd" => cd_argument(input).map_or_else(|| Self::invalid(input, CD_USAGE), Self::Cd),
             "pwd" => Self::Pwd,
             // A bare `sort` keeps its old meaning: back to name order.
@@ -55,11 +58,15 @@ impl Command {
             "mcp" => Self::Mcp,
             "lsp" => Self::Lsp,
             "cleanup" => Self::DiskCleanup,
+            "winfoss" | "opensource" => Self::WinFoss,
             "ftp" => super::network::parse_ftp(input, parts),
             "netdrives" => super::network::parse_netdrives(input, parts),
             "jira" => super::services::parse_jira(input, parts),
             "mcps" => super::services::parse_mcps(input, parts),
             "ai" | "ask" => super::services::parse_ai(input, parts),
+            "holiday" | "christmas" | "newyear" | "snow" => {
+                super::holiday::parse(cmd, input, parts)
+            }
             "sessions" => Self::parse_sessions(input, parts),
             "quit" | "exit" => Self::Quit,
             _ => Self::parse_external(input, cmd),

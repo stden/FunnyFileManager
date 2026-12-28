@@ -36,9 +36,12 @@ class ElevatedUpgradeFailureTests(unittest.TestCase):
         shell = SimpleNamespace(ShellExecuteExW=Mock(side_effect=launch))
         kernel = SimpleNamespace(WaitForSingleObject=Mock(return_value=wait), GetExitCodeProcess=Mock(),
                                  CloseHandle=Mock())
-        with patch.object(ctypes, "WinDLL", side_effect=[shell, kernel], create=True), windows_errors(ERROR):
-            with self.assertRaises(OSError) as raised:
-                self.module.elevate("choco.exe", self.module.UPGRADE_ARGUMENTS)
+        with (
+            patch.object(ctypes, "WinDLL", side_effect=[shell, kernel], create=True),
+            windows_errors(ERROR),
+            self.assertRaises(OSError) as raised,
+        ):
+            self.module.elevate("choco.exe", self.module.UPGRADE_ARGUMENTS)
         return kernel, str(raised.exception)
 
     def test_refused_uac_prompt_raises_the_windows_error_without_waiting(self):

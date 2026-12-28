@@ -48,6 +48,7 @@ fn method_of(change: &Change) -> String {
 #[test]
 fn a_new_record_is_posted_and_an_edited_one_is_patched() {
     let create = Change::Create(NewRecord {
+        kind: crate::values::cloudflare_dns::CreateKind::Address,
         zone: zone(),
         name: "www".to_owned(),
         content: "203.0.113.5".to_owned(),

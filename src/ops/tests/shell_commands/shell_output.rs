@@ -38,7 +38,12 @@ fn test_execute_command_shell_exit_nonzero() -> io::Result<()> {
     let mut app = App::new()?;
     app.left_panel = Panel::new(temp.path().to_path_buf())?;
 
-    execute_command(&mut app, "false")?;
+    let cmd = if cfg!(windows) {
+        "cmd /c exit 1"
+    } else {
+        "false"
+    };
+    execute_command(&mut app, cmd)?;
     assert!(
         app.status_text().contains("Exit"),
         "got: {}",
@@ -53,7 +58,12 @@ fn test_execute_command_shell_ok_no_output() -> io::Result<()> {
     let mut app = App::new()?;
     app.left_panel = Panel::new(temp.path().to_path_buf())?;
 
-    execute_command(&mut app, "true")?;
+    let cmd = if cfg!(windows) {
+        "cmd /c exit 0"
+    } else {
+        "true"
+    };
+    execute_command(&mut app, cmd)?;
     assert!(
         app.status_text().contains("OK"),
         "got: {}",

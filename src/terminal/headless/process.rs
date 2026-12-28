@@ -21,7 +21,7 @@ pub(super) fn run(
     timeout: Option<Duration>,
     descendants: Descendants,
 ) -> io::Result<ExternalOutcome> {
-    let (input, receiver) = mpsc::sync_channel(8);
+    let (input, receiver) = mpsc::sync_channel(256);
     let generation = host.begin(input)?;
     let result = execute(host, generation, command, receiver, timeout, descendants);
     let state = match &result {

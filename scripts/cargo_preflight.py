@@ -32,9 +32,9 @@ from pathlib import Path
 # PYTHONSAFEPATH=1 leave this file's directory out, and no other `lint`,
 # `shell_path` or `preflight_limit` module may stand in.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import lint  # noqa: E402
-import shell_path  # noqa: E402
-from preflight_limit import limit_seconds, limit_text  # noqa: E402
+import lint
+import shell_path
+from preflight_limit import limit_seconds, limit_text
 
 ROOT = Path(__file__).resolve().parents[1]
 HELP_FLAGS = ("-h", "--help")

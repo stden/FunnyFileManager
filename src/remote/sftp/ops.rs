@@ -53,6 +53,7 @@ pub(super) struct ClientOps<S: 'static, K, B: 'static, F: 'static> {
     pub check_port: fn(&K, &str, u16, &[u8]) -> CheckResult,
     pub auth_password: fn(&S, &str, &str) -> Result<(), ssh2::Error>,
     pub auth_pubkey_file: PubkeyFileFn<S>,
+    pub check_agent: fn() -> Result<(), crate::remote::RemoteError>,
     pub auth_agent: fn(&S, &str) -> Result<(), ssh2::Error>,
     pub authenticated: fn(&S) -> bool,
     pub open_sftp: fn(&S) -> Result<B, ssh2::Error>,
@@ -75,6 +76,10 @@ pub(super) const SSH2_CLIENT_OPS: ClientOps<
     check_port: ssh2::KnownHosts::check_port,
     auth_password: ssh2::Session::userauth_password,
     auth_pubkey_file: ssh2::Session::userauth_pubkey_file,
+    #[cfg(unix)]
+    check_agent: super::agent::check,
+    #[cfg(not(unix))]
+    check_agent: || Ok(()),
     auth_agent: ssh2::Session::userauth_agent,
     authenticated: ssh2::Session::authenticated,
     open_sftp: ssh2::Session::sftp,

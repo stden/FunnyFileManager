@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::config::expand_template;
-use crate::values::mcp_remote::{HttpMcpServer, McpRemoteError};
+use crate::values::mcp_remote::{HttpMcpServer, McpRemoteError, TlsPolicy};
 use response::read_rpc_response;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -35,6 +35,9 @@ pub trait RpcTransport {
         session_id: Option<&str>,
         body: &Value,
     ) -> Result<RpcResponse, McpRemoteError>;
+
+    /// Best-effort HTTP `DELETE` to terminate an MCP session.
+    fn delete_session(&mut self, _session_id: &str) {}
 }
 
 /// Blocking `reqwest` Streamable HTTP client.
@@ -55,10 +58,11 @@ impl HttpRpcTransport {
         env: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, McpRemoteError> {
         validate_https_url(&server.url)?;
-        let mut builder = HttpClient::builder().danger_accept_invalid_certs(!server.tls_verify);
-        if let Some(ca) = &server.ca_cert {
-            builder = add_ca_certs(builder, ca)?;
-        }
+        let builder = match &server.tls {
+            TlsPolicy::Verify { ca_cert: None } => HttpClient::builder(),
+            TlsPolicy::Verify { ca_cert: Some(ca) } => add_ca_certs(HttpClient::builder(), ca)?,
+            TlsPolicy::Insecure => HttpClient::builder().danger_accept_invalid_certs(true),
+        };
         Ok(Self {
             http: build_http(builder)?,
             url: server.url.clone(),
@@ -85,12 +89,7 @@ impl RpcTransport for HttpRpcTransport {
         session_id: Option<&str>,
         body: &Value,
     ) -> Result<RpcResponse, McpRemoteError> {
-        let mut headers = self.headers.clone();
-        if let Some(id) = session_id {
-            let val = HeaderValue::from_str(id)
-                .map_err(|_err| McpRemoteError::Protocol("Invalid Mcp-Session-Id header".into()))?;
-            headers.insert(HeaderName::from_static(SESSION_HEADER), val);
-        }
+        let headers = self.session_headers(session_id)?;
         let payload = encode_body(body)?;
         let response = self
             .http
@@ -100,6 +99,24 @@ impl RpcTransport for HttpRpcTransport {
             .send()
             .map_err(|err| McpRemoteError::Network(format!("MCP request failed: {err}")))?;
         read_rpc_response(response)
+    }
+
+    fn delete_session(&mut self, session_id: &str) {
+        if let Ok(headers) = self.session_headers(Some(session_id)) {
+            drop(self.http.delete(&self.url).headers(headers).send());
+        }
+    }
+}
+
+impl HttpRpcTransport {
+    fn session_headers(&self, session_id: Option<&str>) -> Result<HeaderMap, McpRemoteError> {
+        let mut headers = self.headers.clone();
+        if let Some(id) = session_id {
+            let val = HeaderValue::from_str(id)
+                .map_err(|_err| McpRemoteError::Protocol("Invalid Mcp-Session-Id header".into()))?;
+            headers.insert(HeaderName::from_static(SESSION_HEADER), val);
+        }
+        Ok(headers)
     }
 }
 

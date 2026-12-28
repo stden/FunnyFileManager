@@ -166,8 +166,9 @@ fn remote_chmod_and_missing_local_mode_errors_propagate() {
     }
     .child("mode.txt")
     .expect("dst child");
+    transfer(&src_file, &dst_file, false).expect("copy tolerates unsupported remote chmod");
     assert_eq!(
-        transfer(&src_file, &dst_file, false),
+        chmod(&dst_file, crate::remote::UnixMode::from_mode(0o644)),
         Err(RemoteError::Unsupported("chmod"))
     );
 }

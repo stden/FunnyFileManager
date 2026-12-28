@@ -2,9 +2,10 @@
 
 mod paths;
 
+pub use paths::discover_scoped;
+pub use paths::expand_template;
 #[cfg(test)]
-pub use paths::split_config_paths;
-pub use paths::{discover, expand_template};
+pub use paths::{discover, split_config_paths};
 
 use std::collections::BTreeMap;
 use std::io;
@@ -12,7 +13,60 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::values::mcp_remote::{HttpMcpServer, McpRemoteError};
+use crate::values::mcp_remote::{HttpMcpServer, McpRemoteError, TlsEnvOverride, TlsPolicy};
+
+/// Default TLS rule applied when a server entry omits `tls_verify` or `ca_cert`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TlsDefaultMode {
+    Verify,
+    EnforceVerify,
+    Insecure,
+}
+
+/// Inherited TLS settings applied while parsing an MCP config source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TlsDefaults<'a> {
+    pub mode: TlsDefaultMode,
+    pub ca_cert: Option<&'a Path>,
+}
+
+impl<'a> TlsDefaults<'a> {
+    pub const STRICT: Self = Self {
+        mode: TlsDefaultMode::EnforceVerify,
+        ca_cert: None,
+    };
+
+    pub(super) const fn from_settings(
+        tls_override: TlsEnvOverride,
+        yaml_verify: Option<bool>,
+        ca_cert: Option<&'a Path>,
+    ) -> Self {
+        let mode = match tls_override {
+            TlsEnvOverride::EnforceVerify => TlsDefaultMode::EnforceVerify,
+            TlsEnvOverride::AllowInsecure => TlsDefaultMode::Insecure,
+            TlsEnvOverride::Inherit => match yaml_verify {
+                Some(false) => TlsDefaultMode::Insecure,
+                Some(true) | None => TlsDefaultMode::Verify,
+            },
+        };
+        Self { mode, ca_cert }
+    }
+
+    pub(super) fn resolve(self, raw_verify: Option<bool>, raw_ca: Option<PathBuf>) -> TlsPolicy {
+        let verify = match self.mode {
+            TlsDefaultMode::EnforceVerify => true,
+            TlsDefaultMode::Verify => raw_verify.unwrap_or(true),
+            TlsDefaultMode::Insecure => raw_verify.unwrap_or(false),
+        };
+        if verify {
+            TlsPolicy::Verify {
+                ca_cert: raw_ca.or_else(|| self.ca_cert.map(Path::to_path_buf)),
+            }
+        } else {
+            TlsPolicy::Insecure
+        }
+    }
+}
 
 /// Optional `ffm.yml` fields for external MCP JSON configs and inline HTTP MCP servers.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -55,15 +109,14 @@ struct McpJsonFile {
 pub fn parse_mcp_json(
     text: &str,
     source: &str,
-    default_tls_verify: bool,
-    default_ca: Option<&Path>,
+    defaults: TlsDefaults<'_>,
 ) -> Result<Vec<HttpMcpServer>, McpRemoteError> {
     let parsed: McpJsonFile = serde_json::from_str(text)
         .map_err(|err| McpRemoteError::Config(format!("Invalid MCP JSON {source}: {err}")))?;
     Ok(parsed
         .mcp_servers
         .into_iter()
-        .filter_map(|(name, raw)| to_server(name, raw, source, default_tls_verify, default_ca))
+        .filter_map(|(name, raw)| to_server(name, raw, source, defaults))
         .collect())
 }
 
@@ -71,8 +124,7 @@ pub(super) fn to_server(
     name: String,
     raw: RawServer,
     source: &str,
-    default_tls_verify: bool,
-    default_ca: Option<&Path>,
+    defaults: TlsDefaults<'_>,
 ) -> Option<HttpMcpServer> {
     if raw.disabled {
         return None;
@@ -93,12 +145,11 @@ pub(super) fn to_server(
         .filter(|u| !u.is_empty())?;
     Some(HttpMcpServer {
         name,
-        url: url.trim_end_matches('/').to_owned(),
+        url: url.to_owned(),
         headers: raw.headers,
         disabled_tools: raw.disabled_tools,
         source: source.to_owned(),
-        tls_verify: raw.tls_verify.unwrap_or(default_tls_verify),
-        ca_cert: raw.ca_cert.or_else(|| default_ca.map(Path::to_path_buf)),
+        tls: defaults.resolve(raw.tls_verify, raw.ca_cert),
     })
 }
 

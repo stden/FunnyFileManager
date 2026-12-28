@@ -9,6 +9,7 @@ use crate::models::{App, InputPurpose, QuestionPurpose};
 /// OK in the input dialog, once it has closed.
 pub fn submit_input(app: &mut App, purpose: InputPurpose, typed: &str) {
     match purpose {
+        InputPurpose::TorrentFolder(source) => super::dispatch::submit_torrent(app, source, typed),
         InputPurpose::ImportNetBox => super::sessions::import::submit(app, typed),
         InputPurpose::DuplicateSession(name) => {
             let outcome = super::sessions::duplicate(app, &name, typed);
@@ -21,6 +22,10 @@ pub fn submit_input(app: &mut App, purpose: InputPurpose, typed: &str) {
 /// Yes in the question dialog, once it has closed.
 pub fn confirm_question(app: &mut App, purpose: QuestionPurpose) {
     match purpose {
+        QuestionPurpose::ResetClient(client) => super::dispatch::chats::confirm(app, client, true),
+        QuestionPurpose::ArchiveChats(client) => {
+            super::dispatch::chats::confirm(app, client, false);
+        }
         QuestionPurpose::DeleteSession(name) => {
             let outcome = super::sessions::delete(app, &name);
             super::sessions::report(app, outcome);

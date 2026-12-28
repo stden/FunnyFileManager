@@ -2,11 +2,23 @@
 
 use super::{Proxy, Record, Ttl, Zone};
 
-/// The only record type the dialog creates.
-const NEW_KIND: &str = "A";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CreateKind {
+    Address,
+    Google,
+}
+impl CreateKind {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Address => "A",
+            Self::Google => "TXT",
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewRecord {
+    pub(crate) kind: CreateKind,
     pub(crate) zone: Zone,
     /// Relative to the zone, or the full name when it already ends with the zone.
     pub(crate) name: String,
@@ -54,8 +66,9 @@ impl Change {
             Self::Create(new) => vec![
                 format!("Zone: {}", new.zone.name),
                 format!(
-                    "New record: {} ({NEW_KIND})",
-                    full_name(&new.name, &new.zone.name)
+                    "New record: {} ({})",
+                    full_name(&new.name, &new.zone.name),
+                    new.kind.label()
                 ),
                 format!("content: {}", new.content),
                 format!("TTL: {}", new.ttl.label()),

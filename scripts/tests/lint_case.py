@@ -31,13 +31,31 @@ CLIPPY_MATRIX = [
     ("cargo", ["clippy", "--all-targets", "--", "-D", "warnings"], "colorer-sys"),
     *ARCHITECTURE,
 ]
+DOC_MATRIX = [
+    ("cargo", ["doc", "--no-deps", "--all-features"], ROOT),
+    ("cargo", ["doc", "--no-deps"], "mcp"),
+    ("cargo", ["doc", "--no-deps"], "colorer-sys"),
+]
 SPELLING: tuple[str, list[str], str] = ("typos", [], ROOT)
 MARKDOWN = (CHECKS, ["scripts/format_markdown.py", "--check"], ROOT)
 MARKDOWN_FIX = (CHECKS, ["scripts/format_markdown.py"], ROOT)
 COMPLEXITY = (CHECKS, ["scripts/lint_complexity.py"], ROOT)
 DUPLICATION = (CHECKS, ["scripts/lint_duplication.py"], ROOT)
+CONFIG = (CHECKS, ["scripts/lint_config.py"], ROOT)
 COVERAGE = (CHECKS, ["scripts/coverage.py"], ROOT)
-SOURCE_CHECKS = [COMPLEXITY, DUPLICATION]
+SOURCE_CHECKS = [COMPLEXITY, DUPLICATION, CONFIG]
+PYTHON_CHECKS = [
+    ("ruff", ["check", "."], ROOT),
+    (
+        "mypy",
+        ["ffm.py", "install_mcp.py", "create_desktop_shortcut.py", "scripts/", "src/ops/packages/elevated_upgrade.py"],
+        ROOT,
+    ),
+]
+PYTHON_LINES = [
+    "→ ruff check .",
+    "→ mypy ffm.py install_mcp.py create_desktop_shortcut.py scripts/ src/ops/packages/elevated_upgrade.py",
+]
 # The tree, then a known misspelling and a line of project words on stdin.
 SPELLING_SELF_TEST = [SPELLING, ("typos", ["-"], ROOT), ("typos", ["-"], ROOT)]
 SELF_TEST = [
@@ -50,7 +68,7 @@ SELF_TEST = [
 
 FMT_CHECK_LINES = ["→ cargo fmt --all -- --check", "→ cargo fmt --all -- --check (mcp/)"]
 SPELLING_LINE = "→ typos"
-ALL = PREFLIGHT + FMT_CHECK + [SPELLING, MARKDOWN] + SOURCE_CHECKS + CLIPPY_MATRIX + [COVERAGE]
+ALL = PREFLIGHT + FMT_CHECK + [SPELLING, MARKDOWN] + SOURCE_CHECKS + CLIPPY_MATRIX + DOC_MATRIX + [COVERAGE]
 FMT_FIX_LINES = ["→ cargo fmt --all", "→ cargo fmt --all (mcp/)"]
 CLIPPY_DEFAULT_LINE = "→ cargo clippy --all-targets  -- -D warnings"
 ARCHITECTURE_LINE = (
@@ -64,13 +82,24 @@ CLIPPY_LINES = [
     "→ cargo clippy --all-targets -- -D warnings (colorer-sys/)",
     ARCHITECTURE_LINE,
 ]
-ALL_LINES = FMT_CHECK_LINES + [SPELLING_LINE] + CLIPPY_LINES + [
-    "✓ lint OK (fmt + spelling + markdown + complexity + duplication + clippy + coverage)"
+DOC_LINES = [
+    "→ cargo doc --no-deps --all-features",
+    "→ cargo doc --no-deps (mcp/)",
+    "→ cargo doc --no-deps (colorer-sys/)",
+]
+ALL_LINES = [
+    *FMT_CHECK_LINES,
+    SPELLING_LINE,
+    *CLIPPY_LINES,
+    *DOC_LINES,
+    "✓ lint OK (fmt + spelling + markdown + complexity + duplication + config + clippy + doc + coverage)",
 ]
 TYPOS_MISSING = "typos is not installed — run: cargo install typos-cli --locked\n"
+RUFF_MISSING = "ruff is not installed — run: python -m pip install ruff\n"
+MYPY_MISSING = "mypy is not installed — run: python -m pip install mypy\n"
 MODE_NAMES = (
-    "all", "fmt", "spelling", "markdown", "complexity", "duplication", "clippy", "clippy-fast", "fix",
-    "self-test", "architecture", "coverage",
+    "all", "fmt", "spelling", "markdown", "complexity", "duplication", "config", "python",
+    "clippy", "clippy-fast", "doc", "fix", "self-test", "architecture", "coverage",
 )
 # A typos that rejects a known misspelling on stdin, as the real one does.
 REJECTS_THE_MISSPELLING = """
@@ -96,6 +125,8 @@ def gate_sandbox(test, *scripts, crates=("mcp", "colorer-sys")):
     fake_preflight(sandbox)
     sandbox.fake("cargo")
     sandbox.fake("typos", effect=REJECTS_THE_MISSPELLING)
+    sandbox.fake("ruff")
+    sandbox.fake("mypy")
     sandbox.fake(CHECKS)
     return sandbox
 

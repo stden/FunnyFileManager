@@ -41,6 +41,10 @@ fn images_pending(app: &App) -> bool {
         {
             return true;
         }
+        let gallery = viewer.gallery.as_ref();
+        if gallery.is_some_and(|gallery| gallery.tiles().iter().any(super::image::is_pending)) {
+            return true;
+        }
     }
     [PanelSide::Left, PanelSide::Right]
         .into_iter()

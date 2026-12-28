@@ -40,7 +40,7 @@ def own_nodes(function):
     pending = list(ast.iter_child_nodes(function))
     while pending:
         node = pending.pop()
-        if isinstance(node, FUNCTIONS) or isinstance(node, ast.ClassDef):
+        if isinstance(node, (*FUNCTIONS, ast.ClassDef)):
             continue
         yield node
         pending.extend(ast.iter_child_nodes(node))
@@ -63,7 +63,7 @@ def nesting(node, depth=0):
     """The deepest block inside `node`, not counting nested functions."""
     deepest = depth
     for child in ast.iter_child_nodes(node):
-        if isinstance(child, FUNCTIONS) or isinstance(child, ast.ClassDef):
+        if isinstance(child, (*FUNCTIONS, ast.ClassDef)):
             continue
         inner = depth + 1 if isinstance(child, BLOCKS) else depth
         deepest = max(deepest, nesting(child, inner))

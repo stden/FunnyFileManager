@@ -3,6 +3,15 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use crate::values::entry::FileSize;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EntryAge {
+    Fresh,
+    Stale,
+}
 
 fn plain_metadata(path: &Path) -> Option<fs::Metadata> {
     fs::symlink_metadata(path)
@@ -12,7 +21,7 @@ fn plain_metadata(path: &Path) -> Option<fs::Metadata> {
 
 /// Measures total file bytes under `root` without following symlinks, capped at `max_entries`.
 #[must_use]
-pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> u64 {
+pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> FileSize {
     let mut stack = vec![root.to_path_buf()];
     let mut total = 0_u64;
     let mut seen = 0_usize;
@@ -23,7 +32,7 @@ pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> u64 {
         for entry in entries.flatten() {
             seen += 1;
             if seen > max_entries {
-                return total;
+                return FileSize::from_bytes(total);
             }
             let Some(meta) = plain_metadata(&entry.path()) else {
                 continue;
@@ -35,40 +44,107 @@ pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> u64 {
             }
         }
     }
-    total
+    FileSize::from_bytes(total)
 }
 
-/// Deletes unlocked files and folders inside `root` without following symlinks, returning reclaimed bytes.
-pub(super) fn clean_temp_dir(root: &Path) -> io::Result<u64> {
-    let entries = fs::read_dir(root)?;
-    let mut reclaimed = 0_u64;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let Some(meta) = plain_metadata(&path) else {
-            continue;
-        };
-        reclaimed = reclaimed.saturating_add(remove_entry(&path, meta.is_dir()));
+enum CleanOutcome {
+    NothingRemoved { first_error: Option<io::Error> },
+    Reclaimed(FileSize),
+}
+
+impl Default for CleanOutcome {
+    fn default() -> Self {
+        Self::NothingRemoved { first_error: None }
     }
-    Ok(reclaimed)
 }
 
-fn remove_entry(path: &Path, is_dir: bool) -> u64 {
-    if is_dir {
-        let bytes = measure_dir_bytes(path, 2_000);
-        if fs::remove_dir_all(path).is_ok() {
-            bytes
-        } else {
-            0
+impl CleanOutcome {
+    fn record_removed(&mut self, len: u64) {
+        let next = match *self {
+            Self::NothingRemoved { .. } => len,
+            Self::Reclaimed(prev) => prev.bytes().saturating_add(len),
+        };
+        *self = Self::Reclaimed(FileSize::from_bytes(next));
+    }
+
+    fn record_error(&mut self, error: io::Error) {
+        if let Self::NothingRemoved {
+            first_error: slot @ None,
+        } = self
+        {
+            *slot = Some(error);
         }
-    } else if let Ok(meta) = fs::symlink_metadata(path) {
-        let len = meta.len();
-        if fs::remove_file(path).is_ok() {
-            len
-        } else {
-            0
+    }
+
+    fn finish(self) -> io::Result<FileSize> {
+        match self {
+            Self::Reclaimed(bytes) => Ok(bytes),
+            Self::NothingRemoved {
+                first_error: Some(err),
+            } => Err(err),
+            Self::NothingRemoved { first_error: None } => Ok(FileSize::default()),
         }
+    }
+}
+
+/// Deletes unlocked stale entries (`>= 24h`) inside `root` without following symlinks.
+pub(super) fn clean_temp_dir(root: &Path) -> io::Result<FileSize> {
+    let cutoff = SystemTime::now()
+        .checked_sub(Duration::from_hours(24))
+        .unwrap_or(SystemTime::UNIX_EPOCH);
+    clean_temp_dir_older_than(root, cutoff)
+}
+
+/// Deletes unlocked entries modified at or before `cutoff` inside `root` without symlinks.
+pub(super) fn clean_temp_dir_older_than(root: &Path, cutoff: SystemTime) -> io::Result<FileSize> {
+    let mut outcome = CleanOutcome::default();
+    for entry in fs::read_dir(root)?.flatten() {
+        clean_entry(&entry.path(), cutoff, &mut outcome);
+    }
+    outcome.finish()
+}
+
+fn clean_entry(path: &Path, cutoff: SystemTime, outcome: &mut CleanOutcome) {
+    let Some(meta) = plain_metadata(path) else {
+        return;
+    };
+    let age = if meta.modified().is_ok_and(|mtime| mtime <= cutoff) {
+        EntryAge::Stale
     } else {
-        0
+        EntryAge::Fresh
+    };
+    if meta.is_dir() {
+        clean_subdir(path, age, cutoff, outcome);
+    } else if age == EntryAge::Stale {
+        remove_temp_file(path, meta.len(), outcome);
+    }
+}
+
+fn clean_subdir(path: &Path, age: EntryAge, cutoff: SystemTime, outcome: &mut CleanOutcome) {
+    match fs::read_dir(path) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                clean_entry(&entry.path(), cutoff, outcome);
+            }
+        }
+        Err(err) => {
+            outcome.record_error(err);
+            return;
+        }
+    }
+    if age == EntryAge::Stale {
+        if let Err(err) = fs::remove_dir(path) {
+            if err.kind() != io::ErrorKind::DirectoryNotEmpty {
+                outcome.record_error(err);
+            }
+        }
+    }
+}
+
+fn remove_temp_file(path: &Path, len: u64, outcome: &mut CleanOutcome) {
+    match fs::remove_file(path) {
+        Ok(()) => outcome.record_removed(len),
+        Err(err) => outcome.record_error(err),
     }
 }
 

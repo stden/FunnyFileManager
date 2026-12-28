@@ -10,7 +10,7 @@ Commands:
   run              Run FFM (assumes already built)
   test             Run all tests
   lint [mode]      Rust linter gate (fmt + spelling + markdown + complexity +
-                   duplication + clippy + coverage; see scripts/lint.py)
+                   duplication + config + clippy + doc + coverage; see scripts/lint.py)
   coverage         100% production Rust/Python line coverage (scripts/coverage.py)
   clean            Clean build artifacts
   colorer          Install Colorer + Far's syntax schemes, then rebuild
@@ -106,7 +106,7 @@ def test_command(_args):
 
 def lint_command(args):
     check_rust()
-    status("Running Rust linter gate (fmt + spelling + markdown + complexity + duplication + clippy + coverage)...")
+    status("Running Rust linter gate (fmt + spelling + markdown + complexity + duplication + config + clippy + doc + coverage)...")
     mode = args[0] if args and args[0] else "all"
     return run([sys.executable, LINT, mode])
 

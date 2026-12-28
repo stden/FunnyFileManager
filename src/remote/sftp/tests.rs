@@ -10,6 +10,8 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
+#[cfg(unix)]
+mod agent;
 mod policy;
 mod session;
 

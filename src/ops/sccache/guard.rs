@@ -80,6 +80,18 @@ pub(super) fn open(path: &Path) -> io::Result<File> {
         // Linux x86-64 O_NOFOLLOW | O_NONBLOCK. The standalone utility uses std only.
         options.custom_flags(0o400_000 | 0o4_000);
     }
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Linux aarch64 O_NOFOLLOW | O_NONBLOCK.
+        options.custom_flags(0o100_000 | 0o4_000);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // macOS O_NOFOLLOW | O_NONBLOCK.
+        options.custom_flags(0x0100 | 0x0004);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;

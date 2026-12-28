@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::lineedit::LineEditor;
 use crate::models::{RowCursor, RowMotion};
 use crate::values::mcp_remote::{
-    HttpMcpServer, McpBusy, McpRemoteError, McpReply, McpRequest, McpTool,
+    HttpMcpServer, McpCallOutcome, McpRemoteError, McpReply, McpRequest, McpTool,
 };
 
 /// Numbers HTTP MCP requests so stale background replies are ignored.
@@ -41,19 +41,29 @@ pub enum McpMode {
     },
 }
 
+/// Lifecycle of the dialog's single off-UI MCP request.
+#[derive(Clone)]
+pub enum McpActivity {
+    Idle,
+    Queued {
+        id: McpRequestId,
+        request: Box<McpRequest>,
+    },
+    InFlight,
+}
+
 /// Interactive browser for Claude Code / Kiro / `ffm.yml` HTTP MCP services.
 #[derive(Clone)]
 pub struct McpRemoteDialog {
     pub(crate) generation: Arc<()>,
     pub(crate) latest: McpRequestId,
     pub(crate) servers: Vec<HttpMcpServer>,
-    pub(crate) server_cursor: usize,
+    pub(crate) server_cursor: RowCursor,
     pub(crate) tools: Vec<McpTool>,
-    pub(crate) tool_cursor: usize,
+    pub(crate) tool_cursor: RowCursor,
     pub(crate) focus: McpFocus,
     pub(crate) mode: McpMode,
-    pub(crate) busy: Option<McpBusy>,
-    pub(crate) queued: Option<(McpRequestId, McpRequest)>,
+    pub(crate) activity: McpActivity,
     pub(crate) status: String,
 }
 
@@ -66,33 +76,35 @@ impl McpRemoteDialog {
         } else {
             format!("Loaded {} HTTP MCP service(s)", servers.len())
         };
-        let mut dialog = Self {
+        Self {
             generation: Arc::new(()),
             latest: McpRequestId::default(),
             servers,
-            server_cursor: 0,
+            server_cursor: RowCursor::TOP,
             tools: Vec::new(),
-            tool_cursor: 0,
+            tool_cursor: RowCursor::TOP,
             focus: McpFocus::Servers,
             mode: McpMode::Browse,
-            busy: None,
-            queued: None,
+            activity: McpActivity::Idle,
             status,
-        };
-        if let Some(first) = dialog.selected_server().cloned() {
-            dialog.queue(McpRequest::ListTools(first));
         }
-        dialog
+    }
+
+    #[cfg(test)]
+    pub(crate) fn queue_list_tools(&mut self) {
+        if let Some(first) = self.selected_server().cloned() {
+            self.queue(McpRequest::ListTools(first));
+        }
     }
 
     #[must_use]
     pub(crate) fn selected_server(&self) -> Option<&HttpMcpServer> {
-        self.servers.get(self.server_cursor)
+        self.servers.get(self.server_cursor.index())
     }
 
     #[must_use]
     pub(crate) fn selected_tool(&self) -> Option<&McpTool> {
-        self.tools.get(self.tool_cursor)
+        self.tools.get(self.tool_cursor.index())
     }
 
     pub(crate) fn move_cursor(&mut self, motion: RowMotion) {
@@ -105,16 +117,10 @@ impl McpRemoteDialog {
         }
         match self.focus {
             McpFocus::Servers => {
-                let len = self.servers.len();
-                self.server_cursor = RowCursor::at(self.server_cursor, len)
-                    .moved(motion, len)
-                    .index();
+                self.server_cursor = self.server_cursor.moved(motion, self.servers.len());
             }
             McpFocus::Tools => {
-                let len = self.tools.len();
-                self.tool_cursor = RowCursor::at(self.tool_cursor, len)
-                    .moved(motion, len)
-                    .index();
+                self.tool_cursor = self.tool_cursor.moved(motion, self.tools.len());
             }
         }
     }
@@ -122,13 +128,20 @@ impl McpRemoteDialog {
     pub(crate) fn queue(&mut self, request: McpRequest) {
         let id = self.latest.next();
         self.latest = id;
-        self.busy = Some(request.busy());
         request.busy().label().clone_into(&mut self.status);
-        self.queued = Some((id, request));
+        self.activity = McpActivity::Queued {
+            id,
+            request: Box::new(request),
+        };
     }
 
     pub(crate) fn take_queued(&mut self) -> Option<(McpRequestId, McpRequest)> {
-        self.queued.take()
+        let (next, taken) = match std::mem::replace(&mut self.activity, McpActivity::Idle) {
+            McpActivity::Queued { id, request } => (McpActivity::InFlight, Some((id, *request))),
+            other => (other, None),
+        };
+        self.activity = next;
+        taken
     }
 
     #[must_use]
@@ -138,20 +151,20 @@ impl McpRemoteDialog {
 
     #[must_use]
     pub(crate) const fn is_busy(&self) -> bool {
-        self.busy.is_some() || self.queued.is_some()
+        !matches!(self.activity, McpActivity::Idle)
     }
 
     pub(crate) fn apply_reply(
         &mut self,
         reply: McpReply,
     ) -> Result<Option<String>, McpRemoteError> {
-        self.busy = None;
+        self.activity = McpActivity::Idle;
         match reply {
             McpReply::Tools(server_name, result) => {
                 let tools = result?;
                 let count = tools.len();
                 self.tools = tools;
-                self.tool_cursor = 0;
+                self.tool_cursor = RowCursor::TOP;
                 self.focus = McpFocus::Tools;
                 let msg = format!("{server_name}: {count} tool(s)");
                 self.status.clone_from(&msg);
@@ -159,7 +172,10 @@ impl McpRemoteDialog {
             }
             McpReply::Called(result) => {
                 let call = result?;
-                let prefix = if call.is_error { "ERROR: " } else { "" };
+                let prefix = match call.outcome {
+                    McpCallOutcome::Ok => "",
+                    McpCallOutcome::Error => "ERROR: ",
+                };
                 let title = format!("{prefix}{}:{}", call.server, call.tool);
                 let lines = call.text.lines().map(str::to_owned).collect();
                 self.mode = McpMode::Output {

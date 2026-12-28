@@ -1,6 +1,10 @@
 //! Purpose: Unit tests for live Windows bottleneck probe orchestration and command construction.
 
+#[cfg(windows)]
+mod tuned_host;
+
 use super::*;
+use crate::models::win_bottlenecks::BottleneckSeverity;
 use std::cell::RefCell;
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
@@ -22,7 +26,7 @@ fn output(code: u32, stdout: &str, stderr: &str) -> Output {
 #[test]
 fn probe_all_returns_seven_findings_in_catalog_order() {
     let findings = probe_all(&|program, _| match program {
-        "powercfg.exe" => Ok(output(0, super::super::parse::BALANCED_GUID, "")),
+        "powercfg.exe" => Ok(output(0, super::super::types::BALANCED_GUID, "")),
         "reg.exe" => Ok(output(0, "GlobalUserDisabled REG_DWORD 0x0", "")),
         "fsutil.exe" => Ok(output(0, "DisableLastAccess = 2", "")),
         "sc.exe" => Ok(output(0, "STATE : 4 RUNNING", "")),
@@ -149,4 +153,26 @@ fn stopping_a_service_propagates_errors_except_already_stopped() {
     )
     .unwrap_err();
     assert_eq!(error.to_string(), "stop failed");
+}
+
+#[cfg(windows)]
+#[test]
+fn balanced_plan_with_full_ac_throttle_and_missing_game_mode_are_healthy() {
+    let findings = probe_all(&|program, args| match program {
+        "powercfg.exe" if args == ["/getactivescheme"] => {
+            Ok(output(0, super::super::types::BALANCED_GUID, ""))
+        }
+        "powercfg.exe" => Ok(output(0, "Current AC Power Setting Index: 0x00000064", "")),
+        _ => Ok(output(1, "", "")),
+    });
+    assert_eq!(findings[0].severity, BottleneckSeverity::Healthy);
+    let on =
+        super::super::backend_probes::probe_cpu(Some(10.0), &[], &|_, _| Ok(output(1, "", "")));
+    assert_eq!(on.severity, BottleneckSeverity::Healthy);
+    assert!(on.detail.contains("Game Mode on"), "{}", on.detail);
+    let off = super::super::backend_probes::probe_cpu(Some(10.0), &[], &|_, _| {
+        Ok(output(0, "AutoGameModeEnabled REG_DWORD 0x0", ""))
+    });
+    assert_eq!(off.severity, BottleneckSeverity::Warning);
+    assert!(off.detail.contains("Game Mode off"), "{}", off.detail);
 }

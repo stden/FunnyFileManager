@@ -16,8 +16,9 @@ pub(super) fn panel_visible(app: &App, side: PanelSide) -> bool {
         && app.panels_on_screen().shows(side)
 }
 
+/// A picture still loading counts: the frame before it stays on screen.
 pub(super) fn has_ready_image(app: &App) -> bool {
-    matches!(&app.overlay, Overlay::Viewer(viewer) if matches!(viewer.image, Some(ImageState::Ready(_))))
+    matches!(&app.overlay, Overlay::Viewer(viewer) if !matches!(viewer.image, None | Some(ImageState::Failed(_))) || viewer.gallery.is_some())
         || [PanelSide::Left, PanelSide::Right].into_iter().any(|side| {
             panel_visible(app, side)
                 && matches!(&app.panel(side).kind, PanelKind::QuickView(view) if matches!(view.preview, Preview::Image(ImageState::Ready(_))))

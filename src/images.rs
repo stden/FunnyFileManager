@@ -20,6 +20,7 @@ pub fn is_supported_path(path: &Path) -> bool {
             ext.eq_ignore_ascii_case("png")
                 || ext.eq_ignore_ascii_case("jpg")
                 || ext.eq_ignore_ascii_case("jpeg")
+                || ext.eq_ignore_ascii_case("gif")
         })
 }
 
@@ -65,6 +66,7 @@ fn decode_bytes(bytes: Vec<u8>) -> Result<DecodedImage, String> {
     let mut reader = open_reader(Cursor::new(bytes))?;
     let format = match reader.format() {
         Some(ImageFormat::Png) => "PNG",
+        Some(ImageFormat::Gif) => "GIF",
         Some(ImageFormat::Jpeg) => "JPEG",
         _ => return Err("Not a supported PNG or JPEG image".to_owned()),
     };

@@ -158,3 +158,16 @@ fn stray_files_and_linked_session_data_survive_pruning() -> io::Result<()> {
     assert!(stray.is_file() && other.is_file() && link.is_symlink());
     Ok(())
 }
+
+#[test]
+fn allows_group_writable_but_rejects_world_writable_cargo_cache() -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = fixture()?;
+    let debug = dir.0.join("debug");
+    fs::set_permissions(&debug, fs::Permissions::from_mode(0o775))?;
+    assert_eq!(prune(&dir.0, cutoff(), 0, false)?, (4, 4));
+    fs::set_permissions(&debug, fs::Permissions::from_mode(0o777))?;
+    assert_eq!(prune(&dir.0, cutoff(), 0, false)?, (0, 0));
+    Ok(())
+}

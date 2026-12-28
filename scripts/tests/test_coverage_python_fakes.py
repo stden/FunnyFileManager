@@ -9,7 +9,7 @@ from unittest.mock import patch
 from sandbox import SandboxTestCase
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import coverage_python  # noqa: E402
+import coverage_python
 
 
 class FakeSourceCoverageTests(SandboxTestCase):

@@ -47,6 +47,10 @@ pub trait RemoteFs: Send {
         Err(RemoteError::Unsupported("remove directory"))
     }
 
+    fn validate_remove(&mut self, _path: &RemotePath) -> Result<(), RemoteError> {
+        Ok(())
+    }
+
     fn rename(&mut self, _from: &RemotePath, _to: &RemotePath) -> Result<(), RemoteError> {
         Err(RemoteError::Unsupported("rename"))
     }

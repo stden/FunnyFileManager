@@ -39,6 +39,10 @@ pub(in crate::application) fn dispatch_mouse<B>(
     {
         return;
     }
+    if app.view == ViewMode::Console {
+        panel_clicks.reset();
+        return;
+    }
     if mouse.row == area.y {
         if let Some(heading) = crate::ui::heading_at(area, mouse.column) {
             panel_clicks.reset();

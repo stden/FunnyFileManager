@@ -21,8 +21,10 @@ mod documents;
 mod editor;
 mod editor_search;
 mod find_file;
+mod holiday;
 mod image;
 mod jira_issues;
+mod local_tools;
 mod lsp;
 mod lsp_fixture;
 mod mcp_remote;
@@ -50,9 +52,13 @@ mod things_catalog;
 mod token_usage;
 mod tree_panel;
 mod viewer;
+mod win_bottlenecks;
+mod win_foss;
+mod win_opt;
 mod workflow_developer;
 mod workflow_file_ops;
 mod workflow_sort;
+mod wsl;
 
 use case::Case;
 
@@ -71,6 +77,10 @@ struct BehaviorWorld {
     things: Option<things_catalog::Fixture>,
     directory_reading: Option<directory_reading::Fixture>,
     delete_progress: Option<delete_progress::Fixture>,
+    win_opt: Option<win_opt::Fixture>,
+    win_bottlenecks: Option<win_bottlenecks::Fixture>,
+    win_foss: Option<win_foss::Fixture>,
+    wsl: Option<std::sync::Arc<wsl::FixtureWsl>>,
 }
 
 impl std::fmt::Debug for BehaviorWorld {

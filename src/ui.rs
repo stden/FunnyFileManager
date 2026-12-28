@@ -32,6 +32,7 @@ mod filter;
 mod findfile;
 mod fkey_bar;
 mod frame;
+mod holiday;
 pub(crate) mod image;
 mod jira;
 #[cfg(feature = "keepass")]
@@ -68,6 +69,7 @@ pub(crate) use wsl::wsl_button_at;
 mod disk_cleanup;
 mod system_temp_cleanup;
 mod win_bottlenecks;
+mod win_foss;
 mod win_opt;
 
 use overlays::render_overlays;
@@ -137,6 +139,7 @@ pub fn ui(f: &mut Frame<'_>, app: &mut App) {
             render_panel_view(f, app, area);
         }
         apply_theme(f, app);
+        holiday::render_ambient(f, app, area);
         if app.view == ViewMode::Panels {
             menu::render_drop_down(
                 f,
@@ -148,7 +151,11 @@ pub fn ui(f: &mut Frame<'_>, app: &mut App) {
             );
         }
     }
-    render_overlays(f, app);
+    if let Overlay::Holiday(dialog) = &app.overlay {
+        holiday::render_dialog(f, &mut app.dialog_mouse, dialog, app.holiday);
+    } else {
+        render_overlays(f, app);
+    }
 }
 
 #[cfg(test)]
