@@ -1,0 +1,26 @@
+[Unit]
+Description=Trim stale Rust build caches with Funny File Manager
+After=local-fs.target
+ConditionFileIsExecutable=/usr/local/bin/ffm-cache
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=20min
+UMask=0077
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=-/srv/example/rust-target -/srv/example/sccache -/var/cache/sccache -/var/lib/hermes-ci/repos
+PrivateTmp=true
+PrivateNetwork=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ExecStart=/usr/local/bin/ffm-cache --apply --if-present target /srv/example/rust-target 6144 24
+ExecStart=/usr/local/bin/ffm-cache --apply --if-present target /srv/example/rust-target/project 2048 24
+ExecStart=/usr/local/bin/ffm-cache --apply --if-present hermes-ci /var/lib/hermes-ci/repos 1024 24
+ExecStart=/usr/local/bin/ffm-cache --apply --if-present sccache /srv/example/sccache 2048 24
+ExecStart=/usr/local/bin/ffm-cache --apply --if-present sccache /var/cache/sccache 2048 24

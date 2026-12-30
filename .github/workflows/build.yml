@@ -1,0 +1,190 @@
+# Purpose: Builds the release binaries for every platform and keeps them as artifacts.
+#
+# Runs on every push to main, and release.yml calls it, so a release is built
+# by the same steps that are exercised on every push. It needs no secrets and
+# publishes nothing: the macOS files made here are unsigned.
+#
+# Actions, runner images and the compiler are pinned as in tests.yml, and all
+# jobs build from the one Cargo.lock the prepare job resolved.
+#
+# ffm is built with ssh2/vendored-openssl so that it does not depend on the
+# OpenSSL of the build machine. Cargo.toml turns that on for macOS only; Linux
+# asks for it here, which keeps it out of other --all-features builds there.
+name: Build
+
+on:
+  push:
+    branches: ["main"]
+  workflow_call:
+    inputs:
+      label:
+        description: Version put into the file names (default - version and commit).
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+  CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+  # Setting RUSTFLAGS also replaces the mold linker of .cargo/config.toml,
+  # which release runners do not install.
+  RUSTFLAGS: "-C debuginfo=0"
+
+jobs:
+  prepare:
+    name: Resolve Cargo.lock and file label
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      label: ${{ steps.label.outputs.label }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Choose the label
+        id: label
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          if [ -z "$LABEL" ]; then
+            versions="$(scripts/release_version.sh)"
+            LABEL="$(sed -n 's/^ffm=//p' <<<"$versions")-g${GITHUB_SHA:0:7}"
+          fi
+          echo "label=$LABEL" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust (rust-toolchain.toml)
+        run: rustup toolchain install --no-self-update
+
+      - name: Resolve the application's dependencies
+        run: cargo generate-lockfile
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 14
+
+  # Each Linux target is built on its own architecture. The oldest runner image
+  # that is still tested gives the oldest glibc the binaries can require.
+  native:
+    name: Build ${{ matrix.platform }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            platform: linux-aarch64
+            target: aarch64-unknown-linux-gnu
+          - os: windows-2025
+            platform: windows-x86_64
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-cargo-lock
+
+      - name: Install Rust (rust-toolchain.toml)
+        run: rustup toolchain install --no-self-update
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release-${{ matrix.platform }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build ffm
+        run: cargo build --release --locked --target ${{ matrix.target }} --features ssh2/vendored-openssl --bin ffm
+
+      - name: Build ffm-mcp
+        run: cargo build --release --locked --target ${{ matrix.target }} --manifest-path mcp/Cargo.toml --bin ffm-mcp
+
+      - name: Package
+        shell: bash
+        env:
+          LABEL: ${{ needs.prepare.outputs.label }}
+          PLATFORM: ${{ matrix.platform }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          "target/$TARGET/release/ffm-mcp" --version
+          scripts/package_release.sh "target/$TARGET/release" "$LABEL" "$PLATFORM" dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffm-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  macos:
+    name: Build macos-universal
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      # The oldest macOS the binaries start on.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-cargo-lock
+
+      - name: Install Rust (rust-toolchain.toml) with both targets
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release-macos-universal
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build both architectures
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$target" --features ssh2/vendored-openssl --bin ffm
+            cargo build --release --locked --target "$target" --manifest-path mcp/Cargo.toml --bin ffm-mcp
+          done
+
+      - name: Join into universal binaries
+        run: |
+          mkdir -p target/universal
+          for binary in ffm ffm-mcp; do
+            lipo -create -output "target/universal/$binary" \
+              "target/aarch64-apple-darwin/release/$binary" \
+              "target/x86_64-apple-darwin/release/$binary"
+            lipo "target/universal/$binary" -verify_arch arm64 x86_64
+            # A library from Homebrew would be missing on a user's machine.
+            if otool -L "target/universal/$binary" | grep -E '^\s+(/opt/|/usr/local/)'; then
+              echo "::error::$binary links a library outside the system"
+              exit 1
+            fi
+          done
+          target/universal/ffm-mcp --version
+
+      - name: Package (unsigned)
+        env:
+          LABEL: ${{ needs.prepare.outputs.label }}
+        run: scripts/package_macos.sh target/universal "$LABEL" dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffm-macos-universal
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

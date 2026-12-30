@@ -1,0 +1,107 @@
+# Purpose: Proves each review finding as a failing test followed by its fix.
+#
+# Every branch in .github/review-findings.json holds two commits on top of
+# main: a test that fails, then the fix that makes it pass. One job per crate
+# and operating system runs scripts/prove_findings.sh, which checks both
+# commits of every branch and writes a table of the results into the job
+# summary. The branches share one build directory, so a run costs far less
+# than a job per finding would.
+name: Review findings
+
+on:
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: Operating systems to prove the findings on.
+        type: choice
+        options:
+          - ubuntu
+          - ubuntu,macos,windows
+        default: ubuntu
+      only:
+        description: Finding ids separated by commas (empty - all).
+        type: string
+        default: ""
+  push:
+    branches: ["review/findings"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The same crate is rebuilt for every branch with a few changed files.
+  CARGO_INCREMENTAL: 1
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+  CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+  # RUSTFLAGS replaces target.*.rustflags of .cargo/config.toml, so Linux
+  # links without mold.
+  RUSTFLAGS: "-C debuginfo=0"
+
+jobs:
+  plan:
+    name: Plan the proofs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # One job per crate directory and operating system that has findings.
+      - name: Group review-findings.json into the job matrix
+        id: matrix
+        env:
+          SYSTEMS: ${{ inputs.systems || 'ubuntu' }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          matrix=$(jq -c --arg systems "$SYSTEMS" --arg only "$ONLY" '
+            {ubuntu: "ubuntu-26.04", macos: "macos-26", windows: "windows-2025"} as $runners
+            | ($only | split(",") | map(select(. != ""))) as $ids
+            | [ .[]
+                | select(($ids | length) == 0 or (.id as $id | $ids | index($id)))
+                | .crate_dir as $dir
+                | .os[]
+                | select(. as $os | $systems | split(",") | index($os))
+                | {crate_dir: $dir, os: ., runner: $runners[.]} ]
+            | if any(.[]; .runner == null) then error("unknown os in review-findings.json") else . end
+            | unique
+            | {include: .}
+          ' .github/review-findings.json)
+          if [ "$(jq '.include | length' <<<"$matrix")" -eq 0 ]; then
+            echo "::error::No finding matches the chosen systems and ids"
+            exit 1
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  prove:
+    name: ${{ matrix.crate_dir == '.' && 'application' || matrix.crate_dir }} (${{ matrix.os }})
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch main, the base of every branch
+        run: git fetch --quiet --depth 1 origin "+refs/heads/main:refs/remotes/origin/main"
+
+      - name: Install Rust (rust-toolchain.toml)
+        run: rustup toolchain install --no-self-update
+
+      - name: Prove the findings
+        env:
+          CRATE_DIR: ${{ matrix.crate_dir }}
+          SYSTEM: ${{ matrix.os }}
+          ONLY: ${{ inputs.only }}
+        run: scripts/prove_findings.sh .github/review-findings.json "$CRATE_DIR" "$SYSTEM" "$ONLY"
