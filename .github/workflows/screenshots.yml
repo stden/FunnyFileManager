@@ -39,7 +39,7 @@ jobs:
 
       # .cargo/config.toml links with mold on x86-64 Linux.
       - name: Install mold (fast linker)
-        uses: rui314/setup-mold@da13e0b42e392e3a45d1215033a2270b849d7d36 # v1
+        uses: rui314/setup-mold@994fdadcbca47d3bda98b229de2e82f050bd4bdf # v1
 
       - name: Install Rust (rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
