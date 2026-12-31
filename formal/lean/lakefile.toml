@@ -1,0 +1,6 @@
+name = "funny_file_manager"
+version = "0.1.0"
+defaultTargets = ["FunnyFileManager"]
+
+[[lean_lib]]
+name = "FunnyFileManager"

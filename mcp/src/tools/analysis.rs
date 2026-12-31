@@ -1,0 +1,150 @@
+//! Purpose: Where the space went and what changed: directory composition,
+//! duplicates, the largest files and recently modified ones.
+
+use super::json_response;
+use crate::{conversions::format_size, reports, FfmServer};
+use rmcp::{
+    handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router,
+    ErrorData as McpError,
+};
+use serde::Deserialize;
+use serde_json::json;
+use std::time::{Duration, SystemTime};
+
+mod top_k;
+use top_k::{stream_largest, stream_recent};
+
+/// A JSON `days` value is unbounded; the window is capped at a century.
+const MAX_RECENT_DAYS: u64 = 36_500;
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct AnalyseParams {
+    /// Absolute path to the directory to measure
+    pub path: String,
+    /// How many of the largest files to name (default 10)
+    #[serde(default)]
+    pub largest: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct DuplicatesParams {
+    /// Absolute path to the directory to search
+    pub path: String,
+    /// Ignore files smaller than this many bytes (default 1)
+    #[serde(default)]
+    pub min_size: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct LargestParams {
+    /// Absolute path to the directory to search
+    pub path: String,
+    /// How many files to report (default 20)
+    #[serde(default)]
+    pub limit: Option<usize>,
+    /// Ignore files smaller than this many bytes (default 1)
+    #[serde(default)]
+    pub min_size: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct RecentParams {
+    /// Absolute path to the directory to search
+    pub path: String,
+    /// Only files modified within this many days (default 7)
+    #[serde(default)]
+    pub days: Option<u64>,
+    /// How many to return, newest first (default 50)
+    #[serde(default)]
+    pub limit: Option<usize>,
+}
+
+#[tool_router(router = analysis_tools, vis = "pub(super)")]
+impl FfmServer {
+    /// Where a directory's space has gone, in one call.
+    #[tool(
+        description = "Analyse a directory: total size, size of each immediate subdirectory, totals per file kind (source, document, image, audio, video, archive, program, data), and the largest files. Answers 'what is taking up the space' without walking the tree by hand."
+    )]
+    pub(crate) fn analyse_directory(
+        &self,
+        Parameters(params): Parameters<AnalyseParams>,
+    ) -> Result<CallToolResult, McpError> {
+        reports::analyse_directory(self, &params)
+    }
+
+    /// Files with identical content, grouped.
+    #[tool(
+        description = "Find files with identical content under a directory, grouped by checksum. Only files of the same size are hashed, so a tree of unique files costs almost nothing. Hard links of one file count once and are listed under 'hard_links'."
+    )]
+    pub(crate) fn find_duplicates(
+        &self,
+        Parameters(params): Parameters<DuplicatesParams>,
+    ) -> Result<CallToolResult, McpError> {
+        reports::find_duplicates(self, &params)
+    }
+
+    /// What changed lately.
+    #[tool(
+        description = "List files under a directory modified within the last N days, newest first. Answers 'what have I been working on' and 'what did that build touch'."
+    )]
+    pub(crate) fn recent_files(
+        &self,
+        Parameters(params): Parameters<RecentParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let root = self.safe_dir(&params.path)?;
+        let days = params.days.unwrap_or(7).min(MAX_RECENT_DAYS);
+        let cutoff = SystemTime::now()
+            .checked_sub(Duration::from_secs(days.saturating_mul(86_400)))
+            .unwrap_or(SystemTime::UNIX_EPOCH);
+        let (recent, gaps) = stream_recent(&root, cutoff, params.limit.unwrap_or(50).min(10_000));
+
+        let mut result = json!({
+            "path": root.display().to_string(),
+            "days": days,
+            "count": recent.len(),
+            "files": recent
+                .iter()
+                .map(|(modified, file)| json!({
+                    "path": file.relative,
+                    "size": file.size,
+                    "size_human": format_size(file.size),
+                    "modified_unix": modified
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .map_or(0, |since| since.as_secs()),
+                }))
+                .collect::<Vec<_>>(),
+        });
+        gaps.report(&mut result);
+        Ok(json_response(&result))
+    }
+
+    /// What is taking up the space, which `disk_usage` totals but does not name.
+    #[tool(
+        description = "List the largest files under a directory, biggest first. Answers 'what is taking up the space', which disk_usage only totals."
+    )]
+    pub(crate) fn largest_files(
+        &self,
+        Parameters(params): Parameters<LargestParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let root = self.safe_dir(&params.path)?;
+        let limit = params.limit.unwrap_or(20);
+        let min_size = params.min_size.unwrap_or(1);
+        let summary = stream_largest(&root, limit, min_size);
+
+        let mut result = json!({
+            "path": root.display().to_string(),
+            "files_considered": summary.considered,
+            "total_bytes": summary.total_bytes,
+            "files": summary.files
+                .iter()
+                .map(|file| json!({
+                    "path": file.relative,
+                    "size": file.size,
+                    "size_human": format_size(file.size),
+                }))
+                .collect::<Vec<_>>(),
+        });
+        summary.gaps.report(&mut result);
+        Ok(json_response(&result))
+    }
+}

@@ -1,0 +1,517 @@
+[
+  {
+    "id": "core-1",
+    "branch": "fix/core-delete-symlink-swap",
+    "title": "Delete directory trees relative to open folder handles",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib ops::file::tests_delete_swapped",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "core-2",
+    "branch": "fix/core-powershell-path-quoting",
+    "title": "Keep file paths out of the PowerShell script on Windows",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib the_windows_launcher_never_puts_the_path_into_its_script",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "core-3a",
+    "branch": "fix/core-postgres-channel-binding",
+    "title": "Use the RFC 5929 certificate hash for PostgreSQL channel binding",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib postgres::tests::channel_binding::",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "core-3b",
+    "branch": "fix/core-postgres-sslrootcert",
+    "title": "Add sslrootcert for PostgreSQL verify-full with a private CA",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib a_private_ca_is_named_by_sslrootcert",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "core-4a",
+    "branch": "fix/core-brace-quoting",
+    "title": "Quote file names holding braces in apply commands",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib a_name_the_shell_would_brace_expand_is_quoted",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "core-4c",
+    "branch": "fix/core-menu-quote-names",
+    "title": "Pass file names to menu commands unchanged or refuse them",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib -- the_shell_receives_the_selected_name a_name_that_is_not_unicode",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "core-5",
+    "branch": "fix/core-known-hosts",
+    "title": "Keep one bad known_hosts line from blocking every SFTP host",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib known_hosts_lines",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "core-6",
+    "branch": "fix/core-kdbx-zeroize",
+    "title": "Replace manual unsafe zeroing of KeePass secrets with zeroize",
+    "crate_dir": ".",
+    "test_command": "cargo test --test unsafe_boundary_test",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "core-8",
+    "branch": "fix/core-wipe-symlink",
+    "title": "Never zero-fill a file that replaced the checked one",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib ops::wipe::tests::swapped",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "core-9",
+    "branch": "fix/core-sudo-path",
+    "title": "Run only root-owned package managers through sudo",
+    "crate_dir": ".",
+    "test_command": "cargo test --lib a_users_own_apt_get",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "mcp-K",
+    "branch": "fix/mcp-repo-config-safe-defaults",
+    "title": "Disable privileged MCP tools in the repository config",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- tests::repository_config",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-F",
+    "branch": "fix/mcp-view-file-fifo",
+    "title": "view_file: refuse FIFOs and other non-regular files",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- viewing_a_fifo",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "mcp-C1",
+    "branch": "fix/mcp-glob-literal-star",
+    "title": "glob: a pattern star must stay a wildcard",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- a_star_in_the_pattern",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-C2",
+    "branch": "fix/mcp-glob-delete-case",
+    "title": "Pattern deletion and replacement should respect the host's case rules",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- tests::pattern_case",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-E",
+    "branch": "fix/mcp-bookmarks-data-loss",
+    "title": "Bookmarks must survive read and write errors",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- tools::bookmarks::storage::tests",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-L",
+    "branch": "fix/mcp-duplicates-hard-links",
+    "title": "find_duplicates: hard links are one file, not copies",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- hard_links_to_one_file",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "mcp-G",
+    "branch": "fix/mcp-grep-output-limits",
+    "title": "grep: bound the number of matches and the line length",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- tests::grep_limits",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-I1",
+    "branch": "fix/mcp-move-verify-before-remove",
+    "title": "Cross-device move must not delete a source that changed after copying",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- a_file_changed_after_the_copy",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-I2",
+    "branch": "fix/mcp-move-no-replace",
+    "title": "Move must not replace a destination that appears after the check",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- a_destination_that_appeared_after",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-J",
+    "branch": "fix/mcp-http-origin-and-timeout",
+    "title": "HTTP: refuse foreign origins and time out stalled headers",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- http::tests::limits",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-H1",
+    "branch": "fix/mcp-s3-copy-source-encoding",
+    "title": "s3_copy: percent-encode the copy source",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- s3_transfer::tests::encoding",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-H2",
+    "branch": "fix/mcp-s3-download-bounds",
+    "title": "s3_download: stream to disk and keep existing files",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- s3_transfer::tests::limits",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "mcp-A+B",
+    "branch": "fix/mcp-session-lifecycle",
+    "title": "Expire abandoned FFM sessions and wait for their processes",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins -- automation::registry::tests::lifetime",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "mcp-D",
+    "branch": "fix/mcp-incomplete-answers",
+    "title": "Say when an answer is truncated or entries were skipped",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --no-fail-fast --lib --bins -- stopped_by_its_budget tests::incomplete duplicate_groups_skips content_walk_stops inaccessible_or_invalid_text",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-2",
+    "branch": "fix/leak-http-stalled-body",
+    "title": "HTTP client that stops inside a request body keeps its connection forever",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins http::tests::stalled_body",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-3",
+    "branch": "fix/leak-mcp-partial-new-file",
+    "title": "create_file/write_file leave a truncated file after a failed write",
+    "crate_dir": "mcp",
+    "test_command": "cargo test --locked --bins fsops::tests::creating",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-5",
+    "branch": "fix/leak-s3-unbounded-download",
+    "title": "S3 body without a length is read into memory past the 100 MiB limit",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib s3::tests::unknown_length",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-6",
+    "branch": "fix/leak-shell-output-memory",
+    "title": "Output of a : command is kept in memory without a limit",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib ops::shell::pipes::tests::output_past_the_limit",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-7",
+    "branch": "fix/leak-fish-grandchildren",
+    "title": "Programs started by a timed-out fish completion keep running",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib complete::fish::tests::timed_out_fish",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "leak-8",
+    "branch": "fix/leak-lsp-close-hang",
+    "title": "Closing a language server waits for a detached helper holding its pipes",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib lsp::process::tests_detached",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "leak-9",
+    "branch": "fix/leak-sftp-partial-upload",
+    "title": "Failed SFTP upload leaves a partial new file on the server",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib remote::sftp::filesystem::tests_fake::tests_partial",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-10",
+    "branch": "fix/leak-ftp-partial-upload",
+    "title": "Failed FTP upload leaves a partial new file on the server",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib remote::ftp::tests::partial",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-11",
+    "branch": "fix/leak-jira-staging-dir",
+    "title": "Failed Jira snapshot leaves its staging folder and blocks the next export",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib jira::tests::export_staging",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-12",
+    "branch": "fix/leak-git-dirty-cache",
+    "title": "Git status cache grows without a limit",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib git::dirty::tests_cache::visiting",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-13",
+    "branch": "fix/leak-stats-cache",
+    "title": "Folder statistics cache grows without a limit",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib stats::cache",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-14",
+    "branch": "fix/leak-mcp-client-session",
+    "title": "MCP client never closes the sessions it opens on a server",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib mcp_remote::tests::sessions",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "leak-15",
+    "branch": "fix/leak-mcp-tool-pages",
+    "title": "MCP client collects endless pages of tools/list",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers --lib mcp_remote::tests::tool_pages",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "perf-P1",
+    "branch": "fix/perf-copy-buffer",
+    "title": "Non-Linux file copy writes 8 KiB per system call",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib utils::copy_file::buffered::tests::a_big_file",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "perf-P2",
+    "branch": "fix/perf-s3-page-limit",
+    "title": "S3 listing silently truncated after 100 pages",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib s3::tests::list_pages::",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "perf-P3a",
+    "branch": "fix/perf-ftp-stat-mlst",
+    "title": "FTP stat lists the parent folder before every upload",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib remote::ftp::tests::stat::uploading_new_files",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "perf-P3b",
+    "branch": "fix/perf-s3-stat-head",
+    "title": "S3 stat lists the whole parent prefix",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib s3::tests::stat::a_file_is_asked_about_by_its_own_key",
+    "os": [
+      "ubuntu",
+      "macos",
+      "windows"
+    ]
+  },
+  {
+    "id": "perf-P4",
+    "branch": "fix/perf-links-view",
+    "title": "Links view queries every file again",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib ops::panel_details::tests_syscalls::",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "perf-P5",
+    "branch": "fix/perf-hardlink-size",
+    "title": "Folder size counts hard-linked files once per name",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib stats::tests::hard_links::",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  },
+  {
+    "id": "perf-P6",
+    "branch": "fix/perf-move-sync",
+    "title": "Move across filesystems removes source without fsync",
+    "crate_dir": ".",
+    "test_command": "cargo test --features test-helpers,s3 --lib ops::file::remove_moved::tests::every_copied_file",
+    "os": [
+      "ubuntu",
+      "macos"
+    ]
+  }
+]

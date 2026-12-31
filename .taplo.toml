@@ -1,0 +1,7 @@
+# Purpose: Configures taplo TOML linting across repository manifests and config files.
+exclude = ["target/**", ".claude/**", ".codex/**"]
+
+[formatting]
+align_entries = false
+column_width = 100
+indent_string = "    "
