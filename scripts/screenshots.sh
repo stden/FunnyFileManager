@@ -2,6 +2,7 @@
 # Purpose: Renders every README screenshot from the program's own UI code.
 #
 # Usage: sh scripts/screenshots.sh [DIRECTORY]   (default: docs/screenshots)
+# Run as a regular user like CI. The prompt shows # for root and $ for other users.
 set -eu
 
 directory=${1:-docs/screenshots}
