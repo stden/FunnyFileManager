@@ -43,15 +43,6 @@ fn dispatches_tools_checks_panel_kind_and_handles_submit_results() {
     let mut app = App::with_panels(panel(), panel());
 
     run(&mut app, Tool::Markdown("note.md".into())).unwrap();
-    assert!(run(
-        &mut app,
-        Tool::Events {
-            channel: "System",
-            filter: "*",
-            limit: 5,
-        }
-    )
-    .is_err());
     run(&mut app, Tool::Torrents).unwrap();
     assert!(run(&mut app, Tool::Audit("missing.seo".into())).is_err());
 
@@ -64,4 +55,32 @@ fn dispatches_tools_checks_panel_kind_and_handles_submit_results() {
 
     crate::ops::sessions::open(&mut app);
     assert!(run(&mut app, Tool::Audit("site.seo".into())).is_err());
+}
+
+#[test]
+fn event_log_dispatch_respects_platform_and_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let panel = || crate::models::Panel::new(dir.path().to_path_buf()).unwrap();
+    let mut app = App::with_panels(panel(), panel());
+    let events = |channel| Tool::Events {
+        channel,
+        filter: "*",
+        limit: 5,
+    };
+    let result = run(&mut app, events("System"));
+    #[cfg(not(windows))]
+    assert_eq!(
+        result.unwrap_err().to_string(),
+        "Event Log requires Windows"
+    );
+    #[cfg(windows)]
+    {
+        result.unwrap();
+        assert_eq!(app.get_viewer().unwrap().title(), "Windows Event Log");
+        assert!(run(
+            &mut app,
+            events("FunnyFileManager-Nonexistent-Test-Channel")
+        )
+        .is_err());
+    }
 }

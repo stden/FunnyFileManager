@@ -100,8 +100,8 @@ async fn given_named_pipe(w: &mut McpWorld, name: String) {
         assert!(status.success(), "mkfifo failed for {}", path.display());
     }
     #[cfg(not(unix))]
-    unreachable!(
-        "@unix scenario skipped on non-Unix for {name}: {}",
+    panic!(
+        "named pipe fixture requires an @unix scenario: {}",
         path.display()
     );
 }
