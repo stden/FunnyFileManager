@@ -61,7 +61,8 @@ fn inventory_reads_home_and_env_dirs_and_reports_skipped_entries() {
     )
     .unwrap();
     let custom_dir = home.join("custom");
-    std::fs::create_dir_all(&custom_dir).unwrap();
+    // A ninth nested folder exceeds the scan depth on every platform.
+    std::fs::create_dir_all(custom_dir.join("1/2/3/4/5/6/7/8/9")).unwrap();
     std::fs::write(custom_dir.join("weights.onnx"), b"").unwrap();
     let host = Host {
         home: Some(home.to_owned()),
@@ -76,7 +77,6 @@ fn inventory_reads_home_and_env_dirs_and_reports_skipped_entries() {
     drop(inventory(&host));
     drop(ollama_env);
     assert!(lines.iter().any(|l| l.contains("weights.onnx")));
-    #[cfg(unix)]
     assert!(lines.iter().any(|l| l.contains("Partial inventory:")));
 }
 

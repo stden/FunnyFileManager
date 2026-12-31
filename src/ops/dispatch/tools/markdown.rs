@@ -67,9 +67,7 @@ fn preview(body: &str) -> io::Result<PathBuf> {
 }
 
 #[cfg(all(windows, not(test)))]
-fn launch(path: &Path) -> io::Result<()> {
-    crate::platform::open_associated(path)
-}
+use crate::platform::open_associated as launch;
 
 #[cfg(any(not(windows), test))]
 fn launch(path: &Path) -> io::Result<()> {

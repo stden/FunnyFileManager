@@ -84,3 +84,11 @@ fn event_log_dispatch_respects_platform_and_channel() {
         .is_err());
     }
 }
+
+#[test]
+fn missing_system_desktop_defaults_to_the_home_desktop() {
+    let home = tempfile::tempdir().unwrap();
+    let desktop = desktop_folder(None, || Some(home.path().to_owned()));
+    assert_eq!(desktop, Some(home.path().join("Desktop")));
+    assert_eq!(desktop_folder(None, || None), None);
+}

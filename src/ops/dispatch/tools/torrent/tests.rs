@@ -159,3 +159,15 @@ fn only_metadata_files_and_magnets_are_accepted() {
     .is_ok());
     assert!(source(root, "file.txt".into()).is_err());
 }
+
+#[cfg(windows)]
+#[test]
+fn submit_rejects_an_unpaired_surrogate_before_starting_the_download() {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+    let temp = tempfile::tempdir().unwrap();
+    let dest = temp.path().join(OsString::from_wide(&[0xD800]));
+    let magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789";
+    let rt = build_engine().unwrap();
+    let err = submit(&rt, temp.path(), Tool::Add(magnet.into()), Some(&dest)).unwrap_err();
+    assert_eq!(err.to_string(), "Expected UTF-8 destination");
+}

@@ -37,10 +37,19 @@ pub(super) fn run(app: &mut App, tool: Tool) -> io::Result<()> {
     Ok(())
 }
 
+fn desktop_folder(
+    desktop: Option<std::path::PathBuf>,
+    home: impl FnOnce() -> Option<std::path::PathBuf>,
+) -> Option<std::path::PathBuf> {
+    desktop.or_else(|| home().map(|path| path.join("Desktop")))
+}
+
 fn ask_folder(app: &mut App, source: String) {
-    let desktop = directories::UserDirs::new()
-        .and_then(|dirs| dirs.desktop_dir().map(std::path::Path::to_path_buf))
-        .or_else(|| crate::config::user_home().map(|home| home.join("Desktop")));
+    let desktop = desktop_folder(
+        directories::UserDirs::new()
+            .and_then(|dirs| dirs.desktop_dir().map(std::path::Path::to_path_buf)),
+        crate::config::user_home,
+    );
     let path = desktop
         .as_deref()
         .and_then(std::path::Path::to_str)

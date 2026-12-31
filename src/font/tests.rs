@@ -18,3 +18,44 @@ fn external_host_reports_terminal_controlled_messages() {
     );
     assert_eq!(external.saved(None).unwrap(), None);
 }
+
+#[cfg(windows)]
+#[test]
+fn terminal_profile_is_attached_only_with_valid_app_data() {
+    use crate::test_support::EnvVarsGuard;
+    use std::path::Path;
+    let temp = tempfile::tempdir().unwrap();
+    let _guard = EnvVarsGuard::set(&[
+        ("WT_SESSION", Path::new("test")),
+        ("LOCALAPPDATA", temp.path()),
+    ]);
+    assert!(matches!(
+        Host::attach(None, false),
+        Host::WindowsTerminal(_)
+    ));
+    std::env::remove_var("LOCALAPPDATA");
+    assert!(matches!(Host::attach(None, false), Host::External));
+}
+
+#[cfg(windows)]
+#[test]
+fn classic_console_handles_preview_and_poisoned_locks() {
+    use crate::platform::ConsoleFont;
+    let host = Host::console(Ok(ConsoleFont::fixture()), Some(20), false);
+    assert!(host.preview(None).unwrap().starts_with("Font applied"));
+    let Host::Console(font) = &host else {
+        panic!("expected console")
+    };
+    let failed = std::panic::catch_unwind(|| {
+        let _guard = font.lock().unwrap();
+        panic!("aborted font update")
+    });
+    assert!(failed.is_err());
+    assert_eq!(
+        host.preview(None).unwrap_err().to_string(),
+        "Font unavailable"
+    );
+
+    let invalid = Host::console(Ok(ConsoleFont::fixture()), Some(7), true);
+    assert!(invalid.preview(Some(8)).is_ok());
+}

@@ -145,3 +145,20 @@ fn run_clears_gemini_without_invoking_external_logout() {
     assert!(msg.contains("Gemini CLI cache"));
     assert!(!home.join(".gemini/history").exists());
 }
+
+#[cfg(windows)]
+#[test]
+fn gemini_reset_does_not_follow_reparse_points() {
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("outside");
+    let link = temp.path().join("commands");
+    fs::create_dir(&target).unwrap();
+    fs::write(target.join("keep"), "original").unwrap();
+    crate::test_support::make_dir_link(&target, &link).unwrap();
+    assert_eq!(
+        directory(&link).unwrap_err().to_string(),
+        "Skipped a reparse point"
+    );
+    clear_gemini(temp.path()).unwrap();
+    assert_eq!(fs::read_to_string(target.join("keep")).unwrap(), "original");
+}

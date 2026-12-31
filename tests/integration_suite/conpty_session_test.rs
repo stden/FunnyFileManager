@@ -56,6 +56,29 @@ fn terminal_profile_installer_uses_the_saved_font_without_opening_a_session() {
 }
 
 #[test]
+fn terminal_profile_installer_defaults_missing_options_and_requires_a_destination() {
+    let home = TempDir::new().unwrap();
+    let settings = home.path().join("ffm/settings.yaml");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(settings, "options: {}\n").unwrap();
+    let fragment = home
+        .path()
+        .join("Microsoft/Windows Terminal/Fragments/FunnyFileManager/profile.json");
+    let mut command = profile_installer(&home);
+    for app_data in [home.path().as_os_str(), std::ffi::OsStr::new("")] {
+        let output = command.env("APPDATA", app_data).output().unwrap();
+        assert!(output.status.success());
+        let json: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&fragment).unwrap()).unwrap();
+        assert_eq!(json["profiles"][0]["font"]["size"], 16);
+        std::fs::remove_file(&fragment).unwrap();
+    }
+    let missing = command.env_remove("LOCALAPPDATA").output().unwrap();
+    assert!(!missing.status.success());
+    assert!(!fragment.exists());
+}
+
+#[test]
 fn cli_error_routes_report_to_stderr_and_exit_with_failure() {
     for args in [
         &["--automation", "--unknown"][..],

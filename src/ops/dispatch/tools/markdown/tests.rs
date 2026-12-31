@@ -101,3 +101,28 @@ fn print_pdf_with_runs_browser_script_and_handles_failures() {
     let pdf = print_pdf_with(&md, "<h1>ok</h1>", || Ok(ok_script.clone())).unwrap();
     assert_eq!(std::fs::read_to_string(pdf).unwrap(), "PDF\n");
 }
+
+#[cfg(windows)]
+#[test]
+fn print_pdf_runs_an_isolated_browser_fixture() {
+    use crate::test_support::write_executable;
+    let dir = tempfile::tempdir().unwrap();
+    let md = dir.path().join("doc.md");
+    let exe = dir.path().join("browser.cmd");
+    write_executable(&exe, b"@exit /b 1\r\n").unwrap();
+    assert!(print_pdf_with(Path::new(""), "", || Ok(exe.clone())).is_err());
+    let error = print_pdf_with(&md, "<p>fail</p>", || Ok(exe.clone())).unwrap_err();
+    assert_eq!(error.to_string(), "Browser did not produce a PDF");
+    // Parse the browser command as arguments, including paths containing spaces.
+    std::fs::write(
+        dir.path().join("browser.py"),
+        r#"import pathlib, sys
+destination = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--print-to-pdf="))
+pathlib.Path(destination).write_bytes(b"PDF")
+"#,
+    )
+    .unwrap();
+    write_executable(&exe, b"@python \"%~dp0browser.py\" %*\r\n").unwrap();
+    let pdf = print_pdf_with(&md, "<p>ok</p>", || Ok(exe.clone())).unwrap();
+    assert_eq!(std::fs::read(pdf).unwrap(), b"PDF");
+}

@@ -32,7 +32,16 @@ impl Host {
                 Self::WindowsTerminal,
             );
         }
-        let Ok(mut font) = crate::platform::ConsoleFont::capture() else {
+        Self::console(crate::platform::ConsoleFont::capture(), size, explicit)
+    }
+
+    #[cfg(windows)]
+    fn console(
+        captured: io::Result<crate::platform::ConsoleFont>,
+        size: Option<u16>,
+        explicit: bool,
+    ) -> Self {
+        let Ok(mut font) = captured else {
             return Self::External;
         };
         if explicit || size.is_some_and(|points| points > font.original_points()) {

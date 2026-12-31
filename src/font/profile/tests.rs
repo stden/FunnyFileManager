@@ -125,3 +125,18 @@ fn rejects_non_utf8_executable_paths() {
     let exe = Path::new(std::ffi::OsStr::from_bytes(b"/\xff/ffm"));
     assert!(Profile::new(dir.path(), exe).is_err());
 }
+
+#[cfg(windows)]
+#[test]
+fn rejects_surrogate_executable_names_and_invalid_profile_paths() {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+    let temp = tempfile::tempdir().unwrap();
+    let exe = temp.path().join(OsString::from_wide(&[0xD800]));
+    assert!(Profile::new(temp.path(), &exe).is_err());
+    let mut invalid = Profile::new(temp.path(), &temp.path().join("ffm.exe")).unwrap();
+    invalid.path = temp.path().join("invalid\0fragment");
+    assert_eq!(
+        invalid.read().unwrap_err().kind(),
+        io::ErrorKind::InvalidInput
+    );
+}

@@ -97,3 +97,42 @@ fn test_failed_resize_is_not_marked_as_applied() {
 fn test_height_rejects_an_unrepresentable_pixel_count() {
     assert!(pixel_height(36, NonZeroU32::MAX).is_err());
 }
+
+impl ConsoleFont {
+    pub(crate) fn fixture() -> Self {
+        Self::new(sample(), NonZeroU32::new(96).unwrap(), Box::new(|_| Ok(())))
+    }
+}
+
+#[test]
+fn capture_and_restore_use_the_same_buffer() {
+    let dpi = visible_dpi(true, 96).unwrap();
+    assert!(visible_dpi(true, 0).is_err());
+    assert!(visible_dpi(false, 96).is_err());
+    let mut font = ConsoleFont::capture_with(
+        dpi,
+        |_, info| {
+            assert_eq!(usize::try_from(info.cbSize).unwrap(), size_of::<FontInfo>());
+            *info = sample();
+            1
+        },
+        |_, info| {
+            assert!([16, 24].contains(&info.dwFontSize.Y));
+            1
+        },
+    )
+    .unwrap();
+    assert_eq!(font.original_points(), 12);
+    font.apply(Some(18)).unwrap();
+    font.apply(None).unwrap();
+    assert!(ConsoleFont::capture_with(dpi, |_, _| 0, write_font).is_err());
+}
+
+#[test]
+fn win32_rejects_an_ordinary_file_as_a_screen_buffer() {
+    let handle = OwnedHandle::from(tempfile::tempfile().unwrap());
+    let mut info = sample();
+    info.cbSize = u32::try_from(size_of::<FontInfo>()).unwrap();
+    assert_eq!(read_font(&handle, &mut info), 0);
+    assert_eq!(write_font(&handle, &info), 0);
+}
