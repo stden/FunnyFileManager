@@ -16,6 +16,7 @@ fn rejects_invalid_transport_and_token_flags() {
         ),
         (s(&["--token=a", "--token-file=b"]), "not both"),
         (s(&["--token-file=b", "--token=a"]), "not both"),
+        (s(&["--token-file"]), "missing value for --token-file"),
         (s(&["--token-file="]), "must not be empty"),
     ] {
         let err = parse_args(&args, no_env).unwrap_err();
@@ -26,6 +27,11 @@ fn rejects_invalid_transport_and_token_flags() {
 #[test]
 fn rejects_invalid_tool_filters_and_numeric_limits() {
     for (args, expected) in [
+        (s(&["--disable-tools"]), "missing value for --disable-tools"),
+        (
+            s(&["--disable-tools= , "]),
+            "--disable-tools value must not be empty",
+        ),
         (s(&["--tools=,"]), "--tools value must not be empty"),
         (s(&["--tools=bogus"]), "unknown tool group"),
         (

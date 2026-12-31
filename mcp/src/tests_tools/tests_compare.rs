@@ -40,6 +40,33 @@ fn compare_directories_names_what_differs() {
 }
 
 #[test]
+fn compare_directories_lists_remaining_entries_in_both_directions() {
+    let dir = TempDir::new().expect("temp dir");
+    let (server, root) = server_at(&dir);
+    write_file_at(&root.join("short/a"), "shared");
+    write_file_at(&root.join("long/a"), "shared");
+    write_file_at(&root.join("long/c"), "last");
+    write_file_at(&root.join("long/b"), "next");
+
+    for (left, right, extra, empty) in [
+        ("long", "short", "only_in_left", "only_in_right"),
+        ("short", "long", "only_in_right", "only_in_left"),
+    ] {
+        let result = server
+            .compare_directories(Parameters(CompareParams {
+                left: left.to_owned(),
+                right: right.to_owned(),
+            }))
+            .expect("compare unequal directories");
+        let report = tool_json(&result);
+        assert_eq!(report["identical"], false);
+        assert_eq!(report[extra], serde_json::json!(["b", "c"]));
+        assert_eq!(report[empty], serde_json::json!([]));
+        assert_eq!(report["differing_size"], serde_json::json!([]));
+    }
+}
+
+#[test]
 fn compare_directories_says_so_when_they_match() {
     let dir = TempDir::new().expect("temp dir");
     let (server, root) = server_at(&dir);

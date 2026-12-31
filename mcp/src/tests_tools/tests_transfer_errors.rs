@@ -66,6 +66,29 @@ fn batch_copy_and_move_report_blocked_destination_directories() {
 }
 
 #[test]
+fn previews_report_invalid_sources_without_changing_valid_files() {
+    let (_dir, server, root) = blocker_fixture();
+    let copy = json!({
+        "paths": ["absent/file", "nonempty", "src.txt"],
+        "destination": "nonempty/subdir",
+        "dry_run": true
+    });
+    let report = tool_json(&server.batch_copy(params(copy)).unwrap());
+    assert_eq!(report["copied"], json!(["src.txt"]));
+    assert_eq!(report["total_errors"], 2);
+    assert_eq!(report["errors"][0]["path"], "absent/file");
+    assert_eq!(report["errors"][1]["path"], "nonempty");
+    assert!(!root.join("nonempty/subdir").exists());
+
+    let delete = json!({"paths": ["missing", "src.txt"], "dry_run": true});
+    let report = tool_json(&server.batch_delete(params(delete)).unwrap());
+    assert_eq!(report["total_deleted"], 1);
+    assert_eq!(report["total_errors"], 1);
+    assert_eq!(report["errors"][0]["path"], "missing");
+    assert_eq!(fs::read(root.join("src.txt")).unwrap(), b"data");
+}
+
+#[test]
 fn invalid_utf8_files_reject_text_requests() {
     let dir = TempDir::new().expect("temp");
     let (server, root) = server_at(&dir);

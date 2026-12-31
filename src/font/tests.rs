@@ -59,3 +59,23 @@ fn classic_console_handles_preview_and_poisoned_locks() {
     let invalid = Host::console(Ok(ConsoleFont::fixture()), Some(7), true);
     assert!(invalid.preview(Some(8)).is_ok());
 }
+
+#[cfg(windows)]
+#[test]
+fn classic_console_only_shrinks_for_an_explicit_size() {
+    use crate::platform::ConsoleFont;
+
+    for size in [None, Some(10), Some(12)] {
+        let (font, changes) = ConsoleFont::recording();
+        let host = Host::console(Ok(font), size, false);
+        assert!(matches!(host, Host::Console(_)));
+        drop(host);
+        assert!(changes.into_iter().next().is_none());
+    }
+
+    let (font, changes) = ConsoleFont::recording();
+    let host = Host::console(Ok(font), Some(10), true);
+    drop(host);
+    let heights: Vec<_> = changes.into_iter().map(|font| font.dwFontSize.Y).collect();
+    assert_eq!(heights, [13, 16]);
+}

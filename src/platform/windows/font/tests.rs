@@ -12,22 +12,24 @@ fn sample() -> FontInfo {
     }
 }
 
-fn recording() -> (ConsoleFont, mpsc::Receiver<FontInfo>) {
-    let (tx, rx) = mpsc::channel();
-    let font = ConsoleFont::new(
-        sample(),
-        NonZeroU32::new(96).unwrap(),
-        Box::new(move |info| {
-            tx.send(*info).unwrap();
-            Ok(())
-        }),
-    );
-    (font, rx)
+impl ConsoleFont {
+    pub(crate) fn recording() -> (Self, mpsc::Receiver<FontInfo>) {
+        let (tx, rx) = mpsc::channel();
+        let font = Self::new(
+            sample(),
+            NonZeroU32::new(96).unwrap(),
+            Box::new(move |info| {
+                tx.send(*info).unwrap();
+                Ok(())
+            }),
+        );
+        (font, rx)
+    }
 }
 
 #[test]
 fn test_apply_preserves_face_and_restores_exact_dimensions_on_drop() {
-    let (mut font, events) = recording();
+    let (mut font, events) = ConsoleFont::recording();
     assert_eq!(font.original_points(), 12);
     font.apply(Some(16)).unwrap();
     font.apply(Some(16)).unwrap();
@@ -45,7 +47,7 @@ fn test_apply_preserves_face_and_restores_exact_dimensions_on_drop() {
 
 #[test]
 fn test_no_console_write_when_no_change_was_requested() {
-    let (mut font, events) = recording();
+    let (mut font, events) = ConsoleFont::recording();
     font.apply(None).unwrap();
     font.apply(Some(12)).unwrap();
     for outside in [0, 7, 37, u16::MAX] {
@@ -60,7 +62,7 @@ fn test_no_console_write_when_no_change_was_requested() {
 
 #[test]
 fn test_explicit_reset_avoids_a_second_restore_on_drop() {
-    let (mut font, events) = recording();
+    let (mut font, events) = ConsoleFont::recording();
     font.apply(Some(8)).unwrap();
     font.apply(None).unwrap();
     drop(font);
