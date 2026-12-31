@@ -58,6 +58,23 @@ fn a_link_is_held_only_by_a_link_to_the_same_target() {
 }
 
 #[test]
+fn a_folder_never_has_the_same_bytes_as_a_file() {
+    let root = tempfile::tempdir().unwrap();
+    let (file, dir) = (root.path().join("file"), root.path().join("dir"));
+    fs::write(&file, b"hello").unwrap();
+    fs::create_dir(&dir).unwrap();
+    let compared = same_bytes(&file, &dir);
+    // Unix opens a folder and compares lengths; Windows refuses to open it.
+    #[cfg(unix)]
+    assert!(!compared.unwrap());
+    #[cfg(windows)]
+    assert_eq!(
+        compared.unwrap_err().kind(),
+        io::ErrorKind::PermissionDenied
+    );
+}
+
+#[test]
 fn holds_and_same_bytes_propagate_missing_and_mismatched_entries() {
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
@@ -71,7 +88,6 @@ fn holds_and_same_bytes_propagate_missing_and_mismatched_entries() {
     assert!(regular(&p("missing")).is_err());
     assert!(same_bytes(&p("missing"), &p("file")).is_err());
     assert!(same_bytes(&p("file"), &p("missing")).is_err());
-    assert!(!same_bytes(&p("file"), &p("dir")).unwrap());
     #[cfg(unix)]
     {
         symlink("target", p("link")).unwrap();

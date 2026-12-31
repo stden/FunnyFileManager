@@ -84,15 +84,15 @@ theorem validate_soundness (w : Bool) (names : List MemberEntry) (details : List
     have := hnames m hm
     simpa using this
   · intro d hd k hk
-    have hda := hdetails d hd
-    simp only [detailAllowed, hk, Bool.and_eq_true] at hda
-    exact hda.1
+    have hallowed := hdetails d hd
+    simp only [detailAllowed, hk, Bool.and_eq_true] at hallowed
+    exact hallowed.1
   · intro d hd
-    have hda := hdetails d hd
+    have hallowed := hdetails d hd
     cases hk : d.kind with
     | none => simp [hasSetuid, hk]
     | some k =>
-      simp only [detailAllowed, hk, Bool.and_eq_true, Bool.not_eq_true'] at hda
-      exact hda.2
+      simp only [detailAllowed, hk, Bool.and_eq_true, Bool.not_eq_true'] at hallowed
+      exact hallowed.2
 
 end FunnyFileManager.ArchiveSafety

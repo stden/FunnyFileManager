@@ -75,7 +75,7 @@ theorem divideRounded_nearest (n d : Nat) (hd : 0 < d) :
   dsimp only
   by_cases hup : (decide (n % d > d - n % d) || (n % d == d - n % d && (n / d) % 2 == 1)) = true
   · simp only [hup, ↓reduceIte, Nat.add_mul, Nat.one_mul, hmul_comm]
-    have hge : 2 * (n % d) ≥ d := by
+    have hrem_ge : 2 * (n % d) ≥ d := by
       have := (roundsUp_iff n d).mp hup
       omega
     omega
