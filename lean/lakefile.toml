@@ -1,0 +1,9 @@
+name = "ffm-specs"
+defaultTargets = ["FFM"]
+
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "FFM"
+roots = ["FFM", "CheckFont", "CheckTransfers"]
