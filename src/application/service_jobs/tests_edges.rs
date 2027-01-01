@@ -92,7 +92,12 @@ fn service_jobs_pump_skips_slots_with_pending_workers() {
     let (jtx, jira) = pending_slot(JiraReply::Fetched(Err(JiraError::Worker)));
     let (mtx, mcp) = pending_slot(McpReply::Called(Err(McpRemoteError::Worker)));
     let (atx, ai) = pending_slot(Err(AiError::Worker));
-    let mut jobs = ServiceJobs { jira, mcp, ai };
+    let mut jobs = ServiceJobs {
+        jira,
+        mcp,
+        ai,
+        ..ServiceJobs::default()
+    };
     assert_eq!(jobs.pump(&mut app), Redraw::Unchanged);
     drop((jtx, mtx, atx));
 }

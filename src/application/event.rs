@@ -29,11 +29,15 @@ pub(super) const UNANSWERED: Duration = Duration::from_millis(300);
 pub(super) fn next_event<F>(
     read_event: &mut BufferedInput<F>,
     app: &mut App,
+    size: Option<ratatui::layout::Size>,
 ) -> io::Result<Option<Event>>
 where
     F: EventSource,
 {
-    unless_terminal_lost(read_event.read(app), app)
+    match unless_terminal_lost(read_event.read(app), app)? {
+        Some(resize @ Event::Resize(..)) => Ok(Some(read_event.latest_resize(resize, size))),
+        other => Ok(other),
+    }
 }
 
 /// Throw away the keys typed while the event that just ran kept the screen
@@ -93,18 +97,19 @@ fn dispatch_event<B: Backend + Write>(
             crate::popup::paste_text(app, &text);
             Ok(super::Redraw::Needed)
         }
-        Event::Resize(width, height) => terminal
-            .resize(ratatui::layout::Rect::new(0, 0, width, height))
-            .map(|()| super::Redraw::Needed)
-            .map_err(|error| io::Error::other(error.to_string())),
+        Event::Resize(width, height) => {
+            let area = ratatui::layout::Rect::new(0, 0, width, height);
+            if terminal.get_frame().area() == area {
+                return Ok(super::Redraw::Unchanged);
+            }
+            terminal
+                .resize(area)
+                .map(|()| super::Redraw::Needed)
+                .map_err(|error| io::Error::other(error.to_string()))
+        }
         Event::Mouse(mouse) => {
             let area = terminal.get_frame().area();
-            dispatch_mouse(terminal, app, mouse, area, panel_clicks);
-            if mouse.kind == crossterm::event::MouseEventKind::Moved {
-                Ok(super::Redraw::Unchanged)
-            } else {
-                Ok(super::Redraw::Needed)
-            }
+            Ok(dispatch_mouse(terminal, app, mouse, area, panel_clicks))
         }
         Event::Key(key) => Ok(handle_key(terminal, app, key, panel_clicks)),
         Event::FocusGained | Event::FocusLost => Ok(super::Redraw::Unchanged),

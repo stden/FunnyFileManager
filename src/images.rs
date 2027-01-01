@@ -2,10 +2,12 @@
 
 use std::{io::Cursor, path::Path, sync::Arc};
 
-use image::{ImageDecoder, ImageFormat, ImageReader, Limits};
+use image::{metadata::Orientation, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
 
 use crate::fileload::{read_regular, Loaded};
 pub use crate::values::image::DecodedImage;
+
+mod png_preview;
 
 const MAX_COMPRESSED_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_PIXELS: u64 = 16 * 1024 * 1024;
@@ -62,9 +64,28 @@ fn open_reader<R: std::io::BufRead + std::io::Seek>(source: R) -> Result<ImageRe
 
 fn decode_bytes(bytes: Vec<u8>) -> Result<DecodedImage, String> {
     let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let (mut image, orientation, format) = decode_pixels(&bytes)?;
+    drop(bytes);
+    image.apply_orientation(orientation);
+    let image = image.into_rgba8();
+    Ok(DecodedImage {
+        width: image.width(),
+        height: image.height(),
+        format,
+        size,
+        pixels: Arc::from(image.into_raw()),
+    })
+}
+
+fn decode_pixels(bytes: &[u8]) -> Result<(DynamicImage, Orientation, &'static str), String> {
     let mut reader = open_reader(Cursor::new(bytes))?;
     let format = match reader.format() {
-        Some(ImageFormat::Png) => "PNG",
+        Some(ImageFormat::Png) => {
+            if let Some((preview, orientation)) = png_preview::decode(bytes)? {
+                return Ok((preview, orientation, "PNG"));
+            }
+            "PNG"
+        }
         Some(ImageFormat::Jpeg) => "JPEG",
         Some(ImageFormat::Gif) => "GIF",
         Some(ImageFormat::WebP) => "WEBP",
@@ -79,16 +100,8 @@ fn decode_bytes(bytes: Vec<u8>) -> Result<DecodedImage, String> {
         return Err("Image dimensions exceed the viewing limit".to_owned());
     }
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
-    let mut image = image::DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
-    image.apply_orientation(orientation);
-    let image = image.into_rgba8();
-    Ok(DecodedImage {
-        width: image.width(),
-        height: image.height(),
-        format,
-        size,
-        pixels: Arc::from(image.into_raw()),
-    })
+    let image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    Ok((image, orientation, format))
 }
 
 fn decode_limits() -> Limits {

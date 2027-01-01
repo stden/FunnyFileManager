@@ -13,6 +13,7 @@ use crate::WritableTestBackend;
 struct State {
     backend: WritableTestBackend,
     draws: usize,
+    cursor_queries: usize,
     writes: Vec<u8>,
     draw_failure: Option<io::ErrorKind>,
 }
@@ -25,6 +26,7 @@ impl CountingBackend {
         Self(Rc::new(RefCell::new(State {
             backend: WritableTestBackend::new(80, 20),
             draws: 0,
+            cursor_queries: 0,
             writes: Vec::new(),
             draw_failure: None,
         })))
@@ -32,6 +34,10 @@ impl CountingBackend {
 
     pub(in crate::application::tests) fn draws(&self) -> usize {
         self.0.borrow().draws
+    }
+
+    pub(super) fn cursor_queries(&self) -> usize {
+        self.0.borrow().cursor_queries
     }
 
     pub(in crate::application::tests) fn writes(&self) -> Vec<u8> {
@@ -140,6 +146,7 @@ impl Backend for CountingBackend {
     }
 
     fn get_cursor_position(&mut self) -> io::Result<Position> {
+        self.0.borrow_mut().cursor_queries += 1;
         self.0.borrow_mut().backend.get_cursor_position()
     }
 

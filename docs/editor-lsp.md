@@ -5,27 +5,34 @@
 The [September 2026 delivery report](lsp-delivery-2026-09-23.md) records merged
 commits, architecture, review fixes and verification results.
 
-Opening a supported source file with F4 asks whether to trust the workspace. Language
-servers can execute project build scripts and macros. The default choice keeps
-LSP disabled; select **Trust** with Down and confirm with Enter only for a project
-you trust. Approval lasts until FFM exits and applies to that workspace root.
-Approval also permits downloading a missing server using its configured installation
-recipe. Installation and startup run in the background. Editing and saving still
-work if a runtime, network connection or server is unavailable.
-The editor header reports pending trust, startup, readiness, failure, and diagnostic counts.
-Errors and warnings underline the affected text; placing the cursor there shows
-the message in the header. Information and hints are also displayed.
+Opening a supported file with **F4** starts its enabled language server in the
+background. If the executable is missing and the server has an installation
+recipe, FFM downloads and installs it automatically. You can keep editing and
+saving while the server starts or if a prerequisite is missing.
 
-To approve all configured, enabled language servers automatically for every
-workspace, set the editor's trust policy in `settings.yaml`:
+> [!WARNING]
+> By default, FFM trusts every workspace for language services. Opening a file
+> can run project build scripts, macros, and package installation scripts with
+> your account's permissions. Before editing untrusted projects, set the
+> following policy in `settings.yaml` and restart FFM.
 
 ```yaml
 editor:
-  lsp_trust: automatic
+  lsp_trust: prompt
 ```
 
-This also approves configured installation recipes. Use `lsp_trust: prompt`
-(the default) to require confirmation again. The policy applies after restarting FFM.
+With `prompt`, the initial choice keeps LSP disabled. Select **Trust** with
+Down and press Enter to allow installation and startup for that workspace
+until FFM exits. Set `lsp_trust: automatic` or omit the key to restore the
+default. Both policies respect `enabled: false` and `install: null` for
+[individual servers](#the-settings-file).
+
+If FFM cannot read or parse your settings, it asks for workspace approval.
+Replays and headless sessions never launch editor language servers or installers.
+
+The editor header reports startup, readiness, failures and diagnostic counts.
+Errors and warnings underline the affected text. Move the cursor there to read
+the message in the header. FFM also displays information and hints.
 
 ![Built-in editor hover popup, captured from the TUI renderer](images/editor-lsp.png)
 
@@ -60,7 +67,7 @@ its extensions and one word of availability:
 | Tag              | Meaning                                                                                                                          |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `ready` (green)  | The configured command is found, or the installed server that provides it                                                        |
-| `auto` (amber)   | Not installed yet; installs after you trust a workspace, and what it installs with (Python 3, Node.js with npm, Java) is on PATH |
+| `auto` (amber)   | FFM can install this server when you open a matching file. The required runtime is on PATH.                                     |
 | `recipe` (amber) | The configured command is not found, so the auto-install recipe's own program runs instead                                       |
 | `missing` (red)  | Not found, and no auto-install (or no install cache)                                                                             |
 | `error` (red)    | A broken install receipt, or a runtime the install needs is not on PATH (`LSP installation requires Node.js and npm`)            |
@@ -269,8 +276,10 @@ FFM, remove only that server's cache directory (the Language servers dialog
 shows its executable path), and reopen the file.
 Installations wait on a per-recipe lock when another FFM instance is installing.
 Commands have a ten-minute timeout; archive downloads have a five-minute timeout.
-Python needs its venv/pip components; npm must be installed beside Node.js. For
-Java, set JAVA_HOME to a JDK 21+ if PATH still selects an older Java. Package
+Python needs its venv and pip components. On Windows, FFM looks for a Node.js
+installation with npm on PATH. If a version manager provides `node.exe` and
+`npm.exe` shims, FFM can resolve the actual runtime when installation begins.
+For Java, set JAVA_HOME to a JDK 21+ if PATH still selects an older Java. Package
 manager failures show a concise status without exposing captured package output,
 naming the step that failed: `python3 -m venv failed; install python3-venv`,
 `pip install failed` or `npm install failed; check the network`, `the download

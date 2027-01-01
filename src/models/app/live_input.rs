@@ -40,6 +40,7 @@ pub struct LiveInput {
     /// Only live input may read the Cloudflare API token and reach the Cloudflare API.
     pub(crate) cloudflare: crate::models::cloudflare_dns::CloudflareAccess,
     pub(crate) jira: crate::values::jira::JiraAccess,
+    pub(crate) web_services: crate::models::services::linear::Access,
     pub(crate) mcp_remote: crate::values::mcp_remote::McpAccess,
     pub(crate) ai: crate::values::ai::AiAccess,
     /// Whether a finished program's output waits for a key before the panels
@@ -52,6 +53,8 @@ pub struct LiveInput {
     /// cache, `PATH` and `JAVA_HOME`, and the program names it offers. Inert by
     /// default: it finds nothing.
     pub(crate) lsp_probe: crate::lsp::Probe,
+    /// Replayed editor actions must never launch a server or installer.
+    pub(crate) lsp_access: crate::lsp::types::Access,
     /// Whether a refused copy, move or delete may be retried as an
     /// administrator, which asks Windows (UAC). Off by default.
     pub elevation: bool,

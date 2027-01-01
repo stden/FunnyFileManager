@@ -29,6 +29,8 @@ pub(super) struct LoopState {
     usage: super::token_usage_jobs::UsageJobs,
     things: super::things_jobs::ThingsJobs,
     maintenance: super::maintenance_jobs::MaintenanceJobs,
+    #[cfg(windows)]
+    diagnostics: crate::ops::win_bottlenecks::Jobs,
     holiday: holiday::HolidayTicker,
     services: super::service_jobs::ServiceJobs,
     #[cfg(unix)]
@@ -56,6 +58,8 @@ impl LoopState {
             usage: super::token_usage_jobs::UsageJobs::default(),
             things: super::things_jobs::ThingsJobs::default(),
             maintenance: super::maintenance_jobs::MaintenanceJobs::default(),
+            #[cfg(windows)]
+            diagnostics: crate::ops::win_bottlenecks::Jobs::default(),
             holiday: holiday::HolidayTicker::default(),
             services: super::service_jobs::ServiceJobs::default(),
             #[cfg(unix)]
@@ -81,13 +85,16 @@ impl LoopState {
         log_action("Starting event loop");
         while app.lifecycle.is_running() {
             self.prepare_frame(terminal, app)?;
-            let Some(event) = next_event(read, app)? else {
+            let Some(event) = next_event(read, app, self.terminal_size)? else {
                 continue;
             };
             let started = Instant::now();
             let navigation = super::navigation_batch::accepts(app, &event);
+            let resize = matches!(event, crossterm::event::Event::Resize(..));
             let pending = timing::Pending::start(app, &event, started);
             if handle_event(terminal, app, event, &mut self.clicks)? == Redraw::Needed {
+                // Terminal::resize already cleared the viewport before the next size probe.
+                self.terminal_size = self.terminal_size.filter(|_| !resize);
                 self.pending = Some(pending);
                 self.redraw = Redraw::Needed;
             }
@@ -173,9 +180,7 @@ pub(super) fn repaint_after_progress<B: Backend + Write>(
     if !crate::progress::take_painted() {
         return Ok(());
     }
-    // Wipe the glass and both diff buffers. `Terminal::clear` would also ask
-    // the host where the cursor is and wait for the answer, and a terminal
-    // that does not answer would end the session after the progress dialog.
+    // Reset both buffers without Terminal::clear's blocking cursor query.
     terminal
         .backend_mut()
         .clear()

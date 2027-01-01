@@ -28,9 +28,9 @@ impl Default for ViewerSettings {
 #[serde(rename_all = "snake_case")]
 pub enum LspTrust {
     /// Ask before launching or installing servers for a new workspace.
-    #[default]
     Prompt,
     /// Approve every workspace for the configured, enabled servers.
+    #[default]
     Automatic,
 }
 
@@ -53,7 +53,7 @@ impl Default for EditorSettings {
             expand_tabs: false,
             auto_indent: false,
             save_position: true,
-            lsp_trust: LspTrust::Prompt,
+            lsp_trust: LspTrust::default(),
         }
     }
 }

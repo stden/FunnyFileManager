@@ -128,6 +128,6 @@ fn escape_in_typeahead_is_consumed_after_the_operation_finishes() {
     let typed = Typed(VecDeque::from([Event::Key(key_event(KeyCode::Esc))]));
     let mut input = BufferedInput::new(typed);
     event::discard_typeahead(&mut input, &mut app).expect("discard");
-    assert!(event::next_event(&mut input, &mut app).is_err());
+    assert!(event::next_event(&mut input, &mut app, None).is_err());
     assert!(matches!(app.lifecycle, Lifecycle::Running));
 }

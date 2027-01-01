@@ -27,9 +27,8 @@ impl Command {
         };
 
         match cmd {
-            "torrent" | "winevents" | "seo" | "llms" | "chats" | "md" | "pdf" | "debug" => {
-                super::tools::parse(cmd, input)
-            }
+            "torrent" | "winevents" | "seo" | "llms" | "chats" | "md" | "pdf" | "debug" | "gsc"
+            | "search-console" | "linear" => super::tools::parse(cmd, input),
             "cd" => cd_argument(input).map_or_else(|| Self::invalid(input, CD_USAGE), Self::Cd),
             "pwd" => Self::Pwd,
             // A bare `sort` keeps its old meaning: back to name order.

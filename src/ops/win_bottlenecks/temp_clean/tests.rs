@@ -109,6 +109,8 @@ fn temp_scans_are_bounded_and_do_not_follow_links() {
     fs::write(&precious, b"preserve").unwrap();
     let link = root.path().join("linked");
     crate::test_support::make_dir_link(outside.path(), &link).unwrap();
+    assert_eq!(measure_dir_bytes(&link, 10).bytes(), 0);
+    assert!(clean_temp_dir_older_than(&link, SystemTime::now()).is_err());
     assert_eq!(measure_dir_bytes(&precious, 10).bytes(), 0);
     assert_eq!(measure_dir_bytes(root.path(), 0).bytes(), 0);
     assert_eq!(measure_dir_bytes(root.path(), 10).bytes(), 0);

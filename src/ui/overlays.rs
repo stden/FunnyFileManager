@@ -144,10 +144,11 @@ fn render_commands_dialog(
 fn render_service_dialog(
     f: &mut Frame<'_>,
     tracker: &mut crate::mouse::DialogMouse,
-    overlay: &Overlay,
+    overlay: &mut Overlay,
 ) {
     match overlay {
         Overlay::Jira(dialog) => super::jira::render(f, tracker, dialog),
+        Overlay::Linear(dialog) => super::linear::render(f, tracker, dialog),
         Overlay::McpServices(dialog) => super::mcp_remote::render(f, tracker, dialog),
         Overlay::Ai(dialog) => super::ai::render(f, tracker, dialog),
         Overlay::WinFoss(dialog) => super::win_foss::render(f, tracker, dialog),

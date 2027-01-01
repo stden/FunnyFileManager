@@ -1,6 +1,9 @@
 //! Tests for tools.
 
 use super::*;
+
+mod search_console;
+
 #[test]
 fn add_prompts_before_starting_the_network_worker() {
     let dir = tempfile::tempdir().unwrap();

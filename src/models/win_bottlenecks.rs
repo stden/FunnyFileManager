@@ -2,7 +2,7 @@
 
 mod catalog;
 
-pub use catalog::{BottleneckId, BottleneckSeverity, Elevation, FocusDirection};
+pub use catalog::{BottleneckId, BottleneckSeverity, BottleneckWork, Elevation, FocusDirection};
 
 use super::Confirm;
 
@@ -37,6 +37,8 @@ pub enum BottleneckField {
 pub enum BottleneckMode {
     List,
     Confirm { answer: Confirm },
+    Queued(BottleneckWork),
+    Running(BottleneckWork),
 }
 
 /// All state owned by the Windows Performance Bottlenecks overlay.

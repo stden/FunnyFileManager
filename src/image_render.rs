@@ -13,6 +13,7 @@ use ratatui_image::protocol::Protocol;
 mod build;
 mod detect;
 mod mode;
+mod scale;
 pub mod sheet;
 pub use detect::detect;
 pub use mode::{Choice, Mode};

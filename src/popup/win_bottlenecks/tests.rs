@@ -8,6 +8,8 @@ use crate::models::win_bottlenecks::{
 use crate::models::{App, Confirm, Overlay};
 use crate::ops::win_bottlenecks::open_with;
 
+mod busy;
+
 fn test_app() -> App {
     let mut app = App::new().expect("app");
     open_with(
@@ -116,6 +118,7 @@ fn list_keys_route_navigation_rescans_and_buttons() {
         BottleneckField::Rescan,
         BottleneckField::Close,
     ] {
+        let mut app = test_app();
         if let Overlay::WinBottlenecks(d) = &mut app.overlay {
             d.field = field;
         }
@@ -125,7 +128,9 @@ fn list_keys_route_navigation_rescans_and_buttons() {
             BottleneckField::Rescan => {
                 press(&mut app, KeyCode::F(5));
                 press(&mut app, KeyCode::Char('r'));
-                assert_eq!(dialog(&app).mode, BottleneckMode::List);
+                assert_rescan(&app);
+                press(&mut app, KeyCode::Esc);
+                assert!(matches!(app.overlay, Overlay::None));
             }
             _ => assert!(matches!(app.overlay, Overlay::None)),
         }
@@ -137,7 +142,7 @@ fn confirmation_keys_dismiss_or_confirm_an_empty_selection_safely() {
     let mut app = test_app();
     for code in [KeyCode::Esc, KeyCode::Enter, KeyCode::Char('y')] {
         if let Overlay::WinBottlenecks(d) = &mut app.overlay {
-            // Ensure even an affirmative answer can only rescan the host.
+            // An empty confirmation must not queue any system changes.
             d.findings.clear();
             d.mode = BottleneckMode::Confirm {
                 answer: Confirm::No,
@@ -161,7 +166,17 @@ fn shift_r_rescans_and_ctrl_r_is_ignored() {
         &mut app,
         KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL)
     ));
-    assert_eq!(dialog(&app).mode, BottleneckMode::List);
+    assert_rescan(&app);
+}
+
+fn assert_rescan(app: &App) {
+    #[cfg(windows)]
+    assert_eq!(
+        dialog(app).mode,
+        BottleneckMode::Queued(super::BottleneckWork::Rescan)
+    );
+    #[cfg(not(windows))]
+    assert_eq!(dialog(app).mode, BottleneckMode::List);
 }
 
 #[test]

@@ -69,15 +69,86 @@ fn inventory_reads_home_and_env_dirs_and_reports_skipped_entries() {
         ..Host::default()
     };
     let joined = std::env::join_paths([Path::new("relative-dir"), &custom_dir]).unwrap();
-    let dirs_env = crate::test_support::EnvVarGuard::set("FFM_LLM_DIRS", Path::new(&joined));
+    let _env = crate::test_support::EnvVarsGuard::set(&[
+        ("FFM_LLM_DIRS", Path::new(&joined)),
+        ("OLLAMA_MODELS", &home.join(".ollama/models")),
+        ("HF_HOME", &home.join("hf")),
+        ("HF_HUB_CACHE", &home.join("hf/hub")),
+    ]);
     let lines = inventory(&host);
-    drop(dirs_env);
-    let ollama_env =
-        crate::test_support::EnvVarGuard::set("OLLAMA_MODELS", &home.join(".ollama/models"));
-    drop(inventory(&host));
-    drop(ollama_env);
+    assert!(lines
+        .iter()
+        .any(|l| l.contains("Ollama") && l.ends_with("latest")));
     assert!(lines.iter().any(|l| l.contains("weights.onnx")));
     assert!(lines.iter().any(|l| l.contains("Partial inventory:")));
+}
+
+fn model_fixtures(home: &Path) -> io::Result<()> {
+    for (folder, file) in [
+        ("manifests", "latest"),
+        ("hub", "a.gguf"),
+        ("cache", "b.onnx"),
+        ("16", "c.ggml"),
+        ("17", "d.gguf"),
+    ] {
+        std::fs::create_dir(home.join(folder))?;
+        std::fs::write(home.join(folder).join(file), "")?;
+    }
+    Ok(())
+}
+
+#[test]
+fn custom_inventory_without_provider_variables_never_scans_the_working_directory() -> io::Result<()>
+{
+    const ISOLATED: &str = "FFM_TEST_MODEL_DIRS_UNSET";
+    if std::env::var_os(ISOLATED).is_some() {
+        let mut found = Inventory::default();
+        found.custom();
+        assert_eq!(found.visited, 0);
+        assert_eq!(found.skipped, 0);
+        return Ok(());
+    }
+    let temp = tempfile::tempdir()?;
+    std::fs::write(temp.path().join("unrelated.gguf"), b"")?;
+    let status = std::process::Command::new(std::env::current_exe()?)
+        .args(["--exact", std::thread::current().name().unwrap()])
+        .current_dir(temp.path())
+        .env(ISOLATED, "1")
+        .env_remove("OLLAMA_MODELS")
+        .env_remove("HF_HOME")
+        .env_remove("HF_HUB_CACHE")
+        .env_remove("FFM_LLM_DIRS")
+        .status()?;
+    assert!(status.success());
+    Ok(())
+}
+
+#[test]
+fn custom_inventory_uses_provider_subfolders_and_only_the_first_sixteen_roots() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path();
+    model_fixtures(home)?;
+    let mut paths = vec![home.join("missing"); 15];
+    paths.extend([home.join("16"), home.join("17")]);
+    let joined = std::env::join_paths(paths).unwrap();
+    let _env = crate::test_support::EnvVarsGuard::set(&[
+        ("OLLAMA_MODELS", home),
+        ("HF_HOME", home),
+        ("HF_HUB_CACHE", &home.join("cache")),
+        ("FFM_LLM_DIRS", Path::new(&joined)),
+    ]);
+    let mut found = Inventory::default();
+    found.custom();
+    assert_eq!(found.entries.len(), 4);
+    for (provider, file) in [
+        ("Ollama", "latest"),
+        ("Hugging Face", "a.gguf"),
+        ("Hugging Face", "b.onnx"),
+        ("Custom", "c.ggml"),
+    ] {
+        assert!(found.entries.contains(&format!("  {provider:<14} {file}")));
+    }
+    Ok(())
 }
 
 #[test]
@@ -87,11 +158,19 @@ fn scan_with_accounts_for_read_and_entry_errors() {
     inv.scan_with("Custom", temp.path(), |_| {
         Err(io::ErrorKind::PermissionDenied.into())
     });
+    std::fs::write(temp.path().join("valid.gguf"), "").unwrap();
     inv.scan_with("Custom", temp.path(), |dir| {
         Ok(vec![
             Err(io::ErrorKind::Other.into()),
             Ok(dir.join("vanished.gguf")),
+            Ok(dir.join("valid.gguf")),
         ])
     });
     assert_eq!(inv.skipped, 3);
+    assert_eq!(inv.visited, 3);
+    assert_eq!(inv.entries.len(), 1);
+    assert!(inv
+        .entries
+        .iter()
+        .any(|entry| entry.ends_with("valid.gguf")));
 }

@@ -68,4 +68,8 @@ fn button_clicks_select_list_actions_and_map_confirmation_to_yes_and_no() {
     win_bottlenecks::request_fix(&mut app);
     assert_eq!(code(&mut app, 0), KeyCode::Char('y'));
     assert_eq!(code(&mut app, 1), KeyCode::Char('n'));
+    if let Overlay::WinBottlenecks(dialog) = &mut app.overlay {
+        dialog.mode = BottleneckMode::Running(crate::models::win_bottlenecks::BottleneckWork::Scan);
+    }
+    assert_eq!(code(&mut app, 0), KeyCode::Esc);
 }

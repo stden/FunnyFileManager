@@ -28,6 +28,7 @@ pub(super) fn is_pending(app: &App) -> bool {
                 | TempCleanupState::Deleting
         ),
         Overlay::Jira(dialog) => dialog.is_busy(),
+        Overlay::Linear(dialog) => dialog.is_busy(),
         Overlay::McpServices(dialog) => dialog.is_busy(),
         Overlay::Ai(dialog) => dialog.is_busy(),
         _ => false,

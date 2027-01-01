@@ -17,6 +17,8 @@ pub const HELP_LINES: &[&str] = &[
     ":torrent add <file.torrent or magnet> | :torrent",
     ":torrent pause <id> | :torrent resume <id>",
     ":llms - models and clients | :chats - local AI sessions",
+    ":linear - F8 connect, F3 view, F4 edit, F2 save issue",
+    ":gsc - choose a Google account for vivasan.app Search Console",
     ":md / :pdf - preview or export selected Markdown",
     ":seo site.seo - audit pages",
     "F9 > Commands > Cloudflare DNS > g - Google Search Console TXT",

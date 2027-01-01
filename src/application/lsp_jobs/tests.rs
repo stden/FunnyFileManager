@@ -14,9 +14,10 @@ use tempfile::TempDir;
 
 mod trust;
 
-fn app(root: &TempDir) -> App {
+pub(super) fn app(root: &TempDir) -> App {
     let panel = || Panel::from_entries(root.path().to_path_buf(), Vec::new());
     let mut app = App::with_panels(panel(), panel());
+    app.live.lsp_access = crate::lsp::types::Access::Live;
     app.set_overlay(Overlay::Editor(Editor::from_content(
         "main.rs".into(),
         root.path().join("main.rs"),

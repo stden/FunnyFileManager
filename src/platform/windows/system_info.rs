@@ -131,10 +131,20 @@ fn uptime_millis() -> u64 {
 
 /// Samples overall CPU load percentage across a short interval via `GetSystemTimes`.
 pub fn cpu_load_percent() -> io::Result<f64> {
-    let first = raw_system_times()?;
-    std::thread::sleep(Duration::from_millis(200));
-    let second = raw_system_times()?;
-    Ok(load_between(first, second))
+    sample_cpu_during(|| ()).1
+}
+
+/// Run other probes between counter reads, waiting only for the remainder of
+/// the sample interval. Failed CPU counters do not suppress independent probes.
+pub fn sample_cpu_during<T>(read: impl FnOnce() -> T) -> (T, io::Result<f64>) {
+    let first = raw_system_times();
+    let start = std::time::Instant::now();
+    let report = read();
+    let load = first.and_then(|before| {
+        std::thread::sleep(Duration::from_millis(200).saturating_sub(start.elapsed()));
+        raw_system_times().map(|after| load_between(before, after))
+    });
+    (report, load)
 }
 
 fn load_between(first: (u64, u64, u64), second: (u64, u64, u64)) -> f64 {

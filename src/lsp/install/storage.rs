@@ -6,7 +6,7 @@ use super::{
     launch::Launch,
     recipes, InstallError,
 };
-use crate::config::ServerSettings;
+use crate::config::{InstallRecipe, ServerSettings};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, TryLockError},
@@ -38,23 +38,39 @@ pub(super) fn prepare_with(
     crate::file_write::create_dirs_owner_only(cache).map_err(InstallError::cache)?;
     let _lock = lock(&cache.join(format!("{key}.lock")), stop)?;
     let destination = cache.join(&key);
+    #[cfg(windows)]
+    let node = matches!(recipe, InstallRecipe::Npm { .. })
+        .then(|| super::windows_node::Runtime::resolve(environment, cache, stop))
+        .transpose()?;
+    #[cfg(windows)]
+    let environment = node.as_ref().map_or(environment, |runtime| runtime);
     if !destination.exists() {
-        let staging = tempfile::Builder::new()
-            .prefix("install-")
-            .tempdir_in(cache)
-            .map_err(InstallError::cache)?;
-        recipes::install(recipe, staging.path(), stop, environment)?;
-        let launch = super::launch::for_recipe(recipe, staging.path(), stop, environment)?;
-        let receipt =
-            serde_json::to_vec(&launch).map_err(crate::lsp::logged(InstallError::Recipe))?;
-        fs::write(staging.path().join("ready.json"), receipt)?;
-        check_cancel(stop)?;
-        fs::rename(staging.path(), &destination)?;
+        publish(recipe, cache, &destination, stop, environment)?;
     }
     let receipt = read_receipt(&destination)?;
     let launch: Launch =
         serde_json::from_slice(&receipt).map_err(crate::lsp::logged(InstallError::Recipe))?;
     launch.settings(settings, &destination, workspace, environment, stop)
+}
+
+fn publish(
+    recipe: &InstallRecipe,
+    cache: &Path,
+    destination: &Path,
+    stop: &AtomicBool,
+    environment: &dyn Environment,
+) -> Result<(), InstallError> {
+    let staging = tempfile::Builder::new()
+        .prefix("install-")
+        .tempdir_in(cache)
+        .map_err(InstallError::cache)?;
+    recipes::install(recipe, staging.path(), stop, environment)?;
+    let launch = super::launch::for_recipe(recipe, staging.path(), stop, environment)?;
+    let receipt = serde_json::to_vec(&launch).map_err(crate::lsp::logged(InstallError::Recipe))?;
+    fs::write(staging.path().join("ready.json"), receipt)?;
+    check_cancel(stop)?;
+    fs::rename(staging.path(), destination)?;
+    Ok(())
 }
 
 #[cfg(test)]

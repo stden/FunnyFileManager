@@ -102,6 +102,12 @@ fn entry_links(
         return Some(text);
     }
     let entry_path = path.join(entry.disk_name());
+    #[cfg(windows)]
+    if entry.kind == crate::values::entry::EntryKind::File {
+        if let Some(count) = windows::plain_file_links(&entry_path) {
+            return Some(count);
+        }
+    }
     let metadata = lstat(&entry_path).ok()?;
     Some(links(&entry_path, &metadata))
 }

@@ -11,7 +11,7 @@ pub fn specification(page: SettingsPage) -> (&'static str, &'static str, &'stati
         P::Interface => ("Interface settings", "on", "Show the menu clock: on/off"),
         P::Language => ("Languages", "English", "Menu language: English or a path to a JSON label translation dictionary"),
         P::Plugins => ("Plugins configuration", "", "Plugin command to offer from the user menu"),
-        P::PluginManager => ("Plugins manager settings", "10", "Shell and plugin command timeout in seconds (1–3600)"),
+        P::PluginManager => ("Plugins manager settings", "300", "Shell and plugin command timeout in seconds (1–3600)"),
         P::Dialog => ("Dialog settings", "on", "Allow Escape to dismiss menu prompts: on/off"),
         P::Menu => ("Menu settings", "on", "Wrap menu navigation at the first/last entry: on/off"),
         P::CommandLine => ("Command line settings", "500", "Number of recent commands shown by History (1–500)"),

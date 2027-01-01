@@ -108,9 +108,8 @@ impl Settings {
         dir().map(|dir| dir.join(document::FILE_NAME))
     }
 
-    /// The saved settings, or the defaults when there is no file, it cannot be
-    /// read, or it does not parse. Only the last two are worth a log line: a
-    /// first run has no file, and that is not an error.
+    /// An absent file uses the defaults. If a file exists but cannot be read
+    /// or parsed, ask for workspace approval in case it disabled a server.
     #[must_use]
     pub fn load() -> Self {
         let Some(path) = Self::path() else {
@@ -118,7 +117,9 @@ impl Settings {
         };
         Self::load_from(&path).unwrap_or_else(|error| {
             crate::diagnostics::log_error(&format!("settings: {}: {error}", path.display()));
-            Self::default()
+            let mut settings = Self::default();
+            settings.editor.lsp_trust = LspTrust::Prompt;
+            settings
         })
     }
 

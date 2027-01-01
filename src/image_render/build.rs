@@ -5,7 +5,7 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
-use image::{imageops::FilterType, DynamicImage, Rgba, RgbaImage};
+use image::{DynamicImage, Rgba, RgbaImage};
 use ratatui::{
     buffer::Buffer,
     layout::{Rect, Size},
@@ -16,7 +16,7 @@ use ratatui_image::{
     Image,
 };
 
-use super::{Frame, Key, Mode, DEFAULT_CELL};
+use super::{scale, Frame, Key, Mode, DEFAULT_CELL};
 
 const MAX_RENDER_SIDE: u32 = 2048;
 /// A sixel row holds six rows of pixels.
@@ -36,7 +36,7 @@ pub(super) fn frame(key: &Key) -> Option<Frame> {
 pub(super) fn protocol(key: &Key) -> Option<Protocol> {
     let (image, size) = fitted(key)?;
     let graphics = match key.mode {
-        Mode::Halfblocks => None,
+        Mode::Halfblocks => return Halfblocks::new(image, size).ok().map(Protocol::Halfblocks),
         Mode::Iterm2 => iterm2(image, size),
         Mode::Kitty => kitty(image, size),
         Mode::Sixel => sixel(image, size),
@@ -120,21 +120,15 @@ fn iterm2(image: DynamicImage, size: Size) -> Option<Protocol> {
     Some(Protocol::ITerm2(protocol))
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static FIT_COUNT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 fn fitted(key: &Key) -> Option<(DynamicImage, Size)> {
-    let image = &key.image;
-    let rgba = RgbaImage::from_raw(image.width, image.height, image.pixels.to_vec())?;
-    let mut source = DynamicImage::ImageRgba8(rgba);
-    if key.zoom > 1 {
-        let width = (image.width / u32::from(key.zoom)).max(1);
-        let height = (image.height / u32::from(key.zoom)).max(1);
-        let x = key.pan.0.min(image.width.saturating_sub(width));
-        let y = key.pan.1.min(image.height.saturating_sub(height));
-        source = source.crop_imm(x, y, width, height);
-    }
-    let (width, height) = bounds(key);
-    let source = source
-        .resize(width, height, FilterType::Triangle)
-        .into_rgba8();
+    #[cfg(test)]
+    FIT_COUNT.set(FIT_COUNT.get() + 1);
+    let source = scale::resize(key, bounds(key))?;
     let image = checkerboard(&source);
     let (cell_width, cell_height) = cell(key);
     let size = Size::new(

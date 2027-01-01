@@ -21,6 +21,7 @@ use crate::models::services::ai::AiRequestId;
 use crate::models::services::jira::JiraRequestId;
 use crate::models::services::mcp_remote::McpRequestId;
 use crate::models::App;
+use crate::ops::linear;
 use crate::values::ai::{AiAccess, AiError, AiRequest, AiResponse};
 use crate::values::jira::{JiraAccess, JiraError, JiraReply, JiraRequest};
 use crate::values::mcp_remote::{McpAccess, McpRemoteError, McpReply, McpRequest};
@@ -43,6 +44,7 @@ const fn ai_fallback(_request: &AiRequest) -> AiReply {
 #[derive(Default)]
 pub(super) struct ServiceJobs {
     jira: WorkerSlot<JiraRequestId, JiraReply>,
+    linear: WorkerSlot<(), linear::Response>,
     mcp: WorkerSlot<McpRequestId, McpReply>,
     ai: WorkerSlot<AiRequestId, AiReply>,
 }
@@ -50,6 +52,12 @@ pub(super) struct ServiceJobs {
 impl ServiceJobs {
     pub(super) fn pump(&mut self, app: &mut App) -> Redraw {
         self.pump_jira(app)
+            .or(self.linear.pump_with(
+                app,
+                "ffm-linear",
+                (linear::take, linear::fallback, linear::publish),
+                linear::execute,
+            ))
             .or(self.pump_mcp(app))
             .or(self.pump_ai(app))
     }

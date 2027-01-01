@@ -28,6 +28,24 @@ fn wait_until(jobs: &mut ServiceJobs, app: &mut App, done: impl Fn(&App) -> bool
 }
 
 #[test]
+fn offline_linear_job_delivers_failure_without_network() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = test_app(temp.path());
+    let mut dialog = crate::models::LinearDialog::default();
+    dialog.connect("lin_api_dummy".into());
+    app.set_overlay(Overlay::Linear(Box::new(dialog)));
+    let mut jobs = ServiceJobs::default();
+    wait_until(
+        &mut jobs,
+        &mut app,
+        |app| matches!(&app.overlay,Overlay::Linear(d) if !d.is_busy()),
+    );
+    assert!(
+        matches!(&app.overlay,Overlay::Linear(d) if d.error.as_deref()==Some("Linear is offline"))
+    );
+}
+
+#[test]
 fn offline_jira_job_fails_without_network() {
     let temp = tempfile::TempDir::new().expect("temp");
     let (mut app, mut jobs) = (test_app(temp.path()), ServiceJobs::default());

@@ -5,7 +5,7 @@ fn image_file(name: &str, format: ImageFormat) -> (tempfile::TempDir, std::path:
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join(name);
     let image = image::RgbaImage::from_pixel(2, 1, image::Rgba([220, 10, 20, 255]));
-    image::DynamicImage::ImageRgba8(image)
+    DynamicImage::ImageRgba8(image)
         .save_with_format(&path, format)
         .expect("image fixture");
     (dir, path)
@@ -87,13 +87,13 @@ fn oversized_dimensions_are_rejected_before_pixel_allocation() {
 
 #[test]
 fn excessive_pixel_count_is_rejected_even_with_valid_axis_lengths() {
-    use base64::Engine as _;
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join("too-many-pixels.png");
-    // 5000 × 5000: each side fits MAX_DIMENSION, but the pixel count does not.
-    let bytes = base64::engine::general_purpose::STANDARD.decode(
-        "iVBORw0KGgoAAAANSUhEUgAAE4gAABOICAYAAABdmIfLAAAACUlEQVR4nGMAAAABAAFe/335AAAAAElFTkSuQmCC"
-    ).expect("fixture");
+    // Both sides fit, but the source exceeds even the streaming pixel budget.
+    let mut bytes = Vec::new();
+    png::Encoder::new(&mut bytes, MAX_DIMENSION, MAX_DIMENSION)
+        .write_header()
+        .expect("PNG header");
     std::fs::write(&path, bytes).expect("fixture");
     assert!(decode(&path)
         .expect_err("too many pixels")
@@ -189,3 +189,4 @@ fn open_reader_propagates_io_errors_while_guessing_format() {
 }
 
 mod formats;
+mod large_png;

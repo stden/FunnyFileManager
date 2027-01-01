@@ -91,8 +91,12 @@ Later effects live in sibling modules (`archive`, `attributes`, `apply`,
 [module-structure.md](../knowledge-base/02-architecture/module-structure.md). New behavior
 belongs in the matching `ops` child, not in `handlers`.
 
-Shell fallback is bounded to ten seconds, accepts Esc or Ctrl+C cancellation,
-and discards other keys received while the event loop is waiting for the child.
+Shell fallback defaults to five minutes in interactive sessions and ten seconds
+in headless sessions. An explicit **Options → Plugins manager settings** timeout
+(1–3600 seconds) overrides both defaults. **Esc** or **Ctrl+C** cancels an
+interactive command. FFM discards other keys while waiting for the child.
+After the shell exits, FFM waits up to 200 ms per output stream so a background
+process holding a pipe open cannot keep the interface waiting for minutes.
 
 Viewer-producing operations in [viewer.rs](../../src/ops/viewer.rs) may install
 `Overlay::Viewer` and update status. `handle_view` enforces the 10 MiB limit,

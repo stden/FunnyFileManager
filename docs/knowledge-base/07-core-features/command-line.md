@@ -165,8 +165,11 @@ Unknown commands run in the active panel directory:
 - Unix: `sh -c <command>`
 - Windows: `cmd /D /C <command>` with `CREATE_NO_WINDOW`
 
-Execution is capped at `SettingsPage::PluginManager` seconds (configurable 1–3600 s,
-default `10`) and can be cancelled sooner with `Esc` or Ctrl+C. Either way the
+Interactive commands default to 300 seconds. Headless commands default to 10 seconds.
+An explicit **F9 → Options → Plugins manager settings** timeout
+(`options.PluginManager`, 1–3600 seconds) overrides both defaults.
+After the shell exits, each output stream has a separate 200 ms drain limit.
+You can cancel an interactive command sooner with `Esc` or Ctrl+C. Either way the
 whole process group is killed. The two endings are reported apart, in the status
 bar and the transcript: `cancelled: <command>` for a cancel, which is not an
 error, and `stopped '<command>': timed out after Ns (Esc stops it sooner)` for the limit. Only a shell that

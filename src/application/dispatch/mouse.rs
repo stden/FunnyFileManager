@@ -2,12 +2,14 @@
 
 use std::io::Write;
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{backend::Backend, Terminal};
 
 use crate::action::Action;
+use crate::application::Redraw;
 use crate::diagnostics::log_action;
 use crate::models::{App, CommandLine, Overlay, ViewMode};
+use crate::mouse::{PanelClicks, Target, Wheel};
 
 use super::{dialog_mouse, dispatch_action, dispatch_key, panel_mouse};
 
@@ -23,46 +25,67 @@ use super::{dialog_mouse, dispatch_action, dispatch_key, panel_mouse};
 /// click runs exactly what Enter runs, including whatever guards and dialogs
 /// Enter goes through. A key-bar cell is the one gesture that is a key: it
 /// presses `F(n)` with the modifiers held, which is what its label says.
-pub(in crate::application) fn dispatch_mouse<B>(
+pub(in crate::application) fn dispatch_mouse<B: Backend + Write>(
     terminal: &mut Terminal<B>,
     app: &mut App,
-    mouse: crossterm::event::MouseEvent,
+    mouse: MouseEvent,
     area: ratatui::layout::Rect,
-    panel_clicks: &mut crate::mouse::PanelClicks,
-) where
-    B: Backend + Write,
-{
+    panel_clicks: &mut PanelClicks,
+) -> Redraw {
+    let wheel = Wheel::of(mouse.kind);
+    if wheel.is_none() && mouse.kind != MouseEventKind::Down(MouseButton::Left) {
+        return dispatch_pointer(terminal, app, mouse, panel_clicks);
+    }
     let target = panel_mouse::hit(app, area, mouse.column, mouse.row);
-    if overlay_consumes_mouse(terminal, app, mouse, target, panel_clicks)
-        || dispatch_scroll(terminal, app, mouse, target, panel_clicks)
-        || !is_panel_press(mouse, panel_clicks)
-    {
-        return;
+    if overlay_consumes_mouse(terminal, app, mouse, target, panel_clicks) {
+        return Redraw::Needed;
+    }
+    if let Some(wheel) = wheel {
+        return dispatch_scroll(terminal, app, wheel, target, panel_clicks);
     }
     if app.view == ViewMode::Console {
         panel_clicks.reset();
-        return;
+        return Redraw::Unchanged;
     }
     if mouse.row == area.y {
         if let Some(heading) = crate::ui::heading_at(area, mouse.column) {
             panel_clicks.reset();
             app.set_menu(crate::menu::Menu::open(heading));
-            return;
+            return Redraw::Needed;
         }
     }
     log_action(&format!("Mouse click: {target:?}"));
-    dispatch_target(terminal, app, target, mouse.modifiers, panel_clicks);
+    dispatch_target(terminal, app, target, mouse.modifiers, panel_clicks)
+}
+
+/// A release can end a dialog drag or preserve a pending double-click.
+/// Only a change in dialog position needs a frame.
+fn dispatch_pointer<B: Backend + Write>(
+    terminal: &mut Terminal<B>,
+    app: &mut App,
+    mouse: MouseEvent,
+    clicks: &mut PanelClicks,
+) -> Redraw {
+    if app.overlay.is_active() {
+        clicks.reset();
+        let before = app.dialog_mouse.offset;
+        dialog_mouse::dispatch_dialog_mouse(terminal, app, mouse);
+        if app.dialog_mouse.offset != before {
+            return Redraw::Needed;
+        }
+    } else if mouse.kind != MouseEventKind::Up(MouseButton::Left) {
+        clicks.reset();
+    }
+    Redraw::Unchanged
 }
 
 fn overlay_consumes_mouse<B: Backend + Write>(
     terminal: &mut Terminal<B>,
     app: &mut App,
-    mouse: crossterm::event::MouseEvent,
-    target: crate::mouse::Target,
-    panel_clicks: &mut crate::mouse::PanelClicks,
+    mouse: MouseEvent,
+    target: Target,
+    panel_clicks: &mut PanelClicks,
 ) -> bool {
-    use crate::mouse::Target;
-    use crossterm::event::{MouseButton, MouseEventKind};
     if !app.overlay.is_active() {
         return false;
     }
@@ -86,50 +109,32 @@ fn overlay_consumes_mouse<B: Backend + Write>(
 fn dispatch_scroll<B: Backend + Write>(
     terminal: &mut Terminal<B>,
     app: &mut App,
-    mouse: crossterm::event::MouseEvent,
-    target: crate::mouse::Target,
-    panel_clicks: &mut crate::mouse::PanelClicks,
-) -> bool {
-    use crate::mouse::{Target, Wheel};
-    let Some(wheel) = Wheel::of(mouse.kind) else {
-        return false;
-    };
+    wheel: Wheel,
+    target: Target,
+    panel_clicks: &mut PanelClicks,
+) -> Redraw {
     let action = match wheel {
         Wheel::Up => Action::NavUp,
         Wheel::Down => Action::NavDown,
     };
     panel_clicks.reset();
-    if app.view == ViewMode::Console {
-        dispatch_action(terminal, app, action);
-    } else if let Target::PanelRow { side, .. } | Target::Panel(side) = target {
+    if app.view == ViewMode::Panels {
+        let (Target::PanelRow { side, .. } | Target::Panel(side)) = target else {
+            return Redraw::Unchanged;
+        };
         app.active_panel = side;
-        dispatch_action(terminal, app, action);
     }
-    true
-}
-
-fn is_panel_press(
-    mouse: crossterm::event::MouseEvent,
-    clicks: &mut crate::mouse::PanelClicks,
-) -> bool {
-    use crossterm::event::{MouseButton, MouseEventKind};
-    if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
-        return true;
-    }
-    if mouse.kind != MouseEventKind::Up(MouseButton::Left) {
-        clicks.reset();
-    }
-    false
+    dispatch_action(terminal, app, action);
+    Redraw::Needed
 }
 
 fn dispatch_target<B: Backend + Write>(
     terminal: &mut Terminal<B>,
     app: &mut App,
-    target: crate::mouse::Target,
+    target: Target,
     modifiers: KeyModifiers,
-    panel_clicks: &mut crate::mouse::PanelClicks,
-) {
-    use crate::mouse::Target;
+    panel_clicks: &mut PanelClicks,
+) -> Redraw {
     match target {
         Target::FunctionKey(number) => {
             panel_clicks.reset();
@@ -146,6 +151,10 @@ fn dispatch_target<B: Backend + Write>(
             panel_clicks.reset();
             app.set_overlay(Overlay::CommandLine(CommandLine::default()));
         }
-        Target::Nothing => panel_clicks.reset(),
+        Target::Nothing => {
+            panel_clicks.reset();
+            return Redraw::Unchanged;
+        }
     }
+    Redraw::Needed
 }

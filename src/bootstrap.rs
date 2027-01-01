@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use ratatui::{backend::CrosstermBackend, Terminal};
 
-use crate::models::App;
+use crate::models::{services::linear::Access, App};
 use crate::recording::{Input, RecordingDisabled};
 use at_exit::end_session;
 mod font;
@@ -118,14 +118,13 @@ fn install_hosts(app: &mut App, input: &Input) {
     app.live = live_input(input);
 }
 
-/// What only live input gets. The pause reads a live key; a replay has none to
-/// give it. Nor does a replay get the real machine: replaying a session never
-/// edits an MCP client's config, and its Language servers dialog probes
-/// nothing.
+/// A replay has no live hosts. Recordings must never capture a Linear key.
 fn live_input(input: &Input) -> crate::models::LiveInput {
-    if !matches!(input, Input::Live(_)) {
-        return crate::models::LiveInput::default();
-    }
+    let web_services = match input {
+        Input::Replay(_) => return crate::models::LiveInput::default(),
+        Input::Live(Some(_)) => Access::BrowserOnly,
+        Input::Live(None) => Access::Network,
+    };
     crate::models::LiveInput {
         font: crate::font::Host::Detached,
         terminal_mode: crate::models::TerminalMode::Interactive,
@@ -134,11 +133,13 @@ fn live_input(input: &Input) -> crate::models::LiveInput {
         things: crate::models::things::ThingsAccess::Network,
         cloudflare: crate::models::cloudflare_dns::CloudflareAccess::Network,
         jira: crate::values::jira::JiraAccess::Network,
+        web_services,
         mcp_remote: crate::values::mcp_remote::McpAccess::Network,
         ai: crate::values::ai::AiAccess::Network,
         program_pause: crate::models::ProgramPause::UntilKey,
         mcp_host: crate::ops::mcp_install::system_host(),
         lsp_probe: crate::lsp::Probe::from_process(),
+        lsp_access: crate::lsp::types::Access::Live,
         elevation: true,
     }
 }

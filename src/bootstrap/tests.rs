@@ -95,6 +95,16 @@ fn a_bare_kind_is_reported_by_name() {
     assert!(super::load_app_from(missing, None, None, session_only).is_err());
 }
 
+fn replay(root: &Path) -> crate::recording::Input {
+    let recording = root.join("events.jsonl");
+    let header = r#"{"version":1,"executable":"ffm","directory":".","size":[80,24]}"#;
+    fs::write(&recording, header).expect("recording header");
+    let args = [OsString::from("--replay"), recording.into_os_string()];
+    crate::recording::Input::from_args(&args, (80, 24))
+        .expect("replay")
+        .0
+}
+
 #[test]
 fn load_app_install_hosts_and_panic_hook_work_in_sandboxed_home() {
     let root = TempDir::new().expect("temp dir");
@@ -102,23 +112,16 @@ fn load_app_install_hosts_and_panic_hook_work_in_sandboxed_home() {
     let mut app = super::load_app().expect("load_app");
     super::install_hosts(&mut app, &crate::recording::Input::Live(None));
     assert!(app.live.elevation);
+    assert_eq!(app.live.lsp_access, crate::lsp::types::Access::Live);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while crate::complete::execs::ready().is_none() && std::time::Instant::now() < deadline {
         std::thread::yield_now();
     }
     assert!(crate::complete::execs::ready().is_some());
 
-    let rec_path = root.path().join("events.jsonl");
-    fs::write(
-        &rec_path,
-        r#"{"version":1,"executable":"ffm","directory":".","size":[80,24]}"#,
-    )
-    .expect("write header");
-    let (replay, _) =
-        crate::recording::Input::from_args(&["--replay".into(), rec_path.into()], (80, 24))
-            .expect("replay args");
-    super::install_hosts(&mut app, &replay);
+    super::install_hosts(&mut app, &replay(root.path()));
     assert!(!app.live.elevation);
+    assert_eq!(app.live.lsp_access, crate::lsp::types::Access::Disabled);
 
     let host = crate::terminal::headless::HeadlessHost::new();
     let _scope = host.enter();

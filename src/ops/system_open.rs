@@ -33,7 +33,7 @@ pub fn selected(app: &mut App) -> io::Result<()> {
 }
 
 #[cfg(not(test))]
-fn open(path: &Path) -> io::Result<()> {
+pub(super) fn open(path: &Path) -> io::Result<()> {
     host_open(path)
 }
 
@@ -70,7 +70,7 @@ std::thread_local! {
 }
 
 #[cfg(test)]
-fn open(path: &Path) -> io::Result<()> {
+pub(super) fn open(path: &Path) -> io::Result<()> {
     // Keep unit tests from opening desktop applications on the developer's machine.
     OPENED.with_borrow_mut(|opened| *opened = Some(path.to_owned()));
     Ok(())

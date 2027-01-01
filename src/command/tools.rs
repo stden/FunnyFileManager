@@ -6,6 +6,8 @@ pub enum Tool {
     Models,
     Chats,
     Debug,
+    SearchConsole,
+    Linear,
     Markdown(String),
     Pdf(String),
     Torrents,
@@ -24,6 +26,8 @@ pub(super) fn parse(verb: &str, input: &str) -> Command {
     let args = input.trim().strip_prefix(verb).unwrap_or_default().trim();
     let (tool, usage) = match verb {
         "debug" => (args.is_empty().then_some(Tool::Debug), "debug"),
+        "gsc" | "search-console" => (args.is_empty().then_some(Tool::SearchConsole), "gsc"),
+        "linear" => (args.is_empty().then_some(Tool::Linear), "linear"),
         "chats" => (args.is_empty().then_some(Tool::Chats), "chats"),
         "md" => (Some(Tool::Markdown(args.to_owned())), "md [file]"),
         "pdf" => (Some(Tool::Pdf(args.to_owned())), "pdf [file]"),
@@ -90,6 +94,8 @@ impl Tool {
             Self::Models => "LLMs",
             Self::Chats => "AI sessions",
             Self::Debug => "Diagnostics",
+            Self::SearchConsole => "Google Search Console",
+            Self::Linear => "Linear",
             Self::Events { .. } => "Event log",
             Self::Audit(_) => "SEO audit",
             Self::Markdown(_) => "Markdown",

@@ -4,7 +4,8 @@ use std::{
     collections::BTreeMap, fs, io, os::windows::io::AsRawHandle, path::Path, process::Command,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+    GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_FLAG_OPEN_REPARSE_POINT,
 };
 
 pub(super) fn owners(directory: &Path) -> io::Result<BTreeMap<String, String>> {
@@ -22,12 +23,31 @@ pub(super) fn owners(directory: &Path) -> io::Result<BTreeMap<String, String>> {
     serde_json::from_slice(&output.stdout).map_err(io::Error::other)
 }
 
+/// A single handle supplies both the current attributes and the hard-link count.
+/// A file may have become a link since listing. Open the entry itself so the
+/// caller can fall back to reading the target of any reparse point.
+pub(super) fn plain_file_links(path: &Path) -> Option<String> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let file = fs::File::options()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .ok()?;
+    let info = handle_info(&file)?;
+    (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT == 0)
+        .then(|| info.nNumberOfLinks.to_string())
+}
+
+fn file_info(path: &Path) -> Option<BY_HANDLE_FILE_INFORMATION> {
+    handle_info(&fs::File::open(path).ok()?)
+}
+
 #[allow(
     unsafe_code,
     reason = "GetFileInformationByHandle has no safe wrapper in std"
 )]
-fn file_info(path: &Path) -> Option<BY_HANDLE_FILE_INFORMATION> {
-    let file = fs::File::open(path).ok()?;
+fn handle_info(file: &fs::File) -> Option<BY_HANDLE_FILE_INFORMATION> {
     let mut information = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the API fills this owned output structure and only borrows our
     // live file handle for the call.

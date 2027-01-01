@@ -83,20 +83,17 @@ fn test_timeout_kills_the_whole_process_group() {
     panic!("grandchild {grandchild} outlived the timeout — the group was not killed");
 }
 
-/// A backgrounded grandchild inherits the pipe write end, so `read_to_end`
-/// cannot reach EOF until *it* dies. The drain must therefore be bounded by the
-/// same wall-clock budget as the wait loop: `sh -c 'sleep 30 &'` exits in
-/// milliseconds, and before this was fixed the join blocked the event loop for
-/// the full 30s with the terminal in raw mode.
+/// A backgrounded process can keep both pipes open after the shell exits.
+/// Its lifetime must not delay the result or hide already-written stderr.
 #[cfg(not(windows))]
 #[test]
 fn test_run_shell_command_backgrounded_grandchild_does_not_block_the_drain() {
     let temp = TempDir::new().expect("tempdir");
     let started = Instant::now();
     let output = run_shell_command_with_timeout(
-        "echo bye; sleep 30 &",
+        "echo bye; echo warning >&2; sleep 8 &",
         temp.path(),
-        Duration::from_millis(300),
+        Duration::from_secs(300),
     )
     .expect("the shell itself exited, so this is not a timeout");
 
@@ -110,6 +107,20 @@ fn test_run_shell_command_backgrounded_grandchild_does_not_block_the_drain() {
         String::from_utf8_lossy(&output.stdout).contains("bye"),
         "output written before the deadline must still be reported"
     );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("warning"));
+}
+
+#[test]
+fn inherited_pipe_writers_cannot_hold_up_the_result_or_hide_either_stream() {
+    let (stdout, out) = std::sync::mpsc::channel();
+    let (stderr, err) = std::sync::mpsc::channel();
+    stdout.send(b"success".to_vec()).unwrap();
+    stderr.send(b"warning".to_vec()).unwrap();
+    let started = Instant::now();
+    let (output, errors) = collect_after_exit(&out, &err);
+    assert!(started.elapsed() < Duration::from_secs(3));
+    assert_eq!(output, b"success");
+    assert_eq!(errors, b"warning");
 }
 
 /// Output larger than the OS pipe buffer must not deadlock the wait loop.

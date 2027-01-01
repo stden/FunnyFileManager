@@ -82,6 +82,16 @@ impl Backend for FailClearBackend {
 }
 
 #[test]
+fn duplicate_resize_keeps_the_existing_frame_without_clearing() -> io::Result<()> {
+    let mut app = App::new()?;
+    let mut terminal = Terminal::new(FailClearBackend(WritableTestBackend::new(80, 24)))?;
+    let mut clicks = crate::mouse::PanelClicks::default();
+    let redraw = handle_event(&mut terminal, &mut app, Event::Resize(80, 24), &mut clicks)?;
+    assert_eq!(redraw, Redraw::Unchanged);
+    Ok(())
+}
+
+#[test]
 fn resize_error_propagates_with_backend_message() {
     let root = tempfile::TempDir::new().expect("directory");
     let mut app = App::new().expect("app");

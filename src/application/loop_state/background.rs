@@ -9,6 +9,19 @@ impl LoopState {
     /// Collect what background work finished, asking for a frame when it
     /// changed what is on screen.
     pub(super) fn pump_background(&mut self, app: &mut App) {
+        self.pump_workers(app);
+        app.record_folder_visits();
+        #[cfg(feature = "keepass")]
+        if crate::ops::vault::maintenance(app) {
+            self.redraw = Redraw::Needed;
+        }
+        self.redraw = self.redraw.or(self.images.refresh(app));
+        self.redraw = self
+            .redraw
+            .or(self.holiday.pump(app, std::time::Instant::now()));
+    }
+
+    fn pump_workers(&mut self, app: &mut App) {
         let pumped = [
             self.temp_cleanup.pump(app),
             self.maintenance.pump(app),
@@ -26,17 +39,12 @@ impl LoopState {
         ];
         // Every pump runs, whatever the others changed.
         let lsp = self.lsp.pump(app);
+        #[cfg(windows)]
+        if self.diagnostics.pump(app) {
+            self.redraw = Redraw::Needed;
+        }
         if lsp || pumped.contains(&Redraw::Needed) {
             self.redraw = Redraw::Needed;
         }
-        app.record_folder_visits();
-        #[cfg(feature = "keepass")]
-        if crate::ops::vault::maintenance(app) {
-            self.redraw = Redraw::Needed;
-        }
-        self.redraw = self.redraw.or(self.images.refresh(app));
-        self.redraw = self
-            .redraw
-            .or(self.holiday.pump(app, std::time::Instant::now()));
     }
 }

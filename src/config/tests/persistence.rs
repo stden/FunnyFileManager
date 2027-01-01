@@ -107,13 +107,22 @@ fn settings_yaml_wins_over_the_legacy_json() -> io::Result<()> {
     Ok(())
 }
 
+fn defaults_after_load_error() -> Settings {
+    let mut settings = Settings::default();
+    settings.editor.lsp_trust = LspTrust::Prompt;
+    settings
+}
+
 #[test]
 fn load_survives_a_missing_and_a_corrupt_file() -> io::Result<()> {
     let temp = TempDir::new()?;
     let _home = EnvVarGuard::set(CONFIG_HOME, temp.path());
     assert_eq!(Settings::load(), Settings::default());
-    write_file(&settings_path(&temp), "system: [\n")?;
-    assert_eq!(Settings::load(), Settings::default());
+    write_file(
+        &settings_path(&temp),
+        "editor: {lsp_trust: prompt}\nsystem: [\n",
+    )?;
+    assert_eq!(Settings::load(), defaults_after_load_error());
     write_file(&settings_path(&temp), "system:\n  wipe_on_delete: true\n")?;
     let partial = Settings::load();
     assert!(
@@ -143,7 +152,7 @@ fn load_survives_an_unreadable_settings_file() -> io::Result<()> {
     let temp = TempDir::new()?;
     let _home = EnvVarGuard::set(CONFIG_HOME, temp.path());
     fs::create_dir_all(settings_path(&temp))?;
-    assert_eq!(Settings::load(), Settings::default());
+    assert_eq!(Settings::load(), defaults_after_load_error());
     Ok(())
 }
 

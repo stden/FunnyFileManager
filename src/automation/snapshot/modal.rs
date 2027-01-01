@@ -61,6 +61,7 @@ overlay_names! {
     Overlay::WinFoss(_) => "win_foss",
     Overlay::Holiday(_) => "holiday",
     Overlay::Jira(_) => "jira",
+    Overlay::Linear(_) => "linear",
     Overlay::McpServices(_) => "mcp_services",
     Overlay::Ai(_) => "ai",
     #[cfg(feature = "keepass")]

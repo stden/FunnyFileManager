@@ -39,6 +39,7 @@ mod jira;
 #[cfg(feature = "keepass")]
 mod kdbx;
 mod layout;
+mod linear;
 mod lsp_editor;
 mod mcp_install;
 mod mcp_remote;

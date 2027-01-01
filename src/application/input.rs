@@ -1,8 +1,9 @@
-//! Nonblocking editor input batching. Never wait to guess whether typing is a paste.
+//! Nonblocking input batching. Never wait for another resize or editor keystroke.
 
 use std::io;
 
 use crossterm::event::{Event, KeyEventKind};
+use ratatui::layout::Size;
 
 use crate::{
     action::editor::{resolve, EditorCommand},
@@ -12,6 +13,7 @@ use crate::{
 
 /// Bound queue draining so a long stream still yields frames and background work.
 const MAX_BATCH_EVENTS: usize = 16_384;
+const MAX_RESIZE_EVENTS: usize = 64;
 
 /// The editor's keys in force, which say what is text and what is a command.
 type EditorKeys = Bindings<EditorCommand>;
@@ -83,6 +85,27 @@ impl<S: EventSource> BufferedInput<S> {
         } else {
             Ok(event)
         }
+    }
+
+    /// Only consecutive queued sizes can share a frame. Keep the next event
+    /// or error for the normal reader. Replay never reads ahead.
+    pub(super) fn latest_resize(&mut self, mut resize: Event, size: Option<Size>) -> Event {
+        // A transient shrink can erase cells. Keep the return to the original
+        // size queued so the intermediate change still triggers a repaint.
+        for _ in 1..MAX_RESIZE_EVENTS {
+            match self.source.try_read() {
+                Ok(Some(next @ Event::Resize(width, height)))
+                    if next == resize || Some(Size::new(width, height)) != size =>
+                {
+                    resize = next;
+                }
+                other => {
+                    self.pending = other.transpose();
+                    break;
+                }
+            }
+        }
+        resize
     }
 
     /// Throw away what was typed while the loop was busy; see

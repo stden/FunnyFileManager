@@ -10,7 +10,7 @@ const PYTHON: [&str; 2] = ["python", "python3"];
 #[cfg(not(windows))]
 const PYTHON: [&str; 2] = ["python3", "python"];
 const PYTHON_MISSING: &str = "LSP installation requires Python 3 with venv/pip";
-const NODE_MISSING: &str = "LSP installation requires Node.js and npm";
+pub(super) const NODE_MISSING: &str = "LSP installation requires Node.js and npm";
 
 /// Whether this machine has what `recipe` installs with — Python, Node.js
 /// and npm, Java — found the way the install finds it, without running
@@ -21,6 +21,9 @@ pub(super) fn runtime(
 ) -> Result<(), InstallError> {
     match recipe {
         InstallRecipe::Python { .. } => environment.program(&PYTHON, PYTHON_MISSING).map(drop),
+        #[cfg(windows)]
+        InstallRecipe::Npm { .. } => super::windows_node::available(environment),
+        #[cfg(not(windows))]
         InstallRecipe::Npm { .. } => {
             npm_cli(&environment.program(&["node"], NODE_MISSING)?).map(drop)
         }
@@ -116,7 +119,7 @@ fn npm(
     Ok(())
 }
 
-fn npm_cli(node: &Path) -> Result<std::path::PathBuf, InstallError> {
+pub(super) fn npm_cli(node: &Path) -> Result<std::path::PathBuf, InstallError> {
     let parent = node.parent().ok_or(InstallError::Recipe)?;
     let candidates = [
         parent.join("node_modules/npm/bin/npm-cli.js"),

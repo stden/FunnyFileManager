@@ -10,6 +10,21 @@ use crate::values::mcp_remote::{HttpMcpServer, TlsPolicy};
 use std::collections::BTreeMap;
 
 #[test]
+fn linear_pending_is_limited_to_a_real_request() {
+    let root = TempDir::new().unwrap();
+    let mut app = application(&root);
+    app.set_overlay(Overlay::Linear(Box::default()));
+    assert!(!is_pending(&app));
+    let Overlay::Linear(d) = &mut app.overlay else {
+        panic!()
+    };
+    d.connect("lin_api_dummy".into());
+    assert!(is_pending(&app));
+    app.close_overlay();
+    assert!(!is_pending(&app));
+}
+
+#[test]
 fn service_dialogs_are_pending_only_while_queued_or_in_flight() {
     let root = TempDir::new().unwrap();
     let mut app = application(&root);

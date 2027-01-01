@@ -89,3 +89,23 @@ fn elevated_sessions_skip_the_admin_warning() {
     assert!(text.contains("Fix Windows Bottlenecks"));
     assert!(!text.contains("require Administrator rights"));
 }
+
+#[test]
+fn only_read_only_scans_offer_close_while_busy() {
+    use super::BottleneckWork;
+    let mut app = App::new().unwrap();
+    open_with(&mut app, findings(), Elevation::Standard);
+    for work in [
+        BottleneckWork::Scan,
+        BottleneckWork::Rescan,
+        BottleneckWork::Apply,
+    ] {
+        if let Overlay::WinBottlenecks(dialog) = &mut app.overlay {
+            dialog.mode = BottleneckMode::Running(work);
+        }
+        let text = buffer_text(&draw(&mut app));
+        assert!(text.contains(work.label()), "{text}");
+        assert_eq!(text.contains("Close"), work != BottleneckWork::Apply);
+        assert!(!text.contains("Fix selected"));
+    }
+}

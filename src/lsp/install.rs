@@ -24,6 +24,11 @@ pub use report::{availability, Availability, Tone};
 pub use report::{NotInstalled, Resolved};
 mod runner;
 mod storage;
+#[cfg(windows)]
+mod windows_node;
+#[cfg(test)]
+#[cfg(windows)]
+mod windows_node_tests;
 pub(super) use error::{InstallError, Step};
 
 pub(super) struct Job {

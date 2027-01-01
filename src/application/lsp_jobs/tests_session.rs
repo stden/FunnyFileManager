@@ -5,14 +5,13 @@ use crate::lsp::manager::{Envelope, Event};
 use crate::test_support::project::project_root;
 use crate::{
     config::ServerSettings,
-    models::{lsp::Dialog, CompletionTrigger, Editor, LspFeature, Overlay, Panel},
+    models::{lsp::Dialog, CompletionTrigger, Editor, LspFeature, Overlay},
 };
 use std::{fs, thread};
 use tempfile::TempDir;
 
 pub(super) fn fixture(root: &TempDir) -> App {
-    let panel = || Panel::from_entries(root.path().to_path_buf(), Vec::new());
-    let mut app = App::with_panels(panel(), panel());
+    let mut app = tests::app(root);
     let script = root.path().join("server.py");
     fs::write(&script, include_str!("../../lsp/tests/server.py")).unwrap();
     app.config.lsp.0.insert(
@@ -23,11 +22,6 @@ pub(super) fn fixture(root: &TempDir) -> App {
             ..ServerSettings::default()
         },
     );
-    app.set_overlay(Overlay::Editor(Editor::from_content(
-        "main.rs".into(),
-        root.path().join("main.rs"),
-        "fn main() {}",
-    )));
     app
 }
 
@@ -48,12 +42,12 @@ pub(super) fn pump_until(
 }
 
 fn trust_fixture(controller: &mut EditorLspController, app: &mut App) {
+    app.config.editor.lsp_trust = crate::config::LspTrust::Prompt;
     pump_until(controller, app, |editor| {
         matches!(editor.lsp.popup, Some(Dialog::Trust { .. }))
     });
     let editor = app.get_editor_mut().unwrap();
-    editor.lsp.popup = None;
-    editor.lsp.intent = Intent::Trust; // Explicit approval of a workspace created by this test.
+    (editor.lsp.popup, editor.lsp.intent) = (None, Intent::Trust);
 }
 
 #[test]

@@ -138,6 +138,7 @@ pub enum Overlay {
     /// Commands menu: Things catalog, the machines to import as sessions.
     Things(Box<super::things::ThingsDialog>),
     Jira(Box<super::services::jira::JiraDialog>),
+    Linear(Box<super::LinearDialog>),
     McpServices(Box<super::services::mcp_remote::McpRemoteDialog>),
     Ai(Box<super::services::ai::AiDialog>),
     /// Ctrl+F12: Sort modes.

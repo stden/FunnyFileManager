@@ -12,6 +12,16 @@ fn decode_system_times_returns_error_when_win32_reports_zero() {
 }
 
 #[test]
+fn sample_cpu_during_runs_local_reads_on_the_calling_worker() -> io::Result<()> {
+    let start = std::time::Instant::now();
+    let (worker, load) = sample_cpu_during(|| std::thread::current().id());
+    assert_eq!(worker, std::thread::current().id());
+    assert!(start.elapsed() >= Duration::from_millis(200));
+    assert!((0.0..=100.0).contains(&load?));
+    Ok(())
+}
+
+#[test]
 fn computer_name_and_cpu_load_percent_return_valid_values() -> io::Result<()> {
     let name = computer_name()?;
     assert_ne!(name.trim(), "");

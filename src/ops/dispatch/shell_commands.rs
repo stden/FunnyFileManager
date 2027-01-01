@@ -2,12 +2,11 @@
 //! start it in a new console, record it in the transcript, and sum it up in
 //! the status bar.
 
-use crate::command::language::SettingsPage;
 use std::{io, path::Path};
 
 use crate::command::ShellCommand;
 use crate::models::App;
-use crate::ops::shell::{run_shell_command_with_timeout, ShellError};
+use crate::ops::shell::{command_timeout, run_shell_command_with_timeout, ShellError};
 use crate::status::Status;
 use crate::utils::refresh_panels;
 
@@ -52,8 +51,7 @@ pub(super) fn cmd_shell_with(
     // so "run nothing" is not a state this function can be called in.
     let command = command.as_str();
     let panel_path = app.get_active_panel().path.clone();
-    let seconds = app.settings.number(SettingsPage::PluginManager);
-    let timeout = std::time::Duration::from_secs(u64::try_from(seconds).unwrap_or(u64::MAX));
+    let timeout = command_timeout(&app.settings);
     match run(command, &panel_path, timeout) {
         Ok(output) => record_shell_output(app, command, &output),
         Err(ShellError::Cancelled) => record_cancel(app, command),

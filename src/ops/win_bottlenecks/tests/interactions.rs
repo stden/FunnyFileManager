@@ -1,6 +1,30 @@
 //! Purpose: Check routing, dialog state guards and confirmed outcomes without making system changes.
 use super::*;
 
+#[cfg(windows)]
+#[test]
+fn opening_scanner_leaves_live_probes_to_the_event_loop() {
+    let mut app = test_app();
+    open(&mut app).unwrap();
+    assert_eq!(dialog_mut(&mut app).unwrap().findings, []);
+    assert!(app.status_text().contains("Scanning"));
+}
+
+#[cfg(windows)]
+#[test]
+fn confirmed_fix_is_queued_exactly_once_and_cannot_be_replaced_by_a_scan() {
+    let mut app = test_app();
+    open_with(&mut app, sample_findings(), Elevation::Standard);
+    request_fix(&mut app);
+    answer_confirm(&mut app, Confirm::Yes);
+    let queued = BottleneckMode::Queued(Work::Apply);
+    assert_eq!(dialog_mut(&mut app).unwrap().mode, queued);
+    request_fix(&mut app);
+    rescan(&mut app);
+    confirm_fix(&mut app);
+    assert_eq!(dialog_mut(&mut app).unwrap().mode, queued);
+}
+
 #[test]
 fn command_and_menu_open_the_same_platform_view() {
     let mut app = test_app();

@@ -20,6 +20,7 @@ pub(crate) mod git_pull;
 pub(crate) mod git_sync;
 pub(crate) mod holiday;
 pub(crate) mod jira;
+pub(crate) mod linear;
 pub mod link;
 pub mod longnames;
 pub(crate) mod lsp_editor;

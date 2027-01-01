@@ -62,6 +62,8 @@ mod tests_netbox_rows;
 #[cfg(test)]
 mod tests_panel_focus;
 #[cfg(test)]
+mod tests_redraw;
+#[cfg(test)]
 mod tests_row_clicks;
 #[cfg(test)]
 mod tests_tree_clicks;

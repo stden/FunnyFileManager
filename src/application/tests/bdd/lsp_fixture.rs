@@ -11,6 +11,8 @@ use std::{
 #[given(expr = "a local {word} language server fixture")]
 fn configured(world: &mut BehaviorWorld, kind: String) {
     let case = world.case();
+    case.app.live.lsp_access = crate::lsp::types::Access::Live;
+    case.app.config.editor.lsp_trust = crate::config::LspTrust::Prompt;
     let script = case.root.path().join("server.py");
     let source = match kind.as_str() {
         "missing-component" => {

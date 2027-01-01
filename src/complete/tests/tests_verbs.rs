@@ -40,7 +40,11 @@ fn unknown_verb_prefix_returns_none() {
 #[test]
 fn argument_less_verb_offers_nothing() {
     let tmp = empty_cwd();
-    assert!(complete("pwd ", tmp.path()).is_none());
+    for verb in ["pwd", "gsc", "search-console", "linear"] {
+        let candidates = complete(verb, tmp.path()).expect("built-in command");
+        assert!(texts(&candidates).contains(&verb.to_owned()));
+        assert!(complete(&format!("{verb} "), tmp.path()).is_none());
+    }
 }
 
 // ── sub-command completion ────────────────────────────────────────

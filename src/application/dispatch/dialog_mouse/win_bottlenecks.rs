@@ -17,6 +17,7 @@ pub(super) fn button_key(dialog: &mut WinBottlenecksDialog, index: usize) -> Key
             KeyCode::Enter.into()
         }
         BottleneckMode::Confirm { .. } => KeyCode::Char(if index == 0 { 'y' } else { 'n' }).into(),
+        BottleneckMode::Queued(_) | BottleneckMode::Running(_) => KeyCode::Esc.into(),
     }
 }
 

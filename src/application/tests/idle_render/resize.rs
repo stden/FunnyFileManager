@@ -3,6 +3,50 @@
 use super::*;
 use ratatui::{layout::Rect, TerminalOptions, Viewport};
 
+#[test]
+fn resize_burst_returning_to_the_original_size_still_repaints() -> io::Result<()> {
+    let directory = TempDir::new()?;
+    let mut app = app_at(directory.path())?;
+    let screen = CountingBackend::new();
+    let mut terminal = Terminal::new(screen.clone())?;
+    let events = [
+        Event::Resize(70, 18),
+        Event::Resize(70, 18),
+        Event::Resize(80, 20),
+        quit(),
+    ];
+    super::super::run_loop(
+        &mut terminal,
+        &mut app,
+        QueuedText(events.into()),
+        Arc::new(NoWsl),
+    )?;
+    assert_eq!(screen.draws(), 2, "the transient shrink can erase cells");
+    assert_eq!(terminal.get_frame().area(), Rect::new(0, 0, 80, 20));
+    Ok(())
+}
+
+#[test]
+fn explicit_resize_redraws_without_an_extra_cursor_query() -> io::Result<()> {
+    let directory = TempDir::new()?;
+    let app = app_at(directory.path())?;
+    let screen = CountingBackend::new();
+    let mut terminal = Terminal::new(screen.clone())?;
+    let mut script = [Event::Resize(90, 24), quit()].into_iter();
+
+    run_app_with_event_reader(&mut terminal, app, || {
+        let event = script.next().expect("script must quit");
+        if let Event::Resize(width, height) = event {
+            screen.resize(Size::new(width, height));
+        }
+        Ok(event)
+    })?;
+    assert_eq!(screen.cursor_queries(), 0);
+    assert_eq!(screen.draws(), 2);
+    assert_ne!(screen.text().trim(), "");
+    Ok(())
+}
+
 fn redraw_after_silent_resize(viewport: Viewport) -> io::Result<()> {
     let directory = TempDir::new()?;
     let app = app_at(directory.path())?;

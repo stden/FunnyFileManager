@@ -77,3 +77,21 @@ fn every_tool_variant_reports_a_static_label() {
         assert_eq!(tool.label(), expected);
     }
 }
+
+#[test]
+fn web_services_accept_only_their_verb_and_keep_arguments_out_of_history() {
+    for (verb, label) in [
+        ("gsc", "Google Search Console"),
+        ("search-console", "Google Search Console"),
+        ("linear", "Linear"),
+    ] {
+        let Command::Tool(tool) = Command::parse(&format!("  {verb}  ")) else {
+            panic!("expected built-in command {verb}");
+        };
+        assert_eq!(tool.label(), label);
+        assert!(super::super::VERBS.contains(&verb));
+        let extra = format!("{verb} https://example.invalid/");
+        assert!(matches!(Command::parse(&extra), Command::Invalid { .. }));
+        assert!(crate::history::DurableLine::classify(&extra).is_none());
+    }
+}

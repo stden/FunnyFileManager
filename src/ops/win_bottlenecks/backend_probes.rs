@@ -24,15 +24,21 @@ use crate::values::entry::FileSize;
 pub(super) fn probe_all(
     run: &impl Fn(&str, &[&str]) -> io::Result<Output>,
 ) -> Vec<BottleneckFinding> {
-    let mut owners = crate::platform::WinOwnerCache::default();
-    let procs = crate::platform::list_processes(&mut owners).map_or_default(|(list, _)| list);
-    let sample = crate::platform::read_system_sample().ok();
+    // Overlap the sampling interval with local reads, before launching system tools.
+    let ((procs, sample, disk), load) = crate::platform::sample_cpu_during(|| {
+        let mut owners = crate::platform::WinOwnerCache::default();
+        let procs = crate::platform::list_processes(&mut owners).map_or_default(|(list, _)| list);
+        (
+            procs,
+            crate::platform::read_system_sample().ok(),
+            probe_disk(),
+        )
+    });
     vec![
         probe_power(run).into_finding(BottleneckId::PowerThrottling),
-        probe_disk().into_finding(BottleneckId::LowDiskAndTemp),
+        disk.into_finding(BottleneckId::LowDiskAndTemp),
         probe_mem(sample.as_ref(), &procs, run).into_finding(BottleneckId::MemoryPressure),
-        probe_cpu(crate::platform::cpu_load_percent().ok(), &procs, run)
-            .into_finding(BottleneckId::CpuContention),
+        probe_cpu(load.ok(), &procs, run).into_finding(BottleneckId::CpuContention),
         probe_startup(run).into_finding(BottleneckId::StartupBloat),
         probe_ntfs(run).into_finding(BottleneckId::NtfsLastAccess),
         probe_sysmain(run).into_finding(BottleneckId::SysMainDiskIo),

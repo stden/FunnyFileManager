@@ -13,15 +13,27 @@ enum EntryAge {
     Stale,
 }
 
-fn plain_metadata(path: &Path) -> Option<fs::Metadata> {
-    fs::symlink_metadata(path)
-        .ok()
-        .filter(|meta| !meta.is_symlink())
+fn plain_metadata(result: io::Result<fs::Metadata>) -> Option<fs::Metadata> {
+    result.ok().filter(|meta| !meta.is_symlink())
+}
+
+// TEMP itself can be a link. Checking the children alone would follow it.
+fn check_root(root: &Path) -> io::Result<()> {
+    if fs::symlink_metadata(root)?.is_symlink() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Temporary directory is a link",
+        ));
+    }
+    Ok(())
 }
 
 /// Measures total file bytes under `root` without following symlinks, capped at `max_entries`.
 #[must_use]
 pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> FileSize {
+    if check_root(root).is_err() {
+        return FileSize::from_bytes(0);
+    }
     let mut stack = vec![root.to_path_buf()];
     let mut total = 0_u64;
     let mut seen = 0_usize;
@@ -34,7 +46,8 @@ pub(super) fn measure_dir_bytes(root: &Path, max_entries: usize) -> FileSize {
             if seen > max_entries {
                 return FileSize::from_bytes(total);
             }
-            let Some(meta) = plain_metadata(&entry.path()) else {
+            // DirEntry metadata does not follow links and is part of Windows enumeration.
+            let Some(meta) = plain_metadata(entry.metadata()) else {
                 continue;
             };
             if meta.is_dir() {
@@ -97,6 +110,7 @@ pub(super) fn clean_temp_dir(root: &Path) -> io::Result<FileSize> {
 
 /// Deletes unlocked entries modified at or before `cutoff` inside `root` without symlinks.
 pub(super) fn clean_temp_dir_older_than(root: &Path, cutoff: SystemTime) -> io::Result<FileSize> {
+    check_root(root)?;
     let mut outcome = CleanOutcome::default();
     for entry in fs::read_dir(root)?.flatten() {
         clean_entry(&entry.path(), cutoff, &mut outcome);
@@ -105,7 +119,7 @@ pub(super) fn clean_temp_dir_older_than(root: &Path, cutoff: SystemTime) -> io::
 }
 
 fn clean_entry(path: &Path, cutoff: SystemTime, outcome: &mut CleanOutcome) {
-    let Some(meta) = plain_metadata(path) else {
+    let Some(meta) = plain_metadata(fs::symlink_metadata(path)) else {
         return;
     };
     let age = if meta.modified().is_ok_and(|mtime| mtime <= cutoff) {

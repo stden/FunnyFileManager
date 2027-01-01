@@ -105,3 +105,20 @@ impl Elevation {
         matches!(self, Self::Administrator)
     }
 }
+
+/// A pending diagnostic request. Only an explicitly confirmed fix may apply changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BottleneckWork {
+    Scan,
+    Rescan,
+    Apply,
+}
+
+impl BottleneckWork {
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Scan | Self::Rescan => "Scanning Windows performance...",
+            Self::Apply => "Applying selected fixes and refreshing results...",
+        }
+    }
+}

@@ -2,6 +2,8 @@
 
 use std::io;
 
+#[cfg(windows)]
+use crate::models::win_bottlenecks::BottleneckWork as Work;
 use crate::models::win_bottlenecks::{
     BottleneckField, BottleneckFinding, BottleneckMode, Elevation, FocusDirection,
     WinBottlenecksDialog,
@@ -14,6 +16,10 @@ mod apply;
 mod backend;
 #[cfg(windows)]
 mod backend_probes;
+#[cfg(windows)]
+mod jobs;
+#[cfg(windows)]
+pub(crate) use jobs::Jobs;
 #[cfg(any(windows, test))]
 mod parse;
 #[cfg(any(windows, test))]
@@ -31,9 +37,10 @@ pub fn open(app: &mut App) -> io::Result<()> {
     {
         open_with(
             app,
-            backend::probe_all(&backend::run_system),
+            Vec::new(),
             Elevation::from_elevated(crate::platform::is_elevated()),
         );
+        jobs::queue(app, Work::Scan);
         Ok(())
     }
     #[cfg(not(windows))]
@@ -55,7 +62,9 @@ pub fn open_with(app: &mut App, findings: Vec<BottleneckFinding>, elevation: Ele
 /// Re-scans live Windows bottlenecks for the open dialog.
 pub fn rescan(app: &mut App) {
     #[cfg(windows)]
-    rescan_with(app, || backend::probe_all(&backend::run_system));
+    if matches!(current_state(app), Some((BottleneckMode::List, _))) {
+        jobs::queue(app, Work::Rescan);
+    }
     #[cfg(not(windows))]
     let _ = app;
 }
@@ -126,6 +135,9 @@ pub fn request_fix(app: &mut App) {
     let Some(dialog) = dialog_mut(app) else {
         return;
     };
+    if dialog.mode != BottleneckMode::List {
+        return;
+    }
     if dialog.checked_ids().is_empty() {
         app.set_status(Status::CommandOutput("No bottlenecks selected".to_owned()));
         return;
@@ -147,7 +159,9 @@ pub fn toggle_confirm(app: &mut App) {
 /// Dismisses the confirmation modal without applying fixes.
 pub fn dismiss_confirm(app: &mut App) {
     if let Some(dialog) = dialog_mut(app) {
-        dialog.mode = BottleneckMode::List;
+        if matches!(dialog.mode, BottleneckMode::Confirm { .. }) {
+            dialog.mode = BottleneckMode::List;
+        }
     }
 }
 

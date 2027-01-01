@@ -2,7 +2,9 @@
 
 use crossterm::event::{KeyCode, KeyModifiers};
 
-use crate::models::win_bottlenecks::{BottleneckField, BottleneckMode, FocusDirection};
+use crate::models::win_bottlenecks::{
+    BottleneckField, BottleneckMode, BottleneckWork, FocusDirection,
+};
 use crate::models::{App, Confirm};
 use crate::ops::win_bottlenecks as op;
 
@@ -15,6 +17,14 @@ pub(super) fn process(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> 
     match mode {
         BottleneckMode::List => process_list(app, field, code, plain),
         BottleneckMode::Confirm { .. } => process_confirm(app, code, plain),
+        BottleneckMode::Queued(work) | BottleneckMode::Running(work) => {
+            if work != BottleneckWork::Apply
+                && (matches!(code, KeyCode::Esc | KeyCode::F(10))
+                    || (plain && matches!(code, KeyCode::Char('c' | 'C'))))
+            {
+                op::cancel(app);
+            }
+        }
     }
     true
 }

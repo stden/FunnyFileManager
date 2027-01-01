@@ -21,6 +21,29 @@ use std::{
 use tempfile::TempDir;
 
 const PYTHON: &str = "def local_value():\n    \"\"\"Return a value.\"\"\"\n    return 42\nresult = local_value()\nmissing_name\n";
+
+#[test]
+#[ignore = "installs the JSON server into the user cache and starts it via stdio"]
+fn real_json_server_in_user_cache() {
+    let root = TempDir::new().unwrap();
+    let settings = LspSettings::default().0.remove("json").unwrap();
+    let installed = storage::prepare(
+        &settings,
+        &cache_dir().unwrap(),
+        root.path(),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let doc = snapshot(root.path(), ".crates2.json", r#"{"installs": }"#);
+    let manager = Manager::start().unwrap();
+    assert!(manager
+        .send(Command::Open("json".into(), installed, doc))
+        .is_ok());
+    wait(&manager, |event| {
+        matches!(event, Event::State(ServerState::Ready))
+    });
+    wait(&manager, has_errors);
+}
 const JAVA: &str = "class Main {\n    static int localValue() { return 42; }\n    public static void main(String[] args) {\n        int result = localValue();\n        int broken = ;\n    }\n}\n";
 
 #[test]

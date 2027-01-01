@@ -1,4 +1,4 @@
-//! Built-in report commands. All output uses the ordinary searchable viewer.
+//! Dispatch built-in tools, reports and web services.
 use crate::{
     command::Tool,
     models::{App, InputPrompt, InputPurpose, Overlay, Viewer},
@@ -15,6 +15,8 @@ pub(super) fn run(app: &mut App, tool: Tool) -> io::Result<()> {
     let panel = app.get_active_panel_ref();
     let (title, lines) = match tool {
         Tool::Chats => return chats::open(app),
+        Tool::SearchConsole => return search_console(app),
+        Tool::Linear => return crate::ops::linear::open(app),
         Tool::Debug => ("Diagnostics", app.performance.diagnostics()),
         Tool::Pdf(_) | Tool::Markdown(_) => return markdown::open(app, tool),
         Tool::Models => ("Local models and AI clients", llms::report(app)),
@@ -34,6 +36,28 @@ pub(super) fn run(app: &mut App, tool: Tool) -> io::Result<()> {
         action => ("Torrents", torrent::run(&panel.path, action, None)?),
     };
     show(app, title, lines);
+    Ok(())
+}
+
+fn search_console(app: &mut App) -> io::Result<()> {
+    use crate::models::{services::linear::Access, TerminalMode};
+    // The chooser decodes "continue" once. Preserve the encoded colon in resource_id.
+    const CHOOSER: &str = concat!(
+        "https://accounts.google.com/AccountChooser?continue=",
+        "https%3A%2F%2Fsearch.google.com%2Fsearch-console%3Fresource_id%3Dsc-domain%253Avivasan.app"
+    );
+    if app.live.web_services == Access::Offline || app.live.terminal_mode == TerminalMode::Headless
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Google Search Console requires a live interactive session",
+        ));
+    }
+    crate::ops::system_open::open(std::path::Path::new(CHOOSER))?;
+    app.set_status(Status::CommandOutput(
+        "Choose a Google account in the browser to open Google Search Console for vivasan.app"
+            .into(),
+    ));
     Ok(())
 }
 

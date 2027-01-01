@@ -30,6 +30,13 @@ pub(super) struct EditorLspController {
 
 impl EditorLspController {
     pub fn pump(&mut self, app: &mut App) -> bool {
+        if app.live.lsp_access != crate::lsp::types::Access::Live
+            || app.live.terminal_mode != crate::models::TerminalMode::Interactive
+        {
+            self.close();
+            self.flush(app);
+            return disabled_notice(app);
+        }
         let mut redraw = self.receive(app);
         self.flush(app);
         redraw |= self.observe(app, Instant::now());

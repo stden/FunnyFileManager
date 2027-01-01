@@ -4,7 +4,7 @@ use ratatui::Frame;
 
 use super::dialog::{self, Button, Ground, Row};
 use crate::models::win_bottlenecks::{
-    BottleneckField, BottleneckFinding, BottleneckMode, WinBottlenecksDialog,
+    BottleneckField, BottleneckFinding, BottleneckMode, BottleneckWork, WinBottlenecksDialog,
 };
 use crate::models::Confirm;
 
@@ -17,6 +17,21 @@ pub(super) fn render(
     match dialog_state.mode {
         BottleneckMode::List => render_list(f, tracker, dialog_state),
         BottleneckMode::Confirm { answer } => render_confirm(f, tracker, dialog_state, answer),
+        BottleneckMode::Queued(work) | BottleneckMode::Running(work) => {
+            let close = [Button::new("&Close").focused(true)];
+            dialog::render_tracked(
+                f,
+                tracker,
+                "Windows Performance Bottlenecks",
+                Ground::Prompt,
+                &[Row::Text(work.label())],
+                if work == BottleneckWork::Apply {
+                    &[]
+                } else {
+                    &close
+                },
+            );
+        }
     }
 }
 

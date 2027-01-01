@@ -2,24 +2,28 @@
 
 use std::io;
 
-#[cfg(any(windows, test))]
+#[cfg(test)]
 use super::backend;
 use super::{dialog_mut, dismiss_confirm};
 use crate::models::win_bottlenecks::{BottleneckFinding, BottleneckId, BottleneckMode, Elevation};
 use crate::models::App;
 use crate::status::Status;
 
-/// Executes or dismisses the active fix confirmation using the live Windows backend.
+/// Queue changes only after confirmation and keep all host I/O off the UI thread.
 pub fn confirm_fix(app: &mut App) {
     #[cfg(windows)]
-    confirm_with_tools(app, &backend::run_system, &std::env::temp_dir(), || {
-        backend::probe_all(&backend::run_system)
-    });
-    #[cfg(not(windows))]
+    if let Some(dialog) = dialog_mut(app) {
+        if matches!(dialog.mode, BottleneckMode::Confirm { answer } if answer.is_yes())
+            && !dialog.checked_ids().is_empty()
+        {
+            super::jobs::queue(app, super::Work::Apply);
+            return;
+        }
+    }
     dismiss_confirm(app);
 }
 
-#[cfg(any(windows, test))]
+#[cfg(test)]
 pub(super) fn confirm_with_tools(
     app: &mut App,
     run: &impl Fn(&str, &[&str]) -> io::Result<std::process::Output>,
@@ -47,11 +51,19 @@ pub fn confirm_fix_with(
     }
     let selected = dialog.checked_ids();
     let elevation = dialog.elevation;
-    let outcome = run_fixes(&selected, fix_fn);
+    let message = fix_selected(&selected, elevation, fix_fn);
     let updated = probe_fn();
     dialog.set_findings(updated);
     dialog.mode = BottleneckMode::List;
-    app.set_status(Status::CommandOutput(outcome_message(&outcome, elevation)));
+    app.set_status(Status::CommandOutput(message));
+}
+
+pub(super) fn fix_selected(
+    selected: &[BottleneckId],
+    elevation: Elevation,
+    fix_fn: impl FnMut(BottleneckId) -> io::Result<()>,
+) -> String {
+    outcome_message(&run_fixes(selected, fix_fn), elevation)
 }
 
 enum Failures {

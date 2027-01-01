@@ -159,6 +159,7 @@ pub(crate) mod network_drive;
 pub(crate) mod services;
 pub(crate) mod token_usage;
 pub use gallery::{Gallery, GalleryMove, Grid, SheetKey};
+pub use services::linear::Dialog as LinearDialog;
 pub use services::{ai::AiDialog, jira::JiraDialog, mcp_remote::McpRemoteDialog};
 #[cfg(feature = "keepass")]
 pub use vault_browser::KdbxOverlay;

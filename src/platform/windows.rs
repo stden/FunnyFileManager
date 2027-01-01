@@ -43,7 +43,7 @@ pub use registry::{read_registry_string, update_registry_string, RegistryHive};
 pub use reparse::is_runnable_executable;
 #[cfg(test)]
 pub use system_info::now_filetime_ticks;
-pub use system_info::{computer_name, cpu_load_percent, read_system_sample};
+pub use system_info::{computer_name, cpu_load_percent, read_system_sample, sample_cpu_during};
 pub use volumes::{decode_oem, system_directory, volume_id, volume_mount_point};
 
 /// Run a Windows system tool by absolute path without opening a console.

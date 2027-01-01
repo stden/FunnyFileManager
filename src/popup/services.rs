@@ -2,6 +2,7 @@
 
 mod ai;
 mod jira;
+pub(super) mod linear;
 mod mcp_remote;
 #[cfg(test)]
 mod tests;
@@ -16,6 +17,7 @@ use crate::popup::text_field;
 pub(super) fn process(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
     match &app.overlay {
         Overlay::Jira(_) => jira::process(app, code, modifiers),
+        Overlay::Linear(_) => linear::process(app, code, modifiers),
         Overlay::McpServices(_) => mcp_remote::process(app, code, modifiers),
         Overlay::Ai(_) => ai::process(app, code, modifiers),
         _ => return false,

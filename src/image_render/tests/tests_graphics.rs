@@ -71,3 +71,32 @@ fn a_damaged_pixel_buffer_yields_no_frame() {
         assert!(build::frame(&key(mode, &[1, 2, 3])).is_none(), "{mode:?}");
     }
 }
+
+#[test]
+fn halfblocks_fit_the_source_only_once() {
+    let request = key(Mode::Halfblocks, &[255, 0, 0, 255]);
+    build::FIT_COUNT.set(0);
+    let rendered = build::protocol(&request).expect("half-block frame");
+    assert!(matches!(rendered, Protocol::Halfblocks(_)));
+    assert_eq!(build::FIT_COUNT.get(), 1);
+}
+
+#[test]
+fn downscaled_halfblocks_preserve_aspect_ratio_in_both_orientations() {
+    for (width, height, size) in [(400, 100, Size::new(8, 1)), (100, 400, Size::new(2, 4))] {
+        let mut request = key(Mode::Halfblocks, &[5, 10, 15, 255].repeat(40_000));
+        request.image.width = width;
+        request.image.height = height;
+        assert_eq!(build::protocol(&request).unwrap().size(), size);
+    }
+}
+
+#[test]
+fn empty_image_axes_are_rejected_before_resizing() {
+    for (width, height) in [(0, 1), (1, 0)] {
+        let mut request = key(Mode::Halfblocks, &[]);
+        request.image.width = width;
+        request.image.height = height;
+        assert!(build::frame(&request).is_none());
+    }
+}

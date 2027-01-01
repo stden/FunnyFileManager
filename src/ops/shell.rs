@@ -1,6 +1,7 @@
 //! Shell command execution.
 
 use std::process::Output;
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 use std::{io, path::Path};
 
@@ -40,17 +41,26 @@ pub(super) fn spawn_console(command: &ShellCommand, current_dir: &Path) -> io::R
     }
 }
 
-/// Wall-clock cap on a `:` shell command. The event loop is blocked while the
-/// child runs and raw mode has cleared ISIG, so Ctrl+C is just a byte in the
-/// input buffer — without a cap, `ping` or `tail -f` freezes FFM for good and
-/// the only way out is `kill` from another terminal.
+/// Per-command budget for Apply and the default for unattended shell fallback.
 const SHELL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Interactive commands can be cancelled from the keyboard. Keep unattended
+/// waits short unless the user explicitly configured the timeout.
+pub(super) fn command_timeout(settings: &crate::models::settings::Settings) -> Duration {
+    let page = crate::command::language::SettingsPage::PluginManager;
+    if crate::terminal::headless::installed() && !settings.values().contains_key(&page) {
+        return SHELL_TIMEOUT;
+    }
+    settings
+        .get(page)
+        .parse()
+        .map_or(SHELL_TIMEOUT, Duration::from_secs)
+}
 
 /// How often the wait loop looks at the child and at the keyboard.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
-/// Minimum time the pipe readers get once the shell has exited, so a command
-/// that finishes right on the deadline still reports what it printed.
+/// Maximum time to collect each pipe once the shell has exited.
 pub(super) const DRAIN_GRACE: Duration = Duration::from_millis(200);
 
 #[cfg(any(test, windows))]
@@ -107,20 +117,23 @@ fn run_until(
         std::thread::sleep(POLL_INTERVAL);
     };
 
-    // The shell exited — but anything it backgrounded (`sleep 30 &`, `nohup
-    // server &`) inherited the pipe write end, so the readers cannot see EOF
-    // until *that* process dies. Reading to EOF here would hand the event loop
-    // over to a daemon's lifetime with the terminal still in raw mode, so the
-    // same wall-clock budget bounds the drain: past the deadline we report what
-    // arrived and leave the reader to end whenever the writer finally closes.
-    // The backgrounded process is deliberately left alone — killing it is
-    // exactly what the user asked us not to do by backgrounding it.
-    let drain_deadline = deadline.max(Instant::now() + DRAIN_GRACE);
+    let (stdout, stderr) = collect_after_exit(&stdout, &stderr);
     Ok(Output {
         status,
-        stdout: collect_until(&stdout, drain_deadline),
-        stderr: collect_until(&stderr, drain_deadline),
+        stdout,
+        stderr,
     })
+}
+
+/// A background process can keep either pipe open. Give each stream its own
+/// short grace period so waiting for stdout cannot drop already queued stderr.
+fn collect_after_exit(
+    stdout: &Receiver<Vec<u8>>,
+    stderr: &Receiver<Vec<u8>>,
+) -> (Vec<u8>, Vec<u8>) {
+    let out = collect_until(stdout, Instant::now() + DRAIN_GRACE);
+    let err = collect_until(stderr, Instant::now() + DRAIN_GRACE);
+    (out, err)
 }
 
 /// Why a still-running command has to be stopped now, if it has to.

@@ -8,6 +8,7 @@ pub fn paste_text(app: &mut App, text: &str) {
     match app.overlay {
         Overlay::Editor(_) => editor::paste_text(app, text),
         Overlay::Tasks(_) => tasks::paste(app, text),
+        Overlay::Linear(_) => super::services::linear::paste(app, text),
         Overlay::CommandLine(_) => command_line::paste(app, text),
         Overlay::Remote(_) => remote_dialog::paste(app, text),
         Overlay::Filter(_) => filter::paste(app, text),

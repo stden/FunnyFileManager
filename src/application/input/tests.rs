@@ -10,6 +10,7 @@ use crate::models::{EditState, Editor, ExitChoice, Overlay, Panel};
 
 mod live_discard;
 mod navigation;
+mod resize;
 mod unbatched;
 
 struct Queue(VecDeque<io::Result<Event>>);

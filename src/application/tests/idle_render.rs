@@ -23,6 +23,8 @@ mod background;
 mod clock;
 mod git_dirty;
 mod resize;
+#[cfg(windows)]
+mod windows_scan;
 use backend::CountingBackend;
 
 const WAIT_LIMIT: Duration = Duration::from_secs(5);
@@ -121,6 +123,35 @@ fn idle_ticks_skip_drawing_while_keys_and_resize_repaint() -> io::Result<()> {
     assert_eq!(screen.draws(), 3);
     assert_eq!(terminal.size()?, Size::new(34, 12));
     assert!(script.next().is_none());
+    Ok(())
+}
+
+#[test]
+fn a_panel_click_draws_on_press_only() -> io::Result<()> {
+    use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+
+    let directory = TempDir::new()?;
+    let app = app_at(directory.path())?;
+    let screen = CountingBackend::new();
+    let mut terminal = Terminal::new(screen.clone())?;
+    let mouse = |kind| {
+        Event::Mouse(MouseEvent {
+            kind,
+            column: 60,
+            row: 3,
+            modifiers: KeyModifiers::NONE,
+        })
+    };
+    let mut events = [
+        mouse(MouseEventKind::Down(MouseButton::Left)),
+        mouse(MouseEventKind::Up(MouseButton::Left)),
+        quit(),
+    ]
+    .into_iter();
+    run_app_with_event_reader(&mut terminal, app, || {
+        Ok(events.next().expect("script must quit"))
+    })?;
+    assert_eq!(screen.draws(), 2, "initial frame and panel switch");
     Ok(())
 }
 
