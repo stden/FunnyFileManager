@@ -90,18 +90,23 @@ fn gesture(
     dispatch_dialog_mouse(term, app, mouse(kind, position.0, position.1));
 }
 
-/// Press the left button on the first place `label` is drawn.
+/// Press the left button on the first place `label` is drawn — inside the
+/// dialog when one is open, so the panels behind it cannot take the click:
+/// their titles show the random temp-dir name, which can spell "OK".
 fn click_text(term: &mut Terminal<WritableTestBackend>, app: &mut App, label: &str) {
     draw(app, term);
     let buffer = term.backend().buffer();
-    let area = buffer.area;
-    let position = (0..area.height)
+    let area = app
+        .dialog_mouse
+        .area
+        .map_or(buffer.area, |dialog| dialog.intersection(buffer.area));
+    let position = (area.top()..area.bottom())
         .find_map(|row| {
-            let text: String = (0..area.width)
+            let text: String = (area.left()..area.right())
                 .map(|column| buffer[(column, row)].symbol())
                 .collect();
             text.split_once(label)
-                .map(|(before, _)| (u16::try_from(before.width()).unwrap(), row))
+                .map(|(before, _)| (area.x + u16::try_from(before.width()).unwrap(), row))
         })
         .expect("rendered target");
     gesture(term, app, MouseEventKind::Down(MouseButton::Left), position);
