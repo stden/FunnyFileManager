@@ -1,0 +1,25 @@
+//! Daily summary of the weather station readings.
+
+use crate::storage::{Reading, Store};
+
+/// Lowest and highest temperature of a day, in degrees Celsius.
+pub struct Summary {
+    pub low: f32,
+    pub high: f32,
+    pub readings: usize,
+}
+
+pub fn summarize(store: &Store, day: u32) -> Option<Summary> {
+    let readings: Vec<Reading> = store.on_day(day);
+    let first = readings.first()?;
+    let mut summary = Summary {
+        low: first.celsius,
+        high: first.celsius,
+        readings: readings.len(),
+    };
+    for reading in &readings {
+        summary.low = summary.low.min(reading.celsius);
+        summary.high = summary.high.max(reading.celsius);
+    }
+    Some(summary)
+}

@@ -1,0 +1,23 @@
+# Purpose: Collects the task behind a proposed change.
+name: "Proposal / Предложение"
+description: "A new ability or a change of behavior / Новая возможность или изменение поведения"
+title: "Proposal: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: "The task / Задача"
+      description: "What you are trying to do and what stops you / Что вы хотите сделать и что мешает"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed behavior / Предлагаемое поведение"
+    validations:
+      required: true
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: "How Far Manager or another program does it / Как это сделано в Far Manager или другой программе"

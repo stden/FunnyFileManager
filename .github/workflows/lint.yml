@@ -1,0 +1,126 @@
+# Purpose: Enforces Python, PowerShell, TOML/JSON, Shell, YAML, unused-dep, secret, and Actions linters.
+#
+# Rust formatting, Clippy, architecture contracts, spelling, Markdown,
+# complexity, duplication, config, and rustdoc remain in .github/workflows/tests.yml.
+name: Lint
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  static-lint:
+    name: Static linters (Python, Config, Shell, YAML, Actions, Secrets)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Python and YAML linters
+        run: python3 -m pip install --quiet ruff mypy yamllint
+
+      - name: Install TOML, security, and dependency linters
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        with:
+          tool: taplo,zizmor,cargo-machete
+
+      - name: Install shellcheck, actionlint, and gitleaks
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          go install github.com/rhysd/actionlint/cmd/actionlint@latest
+          # The module still declares its path as zricethezav/gitleaks/v8, so
+          # `go install` rejects the gitleaks/gitleaks import path.
+          go install github.com/zricethezav/gitleaks/v8@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Python linters (ruff + mypy)
+        run: python3 ffm.py lint python
+
+      - name: TOML and JSON syntax (config)
+        run: python3 ffm.py lint config
+
+      - name: Python complexity & duplication
+        run: |
+          python3 scripts/lint_complexity.py
+          python3 scripts/lint_duplication.py
+
+      - name: Taplo (TOML lint)
+        run: taplo lint --no-schema
+
+      - name: ShellCheck (Shell scripts)
+        run: |
+          git ls-files '*.sh' | xargs -r shellcheck -S warning
+
+      - name: yamllint (YAML)
+        run: |
+          git ls-files '*.yml' '*.yaml' | xargs -r yamllint
+
+      - name: actionlint (GitHub Actions)
+        run: actionlint
+
+      - name: English and Russian documents have the same headings
+        run: sh scripts/check_translations.sh
+
+      - name: zizmor (GitHub Actions security)
+        run: zizmor --offline .github/workflows
+
+      - name: cargo-machete (unused Rust dependencies)
+        run: cargo-machete . mcp colorer-sys
+
+      - name: gitleaks (secret scan)
+        run: gitleaks detect --source . --no-git --redact --config .gitleaks.toml
+
+  lean:
+    name: Lean 4 formal proofs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache elan and Lean build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.elan
+            formal/lean/.lake
+          key: lean-${{ runner.os }}-${{ hashFiles('formal/lean/lean-toolchain', 'formal/lean/lakefile.toml') }}
+
+      - name: Install elan
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          fi
+
+      - name: Verify Lean 4 proofs (zero sorry / zero axiom)
+        run: bash scripts/check_lean.sh
+
+  powershell-lint:
+    name: PowerShell linter (PSScriptAnalyzer)
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -Repository PSGallery
+
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: Invoke-ScriptAnalyzer -Path src/ops/packages/windows_update.ps1 -Severity Warning,Error -EnableExit

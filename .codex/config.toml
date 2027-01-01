@@ -1,0 +1,12 @@
+[shell_environment_policy]
+inherit = "core"
+
+[shell_environment_policy.set]
+AWS_AIDLC_DEFAULT_SCOPE = "classic"
+
+[mcp_servers.ffm-mcp]
+command = "ffm-mcp"
+
+[mcp_servers.ffm-mcp.env]
+FFM_MCP_ALLOW_APPLICATION = "1"
+FFM_MCP_ALLOW_KDBX = "1"

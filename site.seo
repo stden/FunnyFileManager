@@ -1,0 +1,30 @@
+# FFM SEO DSL v1. Run "seo site.seo" in the folder containing this file.
+version: 1
+timeout_ms: 5000
+pages:
+  - https://example.org/
+rules:
+  - {name: HTTP status, level: error, metric: status, min: 200, max: 200, hint: Check redirects and server errors}
+  - {name: HTTPS, level: error, metric: url, pattern: '^https://'}
+  - {name: HTML response, level: error, metric: header, attr: content-type, pattern: '(?i)^text/html'}
+  - {name: Response time, level: warning, metric: time_ms, max: 1500}
+  - {name: Page weight, level: warning, metric: bytes, max: 500000}
+  - {name: Language, level: warning, select: html, attr: lang, min: 2}
+  - {name: Single title, level: error, select: title, min: 1, max: 1}
+  - {name: Title length, level: warning, select: title, attr: text, min: 15, max: 65}
+  - {name: Description, level: warning, select: 'meta[name="description"]', attr: content, min: 70, max: 165}
+  - {name: Canonical, level: warning, select: 'link[rel~="canonical"]', attr: href, pattern: '^https://'}
+  - {name: Non-indexable pages, level: error, select: 'meta[name="robots" i][content*="noindex" i]', max: 0}
+  - {name: Viewport, level: warning, select: 'meta[name="viewport"]', attr: content, pattern: 'width=device-width'}
+  - {name: One H1, level: error, select: h1, min: 1, max: 1}
+  - {name: Heading text, level: warning, select: 'h1,h2,h3', attr: text, min: 1}
+  - {name: Missing alt, level: error, select: 'img:not([alt])', max: 0, hint: Add alt text or an empty alt for decorative images}
+  - {name: Missing image size, level: info, select: 'img:not([width]), img:not([height])', max: 0}
+  - {name: Broken placeholders, level: warning, select: 'a[href=""], a[href="#"]', max: 0}
+  - {name: Internal navigation, level: info, select: 'a[href^="/"]', min: 1}
+  - {name: Insecure assets, level: warning, select: '[src^="http://"]', max: 0}
+  - {name: JSON-LD, level: info, select: 'script[type="application/ld+json"]', min: 1}
+  - {name: Social title, level: info, select: 'meta[property="og:title"]', attr: content, min: 1}
+  - {name: Social image, level: info, select: 'meta[property="og:image"]', attr: content, pattern: '^https://'}
+  - {name: Twitter card, level: info, select: 'meta[name="twitter:card"]', attr: content, min: 1}
+  - {name: Language alternatives, level: info, select: 'link[hreflang]', min: 1}
