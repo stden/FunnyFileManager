@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use ratatui::{buffer::Buffer, layout::Rect};
+use ratatui::buffer::Buffer;
 use tempfile::TempDir;
 use unicode_width::UnicodeWidthStr;
 
@@ -92,7 +92,7 @@ fn gesture(
 }
 
 /// Find the terminal `(column, row)` of the first occurrence of `label` inside `area`.
-fn find_text_in(buffer: &Buffer, area: Rect, label: &str) -> Option<(u16, u16)> {
+fn find_text_in(buffer: &Buffer, area: ratatui::layout::Rect, label: &str) -> Option<(u16, u16)> {
     let area = area.intersection(buffer.area);
     (area.top()..area.bottom()).find_map(|row| {
         let text: String = (area.left()..area.right())
