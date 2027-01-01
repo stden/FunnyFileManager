@@ -1,0 +1,39 @@
+# Purpose: Configures ruff and mypy for the repository's Python scripts and tests.
+
+[tool.ruff]
+target-version = "py311"
+exclude = [
+    ".git",
+    ".venv",
+    "build",
+    "dist",
+    "node_modules",
+    "target",
+    "__pycache__",
+]
+
+[tool.ruff.lint]
+# Developer CLI wrappers invoke tools without shell=True; S602 (shell=True),
+# hardcoded secrets (S105/S106), eval/exec, pickle, and unsafe loaders stay enforced.
+select = ["E", "F", "I", "W", "UP", "B", "S", "SIM", "C4", "PIE", "RUF", "PERF", "FURB", "PLE", "PLW"]
+ignore = ["E501", "S603", "S606", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/test_*.py" = ["RUF001", "S101", "S108"]
+"scripts/tests/*.py" = ["RUF001", "S101", "S108"]
+"scripts/test_recording.py" = ["RUF001", "S101", "S102"]
+"scripts/tests/process_signals.py" = ["PLW1509", "S101", "S108"]
+"scripts/cargo_preflight.py" = ["S108"]
+"scripts/use_ram_target.py" = ["S108"]
+
+[tool.mypy]
+ignore_missing_imports = true
+exclude = [
+    "^\\.git/",
+    "^\\.venv/",
+    "^build/",
+    "^dist/",
+    "^node_modules/",
+    "^target/",
+    "__pycache__",
+]

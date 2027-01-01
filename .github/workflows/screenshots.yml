@@ -1,0 +1,70 @@
+# Purpose: Checks that the committed README screenshots match the interface.
+#
+# The screenshots are SVG text built from terminal cells with invented data, a
+# pinned clock and no Colorer, so they are compared byte for byte.
+name: Screenshots
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/screenshots.yml"
+      - "Cargo.toml"
+      - "docs/screenshots/**"
+      - "examples/**"
+      - "scripts/screenshots.sh"
+      - "src/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+  RUSTFLAGS: "-C debuginfo=0"
+
+jobs:
+  screenshots:
+    name: README screenshots are current
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # .cargo/config.toml links with mold on x86-64 Linux.
+      - name: Install mold (fast linker)
+        uses: rui314/setup-mold@994fdadcbca47d3bda98b229de2e82f050bd4bdf # v1
+
+      - name: Install Rust (rust-toolchain.toml)
+        run: rustup toolchain install --no-self-update
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: screenshots
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Render the screenshots
+        run: sh scripts/screenshots.sh "$RUNNER_TEMP/screenshots"
+
+      - name: Compare them with docs/screenshots
+        run: |
+          if ! diff -rq docs/screenshots "$RUNNER_TEMP/screenshots"; then
+            echo "::error::run 'sh scripts/screenshots.sh' and commit docs/screenshots"
+            exit 1
+          fi
+
+      - name: Upload the rendered screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots/
+          if-no-files-found: warn

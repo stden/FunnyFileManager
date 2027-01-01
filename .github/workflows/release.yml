@@ -1,0 +1,165 @@
+# Purpose: Builds, signs and publishes a GitHub release. See docs/RELEASING.md.
+#
+# A pushed tag v* publishes a release. A manual run either only builds (and
+# signs) the files as artifacts, or also creates a draft release. Signing and
+# notarization happen when the Apple secrets exist; without them the macOS
+# files are named -unsigned.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to do with the built files.
+        type: choice
+        options:
+          - build-only
+          - draft
+        default: build-only
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# Only the publish job may write.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Check the versions
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.versions.outputs.ffm }}
+      mcp_version: ${{ steps.versions.outputs.ffm_mcp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare the tag with Cargo.toml, find the release notes
+        id: versions
+        env:
+          PUBLISHES: ${{ github.event_name == 'push' || inputs.mode == 'draft' }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            scripts/release_version.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            scripts/release_version.sh >> "$GITHUB_OUTPUT"
+          fi
+          version="$(sed -n 's/^ffm=//p' "$GITHUB_OUTPUT")"
+          if [ "$PUBLISHES" = "true" ] && [ ! -f "docs/release-notes/$version.md" ]; then
+            echo "::error::Missing release notes docs/release-notes/$version.md"
+            exit 1
+          fi
+
+  build:
+    name: Build
+    needs: verify
+    uses: ./.github/workflows/build.yml # zizmor: ignore[self-repository]
+    with:
+      label: ${{ needs.verify.outputs.version }}
+
+  macos-sign:
+    name: Sign and notarize (macOS)
+    needs: [verify, build]
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffm-macos-universal
+          path: unsigned
+
+      - name: Unpack the universal binaries
+        run: |
+          mkdir bin
+          tar -xzf unsigned/*.tar.gz -C bin --strip-components 1
+
+      - name: Import the signing certificate
+        env:
+          APPLE_DEVELOPER_ID_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+        run: scripts/macos_keychain.sh import
+
+      - name: Sign, notarize and package
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          BUNDLE_ID_VARIABLE: ${{ vars.APPLE_BUNDLE_ID }}
+        run: |
+          owner="$(tr '[:upper:]' '[:lower:]' <<<"$GITHUB_REPOSITORY_OWNER")"
+          export APPLE_BUNDLE_ID="${BUNDLE_ID_VARIABLE:-io.github.$owner.funnyfilemanager}"
+          scripts/package_macos.sh bin "$VERSION" dist
+
+      - name: Delete the keychain and the keys
+        if: always()
+        run: scripts/macos_keychain.sh delete
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffm-macos-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  publish:
+    name: Publish the release
+    needs: [verify, build, macos-sign]
+    if: github.event_name == 'push' || inputs.mode == 'draft'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ffm-linux-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffm-windows-x86_64
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffm-macos-release
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-cargo-lock
+          path: lock
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          MCP_VERSION: ${{ needs.verify.outputs.mcp_version }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # The lockfile the binaries were built from: without it the build
+          # cannot be repeated.
+          cp lock/Cargo.lock "dist/FunnyFileManager-$VERSION-Cargo.lock"
+          mode=draft
+          if [ "$EVENT" = "push" ]; then mode=tag; fi
+          scripts/publish_release.sh dist "$VERSION" "$MCP_VERSION" "$mode"

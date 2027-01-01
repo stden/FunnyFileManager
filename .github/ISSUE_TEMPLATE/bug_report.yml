@@ -1,0 +1,43 @@
+# Purpose: Collects what is needed to reproduce a defect.
+name: "Bug / Ошибка"
+description: "Something works wrongly / Что-то работает неправильно"
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Russian. Report vulnerabilities as described in SECURITY.md, not here.
+        Пишите по-английски или по-русски. Об уязвимостях сообщайте так, как описано в SECURITY.ru.md, а не здесь.
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce / Шаги воспроизведения"
+      description: "Keys pressed or MCP call, and the files involved / Клавиши или вызов MCP и участвующие файлы"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected / Ожидалось"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "What happened / Что произошло"
+      description: "Remove personal paths and secrets / Уберите личные пути и секреты"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Commit or version / Commit или версия"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: "OS and terminal / Операционная система и терминал"
+    validations:
+      required: true
