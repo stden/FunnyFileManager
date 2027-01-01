@@ -1,0 +1,4 @@
+# Purpose: Configures actionlint with GitHub-hosted runner labels not yet in its built-in list.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
