@@ -1,15 +1,11 @@
 //! Purpose: the panel work that happens between a key press and the next frame.
 //!
 //! `benches/ui_bench` already measures drawing a panel and re-reading a
-//! directory. What is not measured is what the panel does to itself in
-//! between: quick search scans names on every `Alt+letter`, marking rewrites
-//! the selection set on every `Insert`, and both run on the event loop, so
-//! their cost is added to every keystroke rather than paid once.
+//! directory. Here we measure the work between frames, including quick
+//! search, marking entries and resolving the selection for file operations.
 //!
-//! All of it is linear in the entry count by design. These benchmarks exist to
-//! notice when it stops being linear, or when the constant grows — a directory
-//! of ten thousand files is ordinary on a build tree, and a scan that allocates
-//! per entry is only visible at that size.
+//! To compare the first search with a cached lookup and measure path collection:
+//! `cargo bench --bench panel_bench -- 'panel/(search_index|action_paths)/'`
 //!
 //! Entries are built in memory with `Panel::from_entries`, not read from disk:
 //! a real listing would add `read_dir` and an `lstat` per entry and drown the
@@ -27,6 +23,8 @@ mod algorithms;
 mod bulk_marks;
 #[path = "panel_bench/hotpaths.rs"]
 mod hotpaths;
+#[path = "panel_bench/search_index.rs"]
+mod search_index;
 
 /// A small directory, a large one, and one big enough to expose a per-entry
 /// allocation that the smaller sizes hide in noise.
@@ -56,11 +54,7 @@ fn panel(count: usize) -> Panel {
 
 /// Quick search, the `Alt+letter` path.
 ///
-/// Three prefixes with very different answers: one that matches the first
-/// entry, one that matches deep in the list, and one that matches nothing.
-/// They cost the same to scan but differ in how early they stop, so measuring
-/// only the first would make a regression in the miss case invisible — and the
-/// miss case is the one a user hits while still typing.
+/// Reuse the index for first-row hits, last-row hits and misses.
 fn bench_quick_search(c: &mut Criterion) {
     let mut group = c.benchmark_group("panel/quick_search");
 
@@ -86,14 +80,7 @@ fn bench_quick_search(c: &mut Criterion) {
 /// Repeating a quick search, which is what a second `Alt+letter` with the same
 /// prefix does: continue from the cursor and wrap.
 ///
-/// Separate from the first-match case because it starts mid-list and must wrap
-/// around, so an off-by-one that turns the wrap into a second full scan doubles
-/// the cost without changing any behaviour a test would catch.
-///
-/// The prefix names exactly one entry. A prefix matching everything would be
-/// answered by the very next row and would measure nothing but the call
-/// overhead — which is how the first version of this benchmark reported a flat
-/// 20 ns at every size.
+/// A unique prefix forces the next-match lookup to wrap to the same row.
 fn bench_search_next(c: &mut Criterion) {
     let mut group = c.benchmark_group("panel/search_next");
 
@@ -154,9 +141,11 @@ fn bench_from_entries(c: &mut Criterion) {
 criterion_group!(
     benches,
     bench_quick_search,
+    search_index::bench_search_index,
     bench_search_next,
     bench_mark,
     bulk_marks::bench_bulk_marks,
+    bulk_marks::bench_action_paths,
     bench_from_entries,
     hotpaths::bench_hotpaths,
     algorithms::bench_algorithms
