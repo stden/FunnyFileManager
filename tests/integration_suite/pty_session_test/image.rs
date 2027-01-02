@@ -49,23 +49,24 @@ fn f3_sends_iterm_image_data_when_graphics_are_enabled() {
     assert!(shown.is_some(), "F3 never sent an iTerm2 image");
 }
 
+fn image_height(screen: &[u8]) -> Option<u16> {
+    let output = String::from_utf8_lossy(screen);
+    let (_, image) = output.rsplit_once("\x1b]1337;File=")?;
+    let (header, _) = image.split_once(':')?;
+    header
+        .split(';')
+        .find_map(|part| part.strip_prefix("height="))?
+        .parse()
+        .ok()
+}
+
 #[test]
 fn f3_image_leaves_a_terminal_row_for_its_controls() {
     let mut ffm = ffm_with_image(&[("FFM_IMAGE_PROTOCOL", "iterm2")]);
     ffm.type_keys(b"\x1bOR");
-    let shown = ffm.wait_for(PATIENCE, |ffm| contains(&ffm.screen, b"\x1b]1337;File="));
+    let shown = ffm.wait_for(PATIENCE, |ffm| image_height(&ffm.screen).is_some());
     assert!(shown.is_some(), "F3 never sent an iTerm2 image");
-    let output = String::from_utf8_lossy(&ffm.screen);
-    let header = output
-        .split("\x1b]1337;File=")
-        .nth(1)
-        .and_then(|rest| rest.split(':').next())
-        .expect("image header");
-    let height = header
-        .split(';')
-        .find_map(|part| part.strip_prefix("height="))
-        .and_then(|height| height.parse::<u16>().ok())
-        .expect("height in terminal cells");
+    let height = image_height(&ffm.screen).expect("height in terminal cells");
     // The fixture terminal has 30 rows; one is the status bar and one
     // displays controls. An image reaching the bottom can scroll xterm.
     assert!(height <= 28, "image occupied {height} terminal rows");
@@ -75,28 +76,19 @@ fn f3_image_leaves_a_terminal_row_for_its_controls() {
 fn f3_prepares_a_new_image_when_the_terminal_is_resized() {
     let mut ffm = ffm_with_image(&[("FFM_IMAGE_PROTOCOL", "iterm2")]);
     ffm.type_keys(b"\x1bOR");
-    let marker = b"\x1b]1337;File=";
+    // The square PNG fits by height, leaving the status and control rows free.
     assert!(ffm
-        .wait_for(PATIENCE, |ffm| contains(&ffm.screen, marker))
+        .wait_for(PATIENCE, |ffm| image_height(&ffm.screen) == Some(28))
         .is_some());
-    let previous = ffm
-        .screen
-        .windows(marker.len())
-        .filter(|part| *part == marker)
-        .count();
     let boundary = ffm.screen.len();
     ffm.resize(70, 20);
     // The test PTY is not the child's controlling terminal, so the kernel
     // does not deliver the SIGWINCH that a real terminal would send.
     ffm.signal(Signal::WINCH);
-    answer_cursor_query(&mut ffm, boundary);
 
     let redrawn = ffm.wait_for(PATIENCE, |ffm| {
-        ffm.screen
-            .windows(marker.len())
-            .filter(|part| *part == marker)
-            .count()
-            > previous
+        image_height(&ffm.screen[boundary..]) == Some(18)
     });
-    assert!(redrawn.is_some(), "image was not redrawn after resizing");
+    assert!(redrawn.is_some(), "expected an 18-row image after resizing");
+    assert!(!contains(&ffm.screen[boundary..], b"\x1b[6n"));
 }

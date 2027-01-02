@@ -64,13 +64,13 @@ and never waits for the `PATH` scan.
 The list shows each server's language, `[x]` or `[ ]` for enabled, its command,
 its extensions and one word of availability:
 
-| Tag              | Meaning                                                                                                                          |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `ready` (green)  | The configured command is found, or the installed server that provides it                                                        |
-| `auto` (amber)   | FFM can install this server when you open a matching file. The required runtime is on PATH.                                     |
-| `recipe` (amber) | The configured command is not found, so the auto-install recipe's own program runs instead                                       |
-| `missing` (red)  | Not found, and no auto-install (or no install cache)                                                                             |
-| `error` (red)    | A broken install receipt, or a runtime the install needs is not on PATH (`LSP installation requires Node.js and npm`)            |
+| Tag              | Meaning                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ready` (green)  | The configured command is found, or the installed server that provides it                                             |
+| `auto` (amber)   | FFM can install this server when you open a matching file. The required runtime is on PATH.                           |
+| `recipe` (amber) | The configured command is not found, so the auto-install recipe's own program runs instead                            |
+| `missing` (red)  | Not found, and no auto-install (or no install cache)                                                                  |
+| `error` (red)    | A broken install receipt, or a runtime the install needs is not on PATH (`LSP installation requires Node.js and npm`) |
 
 `*` marks a server changed since the file was read; `!` marks a problem, red
 when it blocks F2 and amber when it only warns. The pane below details the
