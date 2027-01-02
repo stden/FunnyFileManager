@@ -89,6 +89,21 @@ fn list_and_confirmation_ignore_each_others_actions() {
 }
 
 #[test]
+fn repeated_fix_request_preserves_the_confirmation_answer() {
+    let mut app = test_app();
+    open_with(&mut app, sample_findings(), Elevation::Standard);
+    request_fix(&mut app);
+    toggle_confirm(&mut app);
+    request_fix(&mut app);
+    assert_eq!(
+        dialog_mut(&mut app).unwrap().mode,
+        BottleneckMode::Confirm {
+            answer: Confirm::Yes
+        }
+    );
+}
+
+#[test]
 fn confirmed_batch_reports_success_or_the_first_failure_without_an_admin_hint() {
     let mut app = test_app();
     open_with(&mut app, sample_findings(), Elevation::Administrator);
